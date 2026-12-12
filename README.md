@@ -1,6 +1,6 @@
 # dockhand
 
-Dockhand checks network diagnostic prerequisites on a Mac development host or Linux relay. Each machine keeps its own SQLite store. Operators can also use the authenticated loopback service.
+Dockhand diagnoses network paths on a Mac development host or Linux relay. Each machine keeps its own SQLite store. Operators can also use the authenticated loopback service.
 
 ## Install
 
@@ -23,7 +23,9 @@ awk -v file="$base.tar.gz" '$2 == file' SHA256SUMS | sha256sum -c - &&
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Run `dockhand --version` and `dockhand doctor`. The doctor looks for `tailscale`, `rex` and `optokens` on PATH. Install those separately on the machine that runs the checks. Jobs also need `/bin/sh` and a `getconf` executable on PATH. SQLite is bundled. See `dockhand --help` and the [agent skill](skills/dockhand/SKILL.md).
+Run `dockhand --version` and `dockhand doctor`. Network checks use `tailscale`, `rex` and `lsof` on PATH. Install `upnpc` for gateway mappings and `conntrack` for Linux relay counters. The doctor also checks for `optokens`, which is optional for local diagnosis.
+
+Jobs need `/bin/sh` and a `getconf` executable on PATH. SQLite is bundled. See `dockhand --help` and the [agent skill](skills/dockhand/SKILL.md).
 
 ## Develop
 

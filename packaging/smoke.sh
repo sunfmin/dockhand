@@ -12,11 +12,8 @@ run() {
 [ "$(run --version)" = "dockhand $2" ] || { echo "unexpected dockhand version" >&2; exit 1; }
 run doctor >"$home/missing.json"
 jq -e '[.findings[].finding | split(" ")[0]] | sort == ["optokens","rex","tailscale"]' "$home/missing.json" >/dev/null
-for tool in tailscale rex optokens; do
-    cat >"$home/$tool" <<'STUB'
-#!/bin/sh
-[ "$1" = --help ]
-STUB
+for tool in tailscale rex optokens lsof upnpc sysctl conntrack; do
+    cp "$(dirname "$0")/../tests/fake/local-tools" "$home/$tool"
     chmod +x "$home/$tool"
 done
 run doctor >"$home/ready.json"

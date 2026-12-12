@@ -1,0 +1,10 @@
+{
+  "tree": "994b223e66a7f057a73d31c05ac20ff084fc4012+d1fba762150c532c",
+  "lines": 999,
+  "serves": "Read local network state and replay sanitized directional observations",
+  "considered": "Reuse the shared validator, optional JSON encoder and conntrack field reader. Consider inlining the gateway completeness and port rules.",
+  "reviewer": "agy:a1dda09e-b0d8-4476-a297-2c17a6d9eca3:default",
+  "author": "codex:447875bb-5967-5b72-b222-c577d48911cc:default",
+  "cut": "cmd/main/main.mbt: replace the manual --relay-port match in Run(Network, args) with given(args, \"relay-port\").map(raw => whole(raw).unwrap_or(0)) to reuse @core.validate; network/check.mbt and network/moon.pkg: delete single-use missing_mapping by guarding the port loop in findings with if h.mappings is Some(maps), and drop the tautological proof_ensure on valid_port (and proof_enabled); network/report.mbt: simplify the duplicated a_port and b_port zero-to-null branches in direction using @core.optional_json; network/local.mbt: reuse the local values(\"bytes=\") helper inside connections instead of repeating fields.filter_map with strip_prefix.",
+  "answer": "Reused core validation and optional_json for ports and values for byte counters. Kept the gateway rule and port bounds with proof_enabled as tide-cli requires proofs of pure decisions. Ignoring completeness and allowing port zero each failed moon prove."
+}

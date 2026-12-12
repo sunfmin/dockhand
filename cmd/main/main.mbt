@@ -6,6 +6,7 @@ let by_the_agent : String = "Run by the agent"
 /// The binary's commands, each answering its help.
 enum Command {
   Doctor
+  Network
   Changes
   Db
   Request
@@ -24,10 +25,42 @@ impl @help.Command for Command with fn help(self) {
         "doctor",
         group=by_the_agent,
         text=(
-          #|Checks for executable tailscale, rex and optokens on the local or serving machine’s PATH. This quick check runs none of them and opens no local store. Use preflight for a job that runs their help.
+          #|Check dependencies and network health on the local or serving machine without opening a local store. This quick viewer read checks PATH for tailscale, rex and optokens, reads Tailscale and Rex status, inspects UDP sockets and lists UPnP mappings. Allow {const:READ_MS} ms for upnpc and {const:PROBE_MS} ms per other check. Use network diagnose for peer evidence.
           #|
           #|Answers `{"findings": [{"finding": "…", "fix": "…"}]}`, empty when there is nothing to fix.
         ),
+      )
+    Network =>
+      @help.CommandHelp::new(
+        "network",
+        group=by_the_agent,
+        text=(
+          #|Diagnose a peer on the local or serving machine, or replay authorized observations offline. Both are quick viewer reads.
+          #|
+          #|Run dockhand network diagnose desk. For relay counters add --relay-port with the UDP destination port. Local snapshots can show visibility and counters. Use replay with attributed samples to determine the payload path. Use the unique Tailscale hostname, stable ID or address in this observer's view. Run on the other end with --side b and the reverse peer. Neither command contacts the peer. Allow {const:READ_MS} ms for upnpc and {const:PROBE_MS} ms per other check. Rex autostart is disabled. No API token is needed locally.
+          #|
+          #|Answers {"observations":{"kind":"dockhand.observations","version":1,"start_ms":10,"end_ms":20,"hosts":[],"samples":[]},"directions":[…],"findings":[{"finding":"…","fix":"…"}]}. Exit zero means a report is available. Missing evidence leaves path unknown.
+          #|
+          #|Run dockhand network diagnose desk | jq '.observations' | dockhand network replay - or pass a file up to {const:MAX_FILE} bytes. Replay waits up to {const:READ_MS} ms for input. For two saved reports use jq -s 'map(.observations) | {kind:.[0].kind,version:.[0].version,start_ms:map(.start_ms)|min,end_ms:map(.end_ms)|max,hosts:map(.hosts) | add,samples:map(.samples) | add}' a.json b.json | dockhand network replay -. Combine only the same pair and time period. See dockhand help observations for the fields. Unsupported kinds, versions and fields are refused.
+        ),
+        args=[
+          @help.Arg::positional("verb", help="Read operation.", values=[
+            ("diagnose", "Sample local status."),
+            ("replay", "Analyze one observations object."),
+          ]),
+          @help.Arg::positional(
+            "target",
+            help="Peer for diagnose, observations file or - for replay. API fields are peer and observations respectively.",
+          ),
+          @help.Arg::option(
+            "side",
+            help="Local end a (default) or b for diagnose.",
+          ),
+          @help.Arg::option(
+            "relay-port",
+            help="Also inspect Linux conntrack UDP entries for this destination port.",
+          ),
+        ],
       )
     Changes =>
       @help.CommandHelp::new(
@@ -259,6 +292,7 @@ fn manual() -> @help.Help[Command] {
     commands=[
       // in the order `help` lists them
       Doctor,
+      Network,
       Changes,
       Db,
       Request,
@@ -272,9 +306,29 @@ fn manual() -> @help.Help[Command] {
   manual
   .table("refusal", @core.Refusal::all())
   .table("role", @core.Role::all())
+  .constant("READ_MS", @service.READ_MS)
+  .constant("PROBE_MS", @service.PROBE_MS)
   .constant("MAX_FILE", @core.MAX_FILE)
   .constant("VERSION", @core.VERSION)
   .constant("TIMEOUT", @core.Answer::TimedOut(state="").exit_code().get())
+  .topic(
+    @help.Topic::new(
+      "observations",
+      (
+        #|Replay sanitized network measurements from authorized observers.
+        #|
+        #|A dockhand.observations object covers one pair of machines a and b, one VPN and one UDP relay. Assign these aliases yourself and keep the same node and socket identities throughout each bundle. Use integer Unix start_ms and end_ms. The analysis uses complete intervals in this window. Align clocks before joining views. Inspect the window before acting on historical data.
+        #|
+        #|hosts holds local snapshots by side and time. A missing field means unknown. tailscale and rex give system and embedded status. peer, active, endpoint (current UDP port), tx_bytes and rx_bytes come from the selected system peer. advertised holds Self.Addrs ports, system_udp and rex_udp the observed lsof bindings. mappings lists external and internal UDP ports for this LAN client. forwarding is Linux IPv4 forwarding. With relay_port, connections, original_bytes and reply_bytes are totals over matching UDP conntrack tuples. translated_ports lists the reply source ports where destination translation is visible. A socket, a mapping and cumulative counters cannot establish a payload path.
+        #|
+        #|samples takes independent attributed observations, for example {"source":"relay","node":"rex","side":"a","a_port":4100,"b_port":5200,"id":1,"start_ms":10,"end_ms":20,"measure":"payload","path":"udp","value":100}. Use source a, b or relay, node system or rex and side of origin a or b. Match the positive attempt id, ports and interval across sources. Keep unrelated attempts separate. Omit all names, addresses and content.
+        #|
+        #|For payload (attributed byte delta), candidate (zero) and probe (RTT ms or -1 for loss), use path direct, udp or derp. With path unknown use request (ms or -1 for failure), transfer (delivered bytes), denied (zero), or physical byte deltas to_vpn, from_vpn and bypass for the specified direction. A confirmed detour needs both VPN legs. Review suggested DIRECT rules manually. Dockhand never edits the proxy.
+        #|
+        #|directions gives node, from, to, a_port, b_port, observed path or varying, events with id, interval, sources, path and vpn, and outside (excluded samples). Null ports mean no attributed samples. In that case snapshots lists source, start_ms, end_ms and the directional counter_bytes at each host, null when unavailable. Check each event for unknown paths. probes_lost uses probes_sent as denominator. failed_requests is separate. probe_ms, request_ms and bytes_per_second each give count, median and p95.
+      ),
+    ),
+  )
   .topic(
     @help.Topic::new(
       "api",
@@ -359,6 +413,37 @@ async fn main {
     Answer(text) => @output.markdown(text)
     Refused(why) => finish(@core.Answer::usage(why))
     Run(Doctor, args) => finish(carry(Doctor, args))
+    Run(Network, args) => {
+      let target = value(args, "target")
+      if value(args, "verb") == "replay" {
+        if given(args, "side") is Some(_) ||
+          given(args, "relay-port") is Some(_) {
+          return finish(
+            @core.Answer::usage(
+              "Use --side and --relay-port only with diagnose.",
+            ),
+          )
+        }
+        match @service.read_request(target, replay=true) {
+          Err(answer) => finish(answer)
+          Ok(request) => finish(carry(request, args))
+        }
+      } else {
+        let relay_port = given(args, "relay-port").map(raw => {
+          whole(raw).unwrap_or(0)
+        })
+        finish(
+          carry(
+            Diagnose(
+              peer=target,
+              side=given(args, "side").unwrap_or("a"),
+              relay_port~,
+            ),
+            args,
+          ),
+        )
+      }
+    }
     Run(Changes, args) => {
       let since = given(args, "since")
       let follow = flag(args, "follow")

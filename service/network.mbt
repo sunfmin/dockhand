@@ -1,0 +1,122 @@
+///|
+/// Upper bound per local CLI. No inherited server selection, credentials,
+/// stdin, session output or unfiltered diagnostics.
+pub const PROBE_MS : Int32 = 2000
+
+///|
+/// Bound slower reads such as gateway discovery and piped observations.
+pub const READ_MS : Int32 = 5000
+
+///|
+async fn inspect_local(
+  program : String,
+  args : Array[String],
+) -> Result[String, String] {
+  let env = @env.get_env_vars()
+  let deadline = if program == "upnpc" { READ_MS } else { PROBE_MS }
+  let result = @async.with_timeout_opt(deadline, () => {
+    @process.run(
+      program,
+      args,
+      inherit_env=false,
+      extra_env={
+        "HOME": env.get("HOME").unwrap_or(""),
+        "PATH": env.get("PATH").unwrap_or(""),
+      },
+      stdin=Empty,
+      stdout=Collect,
+      stderr=Collect,
+      cancel_handler=@process.hard_cancel(),
+      accepted_exit_code=_ => true,
+    )
+  }) catch {
+    @os_error.OsError(AccessDenied, ..) => return Err("denied")
+    err => {
+      if @async.is_being_cancelled() {
+        raise err
+      }
+      return Err("unavailable")
+    }
+  }
+  guard result is Some(r) else { return Err("timeout") }
+  if r.exit_code != 0 {
+    let reason = r.stderr_text().to_lower() catch { _ => "" }
+    return Err(
+      if reason.contains("denied") ||
+        reason.contains("not permitted") ||
+        reason.contains("root") {
+        "denied"
+      } else {
+        "unavailable"
+      },
+    )
+  }
+  try {
+    let text = r.stdout_text()
+    if program == "upnpc" {
+      // Some clients print the end of the table on stderr.
+      Ok(text + "\n" + r.stderr_text())
+    } else {
+      Ok(text)
+    }
+  } catch {
+    _ => Err("invalid")
+  }
+}
+
+///|
+async fn observe(
+  peer : String,
+  side : String,
+  relay_port : Int32?,
+) -> @network.Host {
+  let start_ms = @env.now().to_double()
+  let results = @async.all([
+    () => inspect_local("tailscale", ["status", "--json"]),
+    () => {
+      inspect_local("rex", [
+        "--autostart=false", "--timeout", "1s", "server", "status", "--json",
+      ])
+    },
+    () => {
+      inspect_local("lsof", [
+        "-nP", "-a", "-c", "tailscaled", "-c", "IPNExtension", "-iUDP", "-Fn",
+      ])
+    },
+    () => inspect_local("upnpc", ["-l"]),
+    () => inspect_local("sysctl", ["-n", "net.ipv4.ip_forward"]),
+    () => {
+      match relay_port {
+        Some(p) =>
+          inspect_local("conntrack", [
+            "-L",
+            "-p",
+            "udp",
+            "--dport",
+            p.to_string(),
+          ])
+        None => Err("skipped")
+      }
+    },
+  ])
+  let (rex, pid) = @network.rex_status(results[1])
+  let rex_udp = match pid {
+    Some(pid) =>
+      inspect_local("lsof", ["-nP", "-a", "-p", pid.to_string(), "-iUDP", "-Fn"])
+    None => Err("unavailable")
+  }
+  @network.project(
+    side~,
+    peer~,
+    start_ms~,
+    end_ms=@env.now().to_double(),
+    status=results[0],
+    rex~,
+    system_udp=results[2],
+    rex_udp~,
+    router=results[3],
+    forwarding=results[4],
+    relay_port~,
+    conntrack=results[5],
+  )
+}

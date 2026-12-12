@@ -20,6 +20,20 @@ fn fields(self : Request) -> Map[String, Json] {
 fn payload(self : Request) -> Map[String, Json] {
   match self {
     Doctor => { "command": "doctor" }
+    Diagnose(peer~, side~, relay_port~) =>
+      {
+        "command": "network",
+        "verb": "diagnose",
+        "peer": Json::string(peer),
+        "side": Json::string(side),
+        "relay_port": optional_json(relay_port),
+      }
+    Replay(observations~) =>
+      {
+        "command": "network",
+        "verb": "replay",
+        "observations": parsed(observations),
+      }
     Changes(since~, follow~, change_kind~, limit~) =>
       {
         "command": "changes",
@@ -137,6 +151,16 @@ fn decode(object : Map[String, Json]) -> Request raise {
   }
   match command {
     "doctor" => Doctor
+    "network" if object.get("verb") is Some(String("diagnose")) &&
+      object.get("peer") is Some(String(peer)) =>
+      Diagnose(
+        peer~,
+        side=optional_from(object.get("side")).unwrap_or("a"),
+        relay_port=optional_from(object.get("relay_port")),
+      )
+    "network" if object.get("verb") is Some(String("replay")) &&
+      object.get("observations") is Some(data) =>
+      Replay(observations=data.stringify())
     "changes" =>
       Changes(
         since=optional_from(object.get("since")),
@@ -327,6 +351,7 @@ pub impl @json.FromJson for Fault with fn from_json(json, path) {
 /// An answer prints its fields alone, with no tag naming it.
 pub impl ToJson for Answer with fn to_json(self) {
   match self {
+    Diagnosis(report~) => parsed(report)
     Doctor(findings~) => { "findings": ToJson::to_json(findings) }
     Serving(url~) => { "serving": ToJson::to_json(url) }
     Changes(changes~, cursor~) =>
@@ -404,7 +429,10 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
   guard json is Object(object) else {
     raise path.error("an answer is an object")
   }
-  if object.get("findings") is Some(findings) {
+  if object.get("observations") is Some(Object(_)) &&
+    object.get("directions") is Some(Array(_)) {
+    Diagnosis(report=json.stringify())
+  } else if object.get("findings") is Some(findings) {
     Doctor(findings=@json.from_json(findings, path~))
   } else if object.get("serving") is Some(String(url)) {
     Serving(url~)
