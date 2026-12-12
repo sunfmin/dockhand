@@ -166,6 +166,18 @@ async test "Rex rolls back a failed upgrade and leaves a socket winner untouched
     let back = invoke(exe, env, ["rex", "inspect"])
     assert_eq(field(back, "pin"), field(installed, "pin"))
     assert_eq(field(back, "version"), "1.0")
+    let retry = invoke(exe, env, ["rex", "upgrade", "--dry-run"])
+    let seal = root +
+      "/.local/share/dockhand/bin/rex-" +
+      field(retry, "pin") +
+      ".rex/Contents/Info.plist"
+    let writes = @fs.read_text(root + "/writes")
+    @fs.write_text(seal, "damaged")
+    let broken = apply_rex(exe, env, ["upgrade"], code=18)
+    assert_true(field(broken, "error").contains("codesign"))
+    assert_eq(@fs.read_text(root + "/writes"), writes)
+    assert_eq(@fs.read_text(seal), "damaged")
+    @fs.write_text(seal, "sealed")
     @fs.write_text(root + "/drift", "")
     let drift = apply_rex(exe, env, ["upgrade"], code=18)
     assert_true(field(drift, "error").contains("rolled_back"))

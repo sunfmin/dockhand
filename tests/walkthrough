@@ -113,7 +113,12 @@ def accept_mac(root, env, bootstrap, system, services):
     (root / "signature").write_text('identifier "test" and anchor apple')
     (root / "grant").write_text("fade0c0001")
 
-    tools(root, "rex", "rex launchctl lsof ps")
+    contents = root / "Rex Server.rex/Contents"
+    (contents / "MacOS").mkdir(parents=True)
+    (contents / "Info.plist").write_text("sealed")
+    tools(contents / "MacOS", "rex", "rex")
+    (root / "rex").symlink_to(contents / "MacOS/rex")
+    tools(root, "rex", "codesign launchctl lsof ps")
     assert not run(env, inspect)["unit"]
     assert apply(env, install_rex)["result"] == "verified"
     assert run(env, inspect)["pairing"] == "ready"
@@ -121,7 +126,7 @@ def accept_mac(root, env, bootstrap, system, services):
     assert run(env, status)["state"] != "running"
     apply(env, install_service)
     assert run(env, status)["state"] == "running"
-    tools(root, "mac", "launchctl")
+    tools(root, "mac", "codesign launchctl")
     (root / "agent").touch()
     ready = run(env, resume)
     assert ready["ready"], ready
@@ -227,7 +232,7 @@ with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
     assert [s["action"] for s in rollback["rollback"]] == ["restore", "remove_created"]
     assert rollback["rollback"][0]["endpoints"] == []
 
-    tools(Path(a), "rex", "launchctl")
+    tools(Path(a), "rex", "codesign launchctl")
     (Path(a) / "work").touch()
     before = run(mac, inspect)
     assert before["busy"] and run(mac, restart)["result"] == "waiting"

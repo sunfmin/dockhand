@@ -230,7 +230,7 @@ run = ["tests/rex-contract", "tests/fake/rex"]
 real = ["tests/rex-contract", "rex"]
 needs = "Rex on PATH and an isolated temporary home with Unix sockets"
 version = ["rex", "version"]
-inputs = ["service/rex*.mbt", "service/manager.mbt", "tests/contract_result.py"]
+inputs = ["service/rex*.mbt", "service/manager.mbt", "service/user_script.mbt", "service/mac.mbt", "tests/contract_result.py"]
 faults = ["missing"]
 
 [[standin.case]]

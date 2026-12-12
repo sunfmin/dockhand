@@ -46,16 +46,7 @@ async fn Manager::check_rex(
 ) -> RexBuild {
   if self.mac {
     rex_tree(rex_bundle(path))
-    let arch = rex_read("uname", ["-m"]).trim().to_owned()
-    guard inspect_local(
-        "codesign",
-        [
-          "--verify", "--strict", "-a", arch, "-R=identifier \"com.superlogical.rex.server\" and anchor apple generic and certificate leaf[subject.OU] = AG92C3PT77",
-          path,
-        ],
-        timeout_ms=READ_MS,
-      )
-      is Ok(_) else {
+    guard mac_probe(rex_signature + " \"$1\"", [path]) is Some(_) else {
       raise BadSignature
     }
   }
@@ -71,11 +62,10 @@ async fn Manager::pin_dir(self : Manager, create : Bool) -> Unit {
   let mut dir = self.home
   for name in [".local", "share", "dockhand", "bin"] {
     dir = dir + "/" + name
-    if !@fs.exists(dir) {
-      if !create {
-        return
-      }
-      @fs.mkdir(dir, permission=0o700)
+    if create {
+      @fs.mkdir(dir, permission=0o700, allow_existing=true)
+    } else if !@fs.exists(dir) {
+      return
     }
     guard @fs.kind(dir, follow_symlink=false) == Directory else {
       fail("pin directory")
@@ -94,11 +84,8 @@ async fn Manager::rex_build(
   if want != "" {
     self.pin_dir(false)
     let path = self.pin(want)
-    if (if self.mac {
-        @fs.exists(rex_bundle(path))
-      } else {
-        !pending || @fs.exists(path)
-      }) {
+    let entry = if self.mac { rex_bundle(path) } else { path }
+    if (!self.mac && !pending) || @fs.exists(entry) {
       return self.check_rex(path, want)
     }
   }

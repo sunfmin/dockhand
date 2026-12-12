@@ -1,4 +1,9 @@
 ///|
+/// Shared by account activation and the acting user's private pin.
+let rex_signature : String =
+  #|codesign --verify --strict -a "$(uname -m)" -R='identifier "com.superlogical.rex.server" and anchor apple generic and certificate leaf[subject.OU] = AG92C3PT77'
+
+///|
 /// Read-only probe, private staging and confirmed reconciliation share the
 /// same identity checks. All arguments are positional, never shell source.
 let account_script : String =
@@ -134,7 +139,7 @@ let account_script : String =
   #|    kind=$(protected_kind "$file") || return 1
   #|  fi
   #|  [[ $kind == - ]] || return 1
-  #|  codesign --verify --strict -a "$(uname -m)" -R='identifier "com.superlogical.rex.server" and anchor apple generic and certificate leaf[subject.OU] = AG92C3PT77' "$file" >/dev/null || return 1
+  $|  \{rex_signature} "$file" >/dev/null || return 1
   #|  if [[ $state == suspended ]]; then as_user /bin/test -x "$file" || return 1; fi
   #|  echo "$file"
   #|}

@@ -40,13 +40,12 @@ fn rex_failed(reason : String) -> @core.Answer {
 
 ///|
 fn rex_build_error(error : Error, role : String) -> @core.Answer {
-  if error is BadSignature {
-    return rex_failed(
-      "Rex \{role} failed codesign --verify --strict. Check the signed Info.plist, resources, native architecture and Rex Server team AG92C3PT77.",
-    )
-  }
   rex_failed(
-    "Rex \{role} unavailable or changed. Check the digest and restore the matching build on PATH. On macOS keep the complete signed bundle.",
+    if error is BadSignature {
+      "Rex \{role} failed codesign --verify --strict. Check the signed Info.plist, resources, native architecture and Rex Server team AG92C3PT77."
+    } else {
+      "Rex \{role} unavailable or changed. Check the digest and restore the matching build on PATH. On macOS keep the complete signed bundle."
+    },
   )
 }
 
@@ -70,25 +69,14 @@ async fn rex(
   let recovering = old.pending != ""
   let current = if old.pin != "" { old.pin } else { old.pending }
   let prior = if m.mac || !reading {
+    let role = if old.pin == "" { "candidate" } else { "rollback pin" }
     Some(m.rex_build(current, pending=old.pin == "")) catch {
-      e =>
-        return rex_build_error(
-          e,
-          if old.pin == "" {
-            "candidate"
-          } else {
-            "rollback pin"
-          },
-        )
+      e => return rex_build_error(e, role)
     }
   } else {
     None
   }
-  let mut m = if m.mac && prior is Some(build) {
-    { ..m, rex_cli: build.path, }
-  } else {
-    m
-  }
+  let mut m = if m.mac { { ..m, rex_cli: prior.unwrap().path, } } else { m }
   let mut v = m.observe_rex() catch {
     _ => return rex_failed("Malformed Rex observation.")
   }
@@ -153,16 +141,11 @@ async fn rex(
     ""
   }
   let owned = old.pin != "" && file == m.rex_unit(old.pin)
-  let legacy = m.mac &&
-    [old.pin, old.pending].any(h => {
-      h != "" && file == m.rex_unit(h, legacy=true)
-    })
-  if (
-      unit &&
-      !owned &&
-      !legacy &&
-      !(old.pending != "" && file == m.rex_unit(old.pending))
-    ) ||
+  let known = [old.pin, old.pending].any(h => {
+    h != "" &&
+    (file == m.rex_unit(h) || (m.mac && file == m.rex_unit(h, legacy=true)))
+  })
+  if (unit && !known) ||
     (v.manager == REX_LABEL && old.pin == "" && old.pending == "") ||
     (v.host != "" && old.host != "" && old.host != v.host) ||
     (v.node != "" && old.node != "" && old.node != v.node) {
