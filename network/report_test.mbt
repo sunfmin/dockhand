@@ -1,4 +1,30 @@
 ///|
+test "relay trial rejects duplicate listeners even when the last one matches" {
+  let route : @core.Route = {
+    id: "41000",
+    public_ip: "11.0.0.1",
+    bind: "10.0.0.1",
+    to: "11.0.0.2:5000",
+    node: "",
+    system: "",
+    reporter: "",
+    access: "",
+    pin: "",
+  }
+  let trial =
+    #|{"kind":"dockhand.relay-trial","version":1,"listener":"11.0.0.1:41000","target":"11.0.0.2:5000",
+    #|"observations":{"kind":"dockhand.observations","version":1,"hosts":[],"start_ms":10,"end_ms":20,"samples":[
+    #|{"source":"relay","node":"system","side":"a","a_port":4000,"b_port":5000,"id":1,"start_ms":10,"end_ms":20,"measure":"payload","path":"udp","value":7},
+    #|{"source":"relay","node":"system","side":"b","a_port":4000,"b_port":5000,"id":1,"start_ms":10,"end_ms":20,"measure":"payload","path":"udp","value":8}]}}
+  assert_true(@network.trial(route, trial, 20))
+  let duplicate = trial.replace(
+    old="\"listener\":",
+    new="\"listener\":\"11.0.0.1:41001\",\"listener\":",
+  )
+  assert_false(@network.trial(route, duplicate, 20))
+}
+
+///|
 test "replay joins reverse counters and compares Rex listeners on the same side in time order" {
   let data =
     #|{"kind":"dockhand.observations","version":1,"start_ms":1,"end_ms":40,"hosts":[

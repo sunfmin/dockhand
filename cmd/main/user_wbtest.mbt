@@ -162,7 +162,13 @@ async test "retirement rechecks the suspended identity work and home and repairs
     let dry = invoke(exe, env, [..remove, "--dry-run"])
     assert_true(
       dry
-      is { "undo": Null, "irreversible": String(_), "target": "removed", .. },
+      is {
+        "undo": Null,
+        "irreversible": String(warning),
+        "target": "removed",
+        ..
+      } &&
+      warning.contains("identity cannot be restored"),
     )
     let plan = invoke(exe, env, remove)
     let confirm = args_of(field(plan, "confirm"))
@@ -334,6 +340,35 @@ async test "served account changes require the reviewing owner and a current res
         assert_true(answered(view) is { "dev": False, "rex": False, .. })
         assert_false(
           answered([..s.here, "db", "export"]).stringify().contains(second),
+        )
+        // Revoke after request authentication, before the in-transaction
+        // grant check. A refused confirmation must not reopen login.
+        let reopen = reviewed_command([..owner, "user", "resume", "sample"])
+        let store = @db.open(db, migrations=@core.migrations)
+        defer store.close()
+        store.write(dry_run=false, tx => {
+          tx.execute(
+            (
+              #|CREATE TRIGGER revoke_reviewer AFTER UPDATE OF used ON plans BEGIN
+              #|UPDATE operator_credentials SET revoked=NEW.used WHERE operator='op1';
+              #|END
+            ),
+            [],
+          )
+        })
+        |> ignore
+        assert_eq(ran(reopen).0, 28)
+        assert_true(
+          answered([
+            "--server",
+            s.url,
+            "@credential",
+            second,
+            "user",
+            "inspect",
+            "sample",
+          ])
+          is { "state": "suspended", "pending": "", .. },
         )
       },
       setup=account_tools,
