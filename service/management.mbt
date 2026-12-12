@@ -114,16 +114,32 @@ async fn manage(
   store : @db.Store,
   caller : @core.Caller,
   change : @core.Change,
+  restore~ : (String, Key)? = None,
 ) -> @core.Answer {
   let host = change.host
   let duties = @core.canonical(change.duties)
   let view = @local.collect(source="system", timeout_ms=3000)
-  let request = @core.Request::Manage(change)
+  let (request, line) = match restore {
+    None => (@core.Request::Manage({ ..change, confirm: None, }), change.line())
+    Some((archive, _)) =>
+      (
+        @core.Request::Restore(
+          archive~,
+          host~,
+          confirm=None,
+          dry_run=change.dry_run,
+        ),
+        "dockhand restore - --host \{host}",
+      )
+  }
   let previous = store.read(tx => intent(tx, host))
   if !(view.sightings.length() > 0 &&
     view.sightings[0].is_self &&
     host_id(view.sightings[0]) == host) &&
-    !(duties == "" && previous.revision > 0L && caller == @core.here) {
+    !(restore is None &&
+    duties == "" &&
+    previous.revision > 0L &&
+    caller == @core.here) {
     return @core.Answer::refuse(
       RoleNeeded,
       "Only this machine can manage its own host.",
@@ -160,7 +176,7 @@ async fn manage(
   }
   let report = Json::object(fields)
   fn apply(tx : @db.Tx) -> @core.Answer raise {
-    if intent(tx, host).revision != previous.revision ||
+    if intent(tx, host) != previous ||
       (
         changed &&
         change.revision is Some(v) &&
@@ -173,6 +189,20 @@ async fn manage(
       )
     }
     if changed {
+      if restore is Some((_, key)) {
+        // The preview exercises the same insertion in a rolled-back write.
+        let id = change.confirm.unwrap_or("preview")
+        let copy = key.archive(tx, previous)
+        tx.execute("INSERT INTO rollbacks VALUES(?,?)", [Text(id), Text(copy)])
+        guard tx.query("SELECT archive FROM rollbacks WHERE plan=?", [Text(id)])
+          is [row] &&
+          row.text(0) == copy else {
+          fail("rollback copy unavailable")
+        }
+        if !change.dry_run {
+          fields["rollback"] = Json::string(id)
+        }
+      }
       tx.execute("INSERT OR REPLACE INTO management VALUES(?,?,?)", [
         Text(host),
         Text(duties),
@@ -195,11 +225,11 @@ async fn manage(
   reviewed(
     store,
     caller,
-    Manage({ ..change, confirm: None, }),
+    request,
     change.confirm,
-    change.line(),
+    line,
     tx => {
-      if intent(tx, host).revision != previous.revision {
+      if intent(tx, host) != previous {
         return "revision changed"
       }
       report.stringify()

@@ -4,16 +4,29 @@ pub async fn read_request(
   file : String,
   replay~ : Bool = false,
 ) -> Result[@core.Request, @core.Answer] {
+  match read_input(file, timed=replay) {
+    Err(answer) => Err(answer)
+    Ok(json) if replay => Ok(Replay(observations=json.stringify()))
+    Ok(json) => @core.request(json)
+  }
+}
+
+///|
+/// Files and stdin share one size bound and duplicate-key check.
+pub async fn read_input(
+  file : String,
+  timed~ : Bool = true,
+) -> Result[Json, @core.Answer] {
   async fn load() {
     if file == "-" {
-      return read(@stdio.stdin, replay)
+      return read(@stdio.stdin)
     }
     let source = @fs.open(file, mode=ReadOnly)
     defer source.close()
-    read(source, replay)
+    read(source)
   }
   try {
-    if replay {
+    if timed {
       @async.with_timeout(READ_MS, load)
     } else {
       load()
@@ -31,10 +44,7 @@ pub async fn read_request(
 }
 
 ///|
-async fn read(
-  source : &@io.BinaryReader,
-  replay : Bool,
-) -> Result[@core.Request, @core.Answer] {
+async fn read(source : &@io.BinaryReader) -> Result[Json, @core.Answer] {
   let bytes = @buffer.Buffer()
   while source.read() is Some(chunk) {
     if bytes.length().to_int64() + chunk.length().to_int64() > @core.MAX_FILE {
@@ -51,39 +61,45 @@ async fn read(
         @core.Answer::refuse(
           BadInput,
           "Expected one JSON object.",
-          "Run dockhand help api or dockhand network --help for the input format.",
+          "Supply the original JSON object from the producing command.",
         ),
       )
   }
-  if replay {
-    Ok(Replay(observations=json.stringify()))
-  } else {
-    @core.request(json)
+  Ok(json)
+}
+
+///|
+/// Accept a value only from a successful profile read. Diagnostics may
+/// contain sensitive data even when the process also returned a value.
+async fn profile_field(field : String) -> String? noraise {
+  try {
+    let result = @async.with_timeout(READ_MS, () => {
+      @process.run(
+        "optokens",
+        ["get", @core.binary, "--field", field],
+        stdin=Empty,
+        stdout=Collect,
+        stderr=Discard,
+        cancel_handler=@process.hard_cancel(),
+      )
+    })
+    if result.exit_code == 0 {
+      Some(result.stdout_text())
+    } else {
+      None
+    }
+  } catch {
+    _ => None
   }
 }
 
 ///|
-/// Read the operator field injected by optokens, or ask the profile directly.
-/// Keep the credential out of argv, requests, and failure diagnostics.
+/// Only the operator field can also come from an injected environment.
 async fn bearer() -> String? noraise {
   let field = "DOCKHAND_OPERATOR_TOKEN"
   let token = match @env.get_env_vars().get(field) {
     Some(token) => token
-    None =>
-      try {
-        let result = @async.with_timeout(5000, () => {
-          @process.run(
-            "optokens",
-            ["get", @core.binary, "--field", field],
-            stdin=Empty,
-            stdout=Collect,
-            stderr=Discard,
-          )
-        })
-        result.stdout_text()
-      } catch {
-        _ => return None
-      }
+    None => profile_field(field).unwrap_or("")
   }
   if token != "" && token.iter().all(c => c > ' ' && c <= '~') {
     Some(token)

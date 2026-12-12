@@ -24,5 +24,8 @@ import {
   "moonbitlang/core/async/stdio",
   "moonbitlang/core/env",
   "moonbitlang/core/buffer",
+  "moonbitlang/core/encoding/base64",
+  "moonbitlang/x/crypto",
+  "moonbitstack/moonsqlite" @sqlite,
   "moonbitlang/core/json",
 }

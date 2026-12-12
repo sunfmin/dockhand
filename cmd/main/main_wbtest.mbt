@@ -528,6 +528,8 @@ async test "all served commands authenticate and enforce roles on decoded reques
         #|{"kind":"dockhand.observations","version":1,"start_ms":1,"end_ms":2,"hosts":[],"samples":[]}
       ),
     )
+    let archive = replay + ".backup"
+    @fs.write_text(archive, answered([..served.here, "backup"]).stringify())
     let commands = paths(manual())
     assert_true(commands.length() > 0)
     for (_, path, _) in commands {
@@ -544,6 +546,8 @@ async test "all served commands authenticate and enforce roles on decoded reques
         "/inspect" => ["net-a/self"]
         "/network/diagnose" => ["desk"]
         "/network/replay" => [replay]
+        "/verify" => [archive]
+        "/restore" => [archive, "--host", "net-a/self", "--dry-run"]
         "/preflight" => ["preview", "--dry-run"]
         "/job/list" => []
         "/operator/issue" => ["--operator", "op1", "--role", "owner"]
@@ -566,7 +570,16 @@ async test "all served commands authenticate and enforce roles on decoded reques
         exe~,
       )
       assert_eq(err, "", msg=path)
-      if path == "/network/diagnose" {
+      if path == "/backup" {
+        assert_eq(status, code)
+        for encoded in [answer, out] {
+          assert_true(
+            @json.parse(encoded)
+            is { "kind": "dockhand.backup", "sealed": String(_), .. },
+          )
+        }
+        assert_true(answer != out)
+      } else if path == "/network/diagnose" {
         assert_eq(status, code)
         assert_eq(
           without_clock(@json.parse(answer)),
@@ -585,6 +598,9 @@ async test "all served commands authenticate and enforce roles on decoded reques
         | "/enroll"
         | "/unenroll"
         | "/environment"
+        | "/backup"
+        | "/verify"
+        | "/restore"
         | "/db/export"
         | "/preflight"
         | "/job/cancel"
@@ -1066,7 +1082,7 @@ async test "concurrent first opens create one store and issue one credential" {
   assert_eq(field(first, "cursor"), "1")
   assert_false(first.stringify().contains("op_"))
   guard first is Object(fields) else { fail("no store") }
-  assert_eq(fields.get("version"), Some(3))
+  assert_eq(fields.get("version"), Some(4))
   let (code, answer) = ran(
     [..here, "operator", "issue", "--operator", "ops", "--role", "owner"],
   )

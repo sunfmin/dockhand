@@ -27,4 +27,10 @@ pub let migrations : Array[String] = [
     #|  peer TEXT NOT NULL
     #|);
   ),
+  (
+    #|CREATE TABLE rollbacks (
+    #|  plan TEXT PRIMARY KEY,
+    #|  archive TEXT NOT NULL
+    #|);
+  ),
 ]
