@@ -56,6 +56,25 @@ async test "collect runs tailscale status --json and handles failed observations
   @env.set_env_var("PATH", tmp)
   let absent = @local.collect(source="system", timeout_ms=3000)
   assert_true(absent.observation.scope == Unavailable)
+  // Cancel during a failed launch. Before submission cancellation alone
+  // wins, and after completion the caller gets Unavailable. Vary the
+  // number of yields to exercise the overlap without a wall-clock delay.
+  for turns in 1..<=128 {
+    @async.with_task_group(group => {
+      let task = group.spawn(() => {
+        @local.collect(source="system", timeout_ms=3000)
+      })
+      for _ in 0..<turns {
+        @async.pause()
+      }
+      task.cancel()
+    }) catch {
+      @os_error.OsError(NotFound, ..) => break
+      err => raise err
+    }
+  } nobreak {
+    fail("cancellation never propagated the missing executable error")
+  }
   let exe = "\{tmp}/tailscale"
   @fs.write_text(exe, "#!/bin/sh\nexec /bin/sleep 5\n", permission=0o600)
   let blocked = @local.collect(source="system", timeout_ms=3000)

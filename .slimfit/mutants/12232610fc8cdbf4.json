@@ -1,0 +1,40 @@
+{
+  "tree": "6389068ab03568fd305d4b0d9d6caa5f9b51574d+0e50f1e0bc534a8d",
+  "picker": "codex:01a2686f-3067-73f3-839b-e118bc5cfad9:default",
+  "author": "codex:f7c3a7c6-ec35-544c-9202-9fecac4bd958:default",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "db/db.mbt:115:12: replace at >= known with true in open [m-66807a8c18530243]",
+        "why": "The migration test adds one step to an existing store, so stopping after one step may pass even when a fresh store needs several migrations.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "service/service.mbt:452:14: replace || with && in queued [m-af3f7a7c1de35632]",
+        "why": "The retry test waits for completion before resubmitting, leaving recovery after a commit that never launched a runner untested.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "serve/serve.mbt:408:50: replace true with false in Respond::to [m-3349fd4eb4decf0c]",
+        "why": "The health check tests assert the response but never send a second request on the same connection.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "discovery/local/status.mbt:20:10: replace @async.is_being_cancelled() with false in collect [m-577de4a9fe3240d8]",
+        "why": "The collector test exercises its own timeout but never checks that cancellation from the caller propagates.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "network/evidence/vpn.mbt:19:23: replace || with && in verdict [m-af0742ded87ad70e]",
+        "why": "The conflict fixture supplies direct traffic and both VPN legs, leaving direct traffic alongside just one leg untested.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 4305
+}
