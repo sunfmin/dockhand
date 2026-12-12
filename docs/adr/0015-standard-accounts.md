@@ -6,7 +6,7 @@ An exact short name can be reused by a different identity. Bind each account to 
 
 Use one protected management store per Mac. Only the owner can review or change an account. Stage the home before opening login and run setup as the target UID in a clean environment. Use external SSH authentication, a locked password and a standard staff account. Refuse admin membership and sudo access.
 
-A private HOME and a clean environment produced a Rex Unix endpoint under that home with the space in Application Support encoded as %20. Recheck in a temporary home with `env -i HOME="$temp" PATH="$PATH" rex server start --socket-mode 0600 --json` and stop that isolated server with the same environment and `rex --autostart=false server stop`. Require that endpoint before opening the shell.
+Check the shared Rex installation before committing an activation as described in ADR 0022. Require the private Unix endpoint under the account home with the space in Application Support encoded as %20 before opening the shell.
 
 ## Retirement
 

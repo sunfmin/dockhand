@@ -231,6 +231,12 @@ name = "restore"
 args = ["restore"]
 
 [[standin.case]]
+name = "private-start"
+args = ["private-start"]
+ready = ["/bin/sh", "-c", 'test "$(uname -s)" = Darwin']
+needs = "macOS for the standard account socket path"
+
+[[standin.case]]
 name = "no-autostart"
 args = ["missing"]
 fault = "missing"
@@ -286,6 +292,18 @@ name = "standard-user-authority"
 says = "Only the owner can review or change an account."
 source = "docs/adr/0015-standard-accounts.md:7"
 check = ["test served account changes require the reviewing owner and a current reservation"]
+
+[[promise]]
+name = "account-rex"
+says = "Check Rex on preview, review and confirmation before reserving a UID or reopening login."
+source = "docs/adr/0022-account-rex.md:3"
+check = [
+  "test activation requires trusted shared Rex before reserving a UID or creating a home",
+  "test missing Rex blocks resume but leaves inspection retirement and completed verbs available",
+  "test interrupted provisioning keeps the allocation and resumes only its own identity",
+  "test migration binds a new identity and accepts only a verified login and private Rex before switching",
+  "contract rex",
+]
 
 [[promise]]
 name = "account-process-list"

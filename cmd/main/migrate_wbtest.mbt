@@ -63,10 +63,17 @@ async test "migration binds a new identity and accepts only a verified login and
       dst["DOCKHAND_DB"] = dest + "/other.db"
       let incoming = dest + "/other.db.move1.home"
       @fs.write_binary(incoming, data)
+      @fs.write_text(dest + "/missing", "")
+      let blocked = invoke(exe, dst, prep, code=18)
+      assert_true(blocked.stringify().contains("/usr/local/bin/rex"))
+      assert_false(@fs.exists(dest + "/Users"))
+      @fs.remove(dest + "/missing")
       let to = move_write(exe, dst, prep)
       assert_true(to is { "uid": 601, "phase": "prepared", .. })
       assert_not_eq(field(to, "identity"), field(from, "identity"))
+      @fs.write_text(dest + "/missing", "")
       assert_true(invoke(exe, dst, prep) is { "changed": False, .. })
+      @fs.remove(dest + "/missing")
       let target = dest + "/Users/sample"
       let copy = move_args("import")
       invoke(exe, dst, move_args("switch"), code=18) |> ignore
