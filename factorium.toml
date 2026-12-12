@@ -1,7 +1,7 @@
-# How factorium gates dockhand: gate.sh is the one definition of "may land"
+# How factorium gates dockhand: scripts/fast wraps the generated gate
 # (`tide-cli help gate`).
 [gate]
-fast = "./gate.sh"
+fast = "./scripts/fast"
 # Set as `tide-cli help gate` says: about twice what `./gate.sh` takes cold,
 # timed at the load this host's gates run at, and never under the floor it
 # gives. Write the load and the times measured here.
