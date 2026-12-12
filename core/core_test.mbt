@@ -58,7 +58,7 @@ impl @json.FromJson for Shape with fn from_json(json, path) {
   guard json is Object(object) && object.get("text") is Some(String(text)) else {
     raise path.error("an add is `{\"text\", \"id\"}`")
   }
-  Add(text~, id=@core.optional_from(object.get("id"), path))
+  Add(text~, id=@core.optional_from(object.get("id"), path~))
 }
 
 ///|

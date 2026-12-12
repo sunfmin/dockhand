@@ -360,15 +360,9 @@ async fn main {
     Refused(why) => finish(@core.Answer::usage(why))
     Run(Doctor, args) => finish(carry(Doctor, args))
     Run(Changes, args) => {
-      let since = match value(args, "since") {
-        "" => None
-        since => Some(since)
-      }
-      let follow = args.flags.get("follow") is Some(true)
-      let change_kind = match value(args, "kind") {
-        "" => None
-        kind => Some(kind)
-      }
+      let since = given(args, "since")
+      let follow = flag(args, "follow")
+      let change_kind = given(args, "kind")
       guard whole(value(args, "limit")) is Some(limit) else {
         return finish(@core.Answer::usage("Use a positive --limit."))
       }
@@ -399,6 +393,20 @@ fn value(args : @argparse.Matches, name : String) -> String {
     Some([value, ..]) => value
     _ => ""
   }
+}
+
+///|
+/// Optional CLI text follows the same convention across commands.
+fn given(args : @argparse.Matches, name : String) -> String? {
+  match value(args, name) {
+    "" => None
+    text => Some(text)
+  }
+}
+
+///|
+fn flag(args : @argparse.Matches, name : String) -> Bool {
+  args.flags.get(name) is Some(true)
 }
 
 ///|
@@ -456,8 +464,8 @@ async fn stream(request : @core.Request, args : @argparse.Matches) -> Unit {
 ///|
 /// Wait only after a real submission. A preview has no runner.
 async fn preflight(args : @argparse.Matches) -> Unit {
-  let dry_run = args.flags.get("dry-run") is Some(true)
-  let wait = args.flags.get("wait") is Some(true)
+  let dry_run = flag(args, "dry-run")
+  let wait = flag(args, "wait")
   if (dry_run && wait) || (!wait && value(args, "timeout") != "") {
     return finish(
       @core.Answer::usage(
@@ -480,7 +488,7 @@ async fn preflight(args : @argparse.Matches) -> Unit {
 /// `job <verb> [<id>]`: `run` here, the runner; every other verb as a stream,
 /// here or on the server `--server` names.
 async fn job(args : @argparse.Matches) -> Unit {
-  let dry_run = args.flags.get("dry-run") is Some(true)
+  let dry_run = flag(args, "dry-run")
   let id = value(args, "id")
   let verb = value(args, "verb")
   if (dry_run && !(verb is ("cancel" | "resume"))) ||
@@ -494,14 +502,7 @@ async fn job(args : @argparse.Matches) -> Unit {
     )
   }
   if verb == "run" {
-    let refused = @service.run(
-      if id == "" {
-        None
-      } else {
-        Some(id)
-      },
-      db=store(args),
-    )
+    let refused = @service.run(given(args, "id"), db=store(args))
     if refused is Some(answer) {
       finish(answer)
     }
@@ -551,32 +552,26 @@ fn whole(text : String) -> Int32? {
 /// `operator <verb>`: `issue` takes `--operator` and `--role`, `revoke`
 /// `--operator`; here or on the server `--server` names.
 async fn operator(args : @argparse.Matches) -> Unit {
-  let given = (name : String) => {
-    match value(args, name) {
-      "" => None
-      text => Some(text)
-    }
-  }
   let operator = value(args, "operator")
   let action = value(args, "verb")
-  if (action != "issue" && (given("role") != None || given("contact") != None)) ||
+  if (
+      action != "issue" &&
+      (given(args, "role") != None || given(args, "contact") != None)
+    ) ||
     (
       action != "revoke" &&
-      (given("credential") != None || given("confirm") != None)
+      (given(args, "credential") != None || given(args, "confirm") != None)
     ) ||
-    (action != "list" && args.flags.get("reveal") is Some(true)) ||
-    (
-      action == "list" &&
-      (operator != "" || args.flags.get("dry-run") is Some(true))
-    ) {
+    (action != "list" && flag(args, "reveal")) ||
+    (action == "list" && (operator != "" || flag(args, "dry-run"))) {
     return finish(
       @core.Answer::usage(
         "Check dockhand operator --help for the arguments of this verb.",
       ),
     )
   }
-  let verb : @core.OperatorVerb = match (value(args, "verb"), operator) {
-    ("list", _) => List(reveal=args.flags.get("reveal") is Some(true))
+  let verb : @core.OperatorVerb = match (action, operator) {
+    ("list", _) => List(reveal=flag(args, "reveal"))
     (verb, "") =>
       return finish(
         @core.Answer::usage("`operator \{verb}` takes `--operator <name>`"),
@@ -593,15 +588,15 @@ async fn operator(args : @argparse.Matches) -> Unit {
         operator~,
         role~,
         contact=value(args, "contact"),
-        dry_run=args.flags.get("dry-run") is Some(true),
+        dry_run=flag(args, "dry-run"),
       )
     }
     _ =>
       Revoke(
         operator~,
-        credential=given("credential"),
-        confirm=given("confirm"),
-        dry_run=args.flags.get("dry-run") is Some(true),
+        credential=given(args, "credential"),
+        confirm=given(args, "confirm"),
+        dry_run=flag(args, "dry-run"),
       )
   }
   finish(carry(Operator(verb), args))

@@ -937,6 +937,26 @@ async test "operator issue shows its token once and list never; a contact is mas
       ("op1", "operator list", "answered"),
       ("cy", "operator list", "role_needed"),
     ])
+    guard issued is Object(fields) &&
+      fields.get("undo") is Some(Array([String(line)])) else {
+      fail("missing undo")
+    }
+    assert_false(line.contains(token))
+    let revoke = line.split(" ").drop(1).map(word => word.to_owned()).collect()
+    let plan = answered([..served.here, ..revoke])
+    let confirm = field(plan, "confirm")
+      .split(" ")
+      .drop(1)
+      .map(word => word.to_owned())
+      .collect()
+    let result = answered([..served.here, ..confirm])
+    assert_true(field(result, "irreversible") != "")
+    assert_eq(ran([..editor, "doctor"]).0, 23)
+    assert_false(
+      answered([..admin, "operator", "list"])
+      .stringify()
+      .contains(field(issued, "credential")),
+    )
   })
 }
 
@@ -1202,5 +1222,24 @@ async test "a killed runner resumes after its last checkpoint" {
       "findings": [],
     })
     assert_eq(@jobs.events(store, id, 0L).0.length(), 3)
+  })
+}
+
+///|
+async test "cancel a queued check once and refuse its wait" {
+  with_store(db => {
+    let store = jobs_store(db)
+    let id = @jobs.queue(
+      store,
+      ToJson::to_json(@core.Request::Preflight(key="cancel", dry_run=false)),
+    )
+    store.close()
+    let cmd = ["job", "cancel", id, "--db", db]
+    let preview = answered([..cmd, "--dry-run"])
+    assert_true(field(preview, "irreversible") != "")
+    assert_eq(answered(cmd), preview)
+    let retry = answered(cmd)
+    assert_true(retry.stringify().contains("\"changed\":false"))
+    assert_eq(run(["job", "wait", id, "--db", db]).0, 17)
   })
 }

@@ -20,7 +20,7 @@ pub let here : Caller
 
 pub let migrations : Array[String]
 
-pub fn[T : @json.FromJson] optional_from(@json.Json?, @json.DecodeContext) -> T? raise @json.JsonDecodeError
+pub fn[T : @json.FromJson] optional_from(@json.Json?, path? : @json.DecodeContext) -> T? raise @json.JsonDecodeError
 
 pub fn[T : @json.ToJson] optional_json(T?) -> @json.Json
 
@@ -177,7 +177,6 @@ pub(all) enum Request {
   Job(JobVerb)
   Operator(OperatorVerb)
 }
-pub fn Request::files(Self) -> Array[String]
 pub fn Request::job(Self) -> Bool
 pub fn Request::preview(Self) -> Bool
 pub fn Request::rule(Self) -> (Role, Bool)

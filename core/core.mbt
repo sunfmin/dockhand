@@ -228,18 +228,6 @@ pub const PAGE_SIZE : Int32 = 100
 pub const MAX_FILE : Int64 = 65536L
 
 ///|
-/// The fields of `request` that hold a file's path on the caller's machine,
-/// which a client sends as parts of its body.
-pub fn Request::files(self : Request) -> Array[String] {
-  match self {
-    Doctor => []
-    Changes(..) | Db(_) => []
-    Preflight(..) | Job(_) => []
-    Operator(_) => []
-  }
-}
-
-///|
 /// The verbs of `dockhand db`.
 #derive(Eq, Debug)
 pub(all) enum DbVerb {

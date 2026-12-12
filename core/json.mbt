@@ -4,16 +4,20 @@ pub const VERSION : Int32 = 1
 
 ///|
 pub impl ToJson for Request with fn to_json(self) {
-  guard fields(self) is Object(object) else {
-    abort("request must be an object")
-  }
-  object["kind"] = "dockhand.request"
-  object["version"] = ToJson::to_json(VERSION)
-  Json::object(object)
+  Json::object(fields(self))
 }
 
 ///|
-fn fields(self : Request) -> Json {
+/// A single vocabulary for saved jobs, HTTP and file input.
+fn fields(self : Request) -> Map[String, Json] {
+  let object = payload(self)
+  object["kind"] = "dockhand.request"
+  object["version"] = ToJson::to_json(VERSION)
+  object
+}
+
+///|
+fn payload(self : Request) -> Map[String, Json] {
   match self {
     Doctor => { "command": "doctor" }
     Changes(since~, follow~, change_kind~, limit~) =>
@@ -31,36 +35,32 @@ fn fields(self : Request) -> Json {
         "key": Json::string(key),
         "dry_run": Json::boolean(dry_run),
       }
-    Job(verb) => {
-      let result : Map[String, Json] = { "command": "job" }
-      let name = match verb {
-        List => "list"
-        Show(..) => "show"
-        Follow(..) => "follow"
-        Wait(timeout~, ..) => {
-          result["timeout"] = optional_json(timeout)
-          "wait"
-        }
-        Cancel(dry_run~, ..) => {
-          result["dry_run"] = Json::boolean(dry_run)
-          "cancel"
-        }
-        Resume(dry_run~, ..) => {
-          result["dry_run"] = Json::boolean(dry_run)
-          "resume"
-        }
+    Job(List) => { "command": "job", "verb": "list" }
+    Job(Show(id~)) =>
+      { "command": "job", "verb": "show", "id": Json::string(id) }
+    Job(Follow(id~)) =>
+      { "command": "job", "verb": "follow", "id": Json::string(id) }
+    Job(Wait(id~, timeout~)) =>
+      {
+        "command": "job",
+        "verb": "wait",
+        "id": Json::string(id),
+        "timeout": optional_json(timeout),
       }
-      result["verb"] = Json::string(name)
-      match verb {
-        List => ()
-        Show(id~)
-        | Follow(id~)
-        | Wait(id~, ..)
-        | Cancel(id~, ..)
-        | Resume(id~, ..) => result["id"] = Json::string(id)
+    Job(Cancel(id~, dry_run~)) =>
+      {
+        "command": "job",
+        "verb": "cancel",
+        "id": Json::string(id),
+        "dry_run": Json::boolean(dry_run),
       }
-      Json::object(result)
-    }
+    Job(Resume(id~, dry_run~)) =>
+      {
+        "command": "job",
+        "verb": "resume",
+        "id": Json::string(id),
+        "dry_run": Json::boolean(dry_run),
+      }
     Operator(Issue(operator~, role~, contact~, dry_run~)) =>
       {
         "command": "operator",
@@ -108,7 +108,7 @@ pub fn request(json : Json) -> Result[Request, Answer] {
       Answer::refuse(UnknownVersion, "Unsupported request version.", fix),
     )
   }
-  let Payload(request) = @json.from_json(json) catch {
+  let request = decode(object) catch {
     _ =>
       return Err(
         Answer::refuse(
@@ -118,9 +118,7 @@ pub fn request(json : Json) -> Result[Request, Answer] {
         ),
       )
   }
-  guard ToJson::to_json(request) is Object(expected) else {
-    abort("request must be an object")
-  }
+  let expected = fields(request)
   for key, value in object {
     guard expected.get(key) is Some(field) else {
       return Err(Answer::refuse(UnknownField, "Unknown request field.", fix))
@@ -133,54 +131,46 @@ pub fn request(json : Json) -> Result[Request, Answer] {
 }
 
 ///|
-priv struct Payload(Request)
-
-///|
-impl @json.FromJson for Payload with fn from_json(json, path) {
-  guard json is Object(object) && object.get("command") is Some(String(command)) else {
-    raise path.error("a request is an object naming its `command`")
+fn decode(object : Map[String, Json]) -> Request raise {
+  guard object.get("command") is Some(String(command)) else {
+    fail("a request names its command")
   }
-  let request : Request = match command {
+  match command {
     "doctor" => Doctor
     "changes" =>
       Changes(
-        since=optional_from(object.get("since"), path),
-        change_kind=optional_from(object.get("change_kind"), path),
-        limit=optional_from(object.get("limit"), path).unwrap_or(PAGE_SIZE),
+        since=optional_from(object.get("since")),
+        change_kind=optional_from(object.get("change_kind")),
+        limit=optional_from(object.get("limit")).unwrap_or(PAGE_SIZE),
         follow=object.get("follow") is Some(True),
       )
     "db" if object.get("verb") is Some(String("export")) => Db(Export)
     "preflight" if object.get("key") is Some(String(key)) =>
       Preflight(key~, dry_run=object.get("dry_run") is Some(True))
     "job" if object.get("verb") is Some(String(verb)) =>
-      Job(job_verb(verb, object, path))
+      Job(job_verb(verb, object))
     "operator" if object.get("verb") is Some(String(verb)) =>
-      Operator(operator_verb(verb, object, path))
-    _ => raise path.error("no command `\{command}`")
+      Operator(operator_verb(verb, object))
+    _ => fail("no command `\{command}`")
   }
-  Payload(request)
 }
 
 ///|
 /// The verb `verb` of `job`, its id and timeout read from `object`.
-fn job_verb(
-  verb : String,
-  object : Map[String, Json],
-  path : @json.JsonPath,
-) -> JobVerb raise @json.JsonDecodeError {
+fn job_verb(verb : String, object : Map[String, Json]) -> JobVerb raise {
   if verb == "list" {
     return List
   }
   guard object.get("id") is Some(String(id)) else {
-    raise path.error("`job \{verb}` names a job's `id`")
+    fail("`job \{verb}` names a job's `id`")
   }
   match verb {
     "show" => Show(id~)
-    "wait" => Wait(id~, timeout=optional_from(object.get("timeout"), path))
+    "wait" => Wait(id~, timeout=optional_from(object.get("timeout")))
     "follow" => Follow(id~)
     "cancel" => Cancel(id~, dry_run=object.get("dry_run") is Some(True))
     "resume" => Resume(id~, dry_run=object.get("dry_run") is Some(True))
-    _ => raise path.error("no verb `job \{verb}`")
+    _ => fail("no verb `job \{verb}`")
   }
 }
 
@@ -190,19 +180,18 @@ fn job_verb(
 fn operator_verb(
   verb : String,
   object : Map[String, Json],
-  path : @json.JsonPath,
-) -> OperatorVerb raise @json.JsonDecodeError {
+) -> OperatorVerb raise {
   if verb == "list" {
     return List(reveal=object.get("reveal") is Some(True))
   }
   guard object.get("operator") is Some(String(operator)) else {
-    raise path.error("`operator \{verb}` names its `operator`")
+    fail("`operator \{verb}` names its `operator`")
   }
   match (verb, object.get("role"), object.get("contact")) {
     ("issue", Some(role), contact) =>
       Issue(
         operator~,
-        role=@json.from_json(role, path~),
+        role=@json.from_json(role),
         contact=match contact {
           Some(String(contact)) => contact
           _ => ""
@@ -212,14 +201,11 @@ fn operator_verb(
     ("revoke", _, _) =>
       Revoke(
         operator~,
-        credential=optional_from(object.get("credential"), path),
-        confirm=optional_from(object.get("confirm"), path),
+        credential=optional_from(object.get("credential")),
+        confirm=optional_from(object.get("confirm")),
         dry_run=object.get("dry_run") is Some(True),
       )
-    _ =>
-      raise path.error(
-        "`operator \{verb}` is no verb, or `issue` names no `role`",
-      )
+    _ => fail("`operator \{verb}` is no verb, or `issue` names no `role`")
   }
 }
 
@@ -349,18 +335,16 @@ pub impl ToJson for Answer with fn to_json(self) {
         "cursor": ToJson::to_json(cursor),
       }
     Exported(store~) => parsed(store)
-    Queued(job~, changed~) => {
-      let fields : Map[String, Json] = {
+    Queued(job~, changed=false) =>
+      { "job": Json::string(job), "changed": false }
+    Queued(job~, changed=true) =>
+      {
         "job": Json::string(job),
-        "changed": Json::boolean(changed),
+        "changed": true,
+        "status": "queued",
+        "undo": Json::null(),
+        "irreversible": "The check may already have run. Its job history is retained.",
       }
-      if changed {
-        fields["status"] = "queued"
-        fields["undo"] = Json::null()
-        fields["irreversible"] = "The check may already have run. Its job history is retained."
-      }
-      Json::object(fields)
-    }
     JobState(state~) => parsed(state)
     TimedOut(state~) =>
       match parsed(state) {
@@ -407,7 +391,7 @@ pub impl ToJson for Answer with fn to_json(self) {
         "changed": Json::boolean(true),
         "credentials": Json::number(credentials.to_double()),
         "undo": Json::null(),
-        "irreversible": Json::string(credential_ended),
+        "irreversible": "An ended credential cannot be reused. Issue a new one.",
       }
     Refused(error~, faults~) =>
       { "error": ToJson::to_json(error), "faults": ToJson::to_json(faults) }
@@ -459,7 +443,7 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
       operator~,
       role=@json.from_json(role, path~),
       credential~,
-      token=optional_from(Some(token), path),
+      token=optional_from(Some(token), path~),
     )
   } else if object.get("credentials") is Some(Array(_) as credentials) {
     Credentials(credentials=@json.from_json(credentials, path~))
@@ -495,18 +479,13 @@ pub fn[T : ToJson] optional_json(value : T?) -> Json {
 /// answers it.
 pub fn[T : @json.FromJson] optional_from(
   json : Json?,
-  path : @json.JsonPath,
+  path? : @json.JsonPath,
 ) -> T? raise @json.JsonDecodeError {
   match json {
     None | Some(Null) => None
-    Some(json) => Some(@json.from_json(json, path~))
+    Some(json) => Some(@json.from_json(json, path?))
   }
 }
-
-///|
-/// Why a credential ended cannot be taken back, which `operator revoke`
-/// answers.
-let credential_ended : String = "a credential ended cannot be used again: its operator is issued a new one"
 
 ///|
 /// A JSON text the store answered, as JSON again; a text that is not JSON

@@ -698,7 +698,6 @@ pub async fn call(server : String, request : @core.Request) -> @core.Answer {
   let answer = @serve.call(
     server,
     ToJson::to_json(request),
-    files=request.files(),
     max_file=@core.MAX_FILE,
     bearer?=bearer(),
   ) catch {
