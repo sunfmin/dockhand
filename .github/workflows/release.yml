@@ -28,7 +28,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: Require a current accepted tag before staging release artifacts
+        if: github.event_name == 'push'
+        run: python3 packaging/accept.py publish "$TAG"
       - name: Build with the pinned MoonBit toolchain
         run: |
           tag=$TAG
@@ -63,6 +67,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
