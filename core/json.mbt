@@ -21,6 +21,13 @@ fn payload(self : Request) -> Map[String, Json] {
   match self {
     Environment(user~) =>
       { "command": "environment", "user": Json::string(user) }
+    Dev(c) => {
+      guard ToJson::to_json(c) is Object(data) else {
+        abort("expected dev object")
+      }
+      data["command"] = "dev"
+      data
+    }
     Account(c) =>
       {
         "command": "user",
@@ -282,6 +289,9 @@ fn decode(object : Map[String, Json]) -> Request raise {
     fail("a request names its command")
   }
   match command {
+    "dev" if object.get("verb") is Some(String(verb)) &&
+      dev_verbs.iter().any(v => v.0 == verb) =>
+      Dev(@json.from_json(Json::object(object)))
     "user" if object.get("verb") is Some(String(verb)) &&
       user_verbs.iter().any(v => v.0 == verb) &&
       object.get("name") is Some(String(name)) =>
@@ -744,6 +754,7 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
     ) ||
     object.get("mapping") is Some(String(_)) ||
     object.get("user") is Some(String(_)) ||
+    object.get("dev") is Some(String(_)) ||
     object.get("rex") is Some(String(_)) ||
     object.contains("service") ||
     object.contains("management") ||

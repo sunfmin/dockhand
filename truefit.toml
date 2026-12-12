@@ -346,3 +346,27 @@ name = "rex-account-authority"
 says = "Only the account holder logs in and pairs."
 source = "docs/adr/0012-rex.md:7"
 check = ["test Rex hands login to the owner and repairs disabled networking", "test the serving owner alone can confirm a Rex plan and key requests are refused"]
+
+[[promise]]
+name = "development-budget"
+says = "Download only after review of a sufficient byte allowance."
+source = "docs/adr/0018-development-tools.md:7"
+check = ["test development requests keep owner review and reject credentials or ambiguous versions", "test a personal proxy never falls through to direct and failed downloads resume from verified tools", "test served development plans bind the owner and stale cache observations"]
+
+[[promise]]
+name = "personal-proxy"
+says = "Never fall through to a direct download after a proxy failure."
+source = "docs/adr/0018-development-tools.md:9"
+check = ["test a personal proxy never falls through to direct and failed downloads resume from verified tools"]
+
+[[promise]]
+name = "development-activation"
+says = "Switch the current link only after all pins verify."
+source = "docs/adr/0018-development-tools.md:13"
+check = ["test a wrong version preserves active tools and rollback reselects the last working set", "test interrupted development writes resume once under competing confirmations"]
+
+[[promise]]
+name = "retained-development-home"
+says = "Take root ownership of the directory, recheck the identity and work, then delete only the directory record."
+source = "docs/adr/0015-standard-accounts.md:13"
+check = ["test retirement rechecks the suspended identity work and home and repairs after deletion"]

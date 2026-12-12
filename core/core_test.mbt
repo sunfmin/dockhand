@@ -615,3 +615,69 @@ test "account verbs round trip and refuse other roles and unsafe names" {
     assert_false(@core.valid_base(base))
   }
 }
+
+///|
+test "development requests keep owner review and reject credentials or ambiguous versions" {
+  let src : @core.DevCommand = {
+    verb: "source",
+    name: "jq@1.7.1",
+    templates: [],
+    pins: [],
+    url: "https://example.invalid/jq",
+    sha256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    bytes: 401,
+    cents: 1,
+    proxy: false,
+    download: 0,
+    dry_run: false,
+    confirm: Some("a1"),
+  }
+  let read = {
+    ..src,
+    verb: "catalog",
+    name: "",
+    url: "",
+    sha256: "",
+    bytes: 0,
+    cents: 0,
+    confirm: None,
+  }
+  for
+    c in [
+      src,
+      read,
+      { ..read, verb: "inspect", name: "sample", },
+      { ..read, verb: "define", name: "base@2", pins: ["jq@1.7.1"], },
+      {
+        ..read,
+        verb: "apply",
+        name: "sample",
+        templates: ["agent@1", "base@1"],
+        proxy: true,
+        download: 401,
+        dry_run: true,
+      },
+    ] {
+    let request = @core.Request::Dev(c)
+    assert_eq(round_trip(request), request)
+    assert_eq(@core.validate(request), None)
+    assert_eq(request.rule(), (Owner, !(c.verb is ("catalog" | "inspect"))))
+    assert_eq(request.preview(), c.dry_run)
+  }
+  for
+    url in [
+      "https://u:p@example.invalid/jq", "https://example.invalid/jq?key=x", "http://example.invalid/jq",
+      "file:///tmp/bin", "https://example.invalid/$HOME",
+    ] {
+    assert_true(@core.validate(Dev({ ..src, url, })) is Some(_))
+  }
+  for
+    name in [
+      "jq@", "jq@latest", "jq@../a", "jq@1.2-rc", "../../jq@1.7", "jq@1.0@2.0",
+    ] {
+    assert_true(@core.validate(Dev({ ..src, name, })) is Some(_), msg=name)
+  }
+  assert_true(@core.within_budget(401, 401))
+  assert_false(@core.within_budget(401, 400))
+  assert_false(@core.within_budget(0, 0))
+}

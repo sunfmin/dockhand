@@ -12,6 +12,7 @@ async fn inspect_local(
   program : String,
   args : Array[String],
   distinguish_absence~ : Bool = false,
+  timeout_ms? : Int32,
 ) -> Result[String, String] {
   let env = @env.get_env_vars()
   let deadline = if program is ("python3" | "upnpc" | "/bin/bash" | "iperf3") ||
@@ -20,7 +21,7 @@ async fn inspect_local(
   } else {
     PROBE_MS
   }
-  let result = @async.with_timeout_opt(deadline, () => {
+  let result = @async.with_timeout_opt(timeout_ms.unwrap_or(deadline), () => {
     @process.run(
       program,
       args,

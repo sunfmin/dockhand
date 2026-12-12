@@ -10,14 +10,19 @@ priv struct Reservation {
 }
 
 ///|
-fn reservation(tx : @db.Tx, c : @core.AccountCommand) -> Reservation? raise {
+fn reservation(
+  tx : @db.Tx,
+  name : String,
+  add~ : Bool = false,
+  port_base~ : Int32? = None,
+) -> Reservation? raise {
   if tx.query(
       "SELECT base,guid,home_id,state,pending,revision FROM accounts WHERE name=?",
-      [Text(c.name)],
+      [Text(name)],
     )
     is [r] {
     let base = r.int(0)
-    guard @core.valid_base(base) && c.port_base.unwrap_or(base) == base else {
+    guard @core.valid_base(base) && port_base.unwrap_or(base) == base else {
       return None
     }
     return Some({
@@ -29,10 +34,10 @@ fn reservation(tx : @db.Tx, c : @core.AccountCommand) -> Reservation? raise {
       revision: r.int64(5),
     })
   }
-  guard c.verb == "add" else { return None }
+  guard add else { return None }
   let used = tx.query("SELECT base FROM accounts", []).map(row => row.int(0))
-  let mut base = c.port_base.unwrap_or(30000)
-  while c.port_base is None && used.contains(base) {
+  let mut base = port_base.unwrap_or(30000)
+  while port_base is None && used.contains(base) {
     base += 100
   }
   guard @core.valid_base(base) && !used.contains(base) else { return None }
@@ -65,27 +70,29 @@ async fn Reservation::system(
   r : Reservation,
   name : String,
   mode : String,
+  extra~ : Array[String] = [],
 ) -> String {
-  mac_probe(account_script, [
-    mode,
-    name,
-    r.base.to_string(),
-    r.guid,
-    r.home_id,
-    r.state,
-    r.pending,
-    r.uid().to_string(),
-  ]).unwrap_or("unknown")
+  mac_probe(
+    account_script,
+    [
+      mode,
+      name,
+      r.base.to_string(),
+      r.guid,
+      r.home_id,
+      r.state,
+      r.pending,
+      r.uid().to_string(),
+      ..extra,
+    ],
+    timeout_ms=if mode == "dev" { 1200000 } else { READ_MS },
+  ).unwrap_or("unknown")
 }
 
 ///|
-async fn account(
-  store : @db.Store,
-  caller : @core.Caller,
-  db : String,
-  c : @core.AccountCommand,
-) -> @core.Answer {
-  let lock = if c.confirm is Some(_) {
+/// Serialize account transitions with confirmed development changes.
+async fn users_lock(db : String, confirm : String?) -> @fs.File? {
+  if confirm is Some(_) {
     let f = @fs.open(
       @fs.realpath(db) + ".users.lock",
       mode=ReadWrite,
@@ -97,8 +104,21 @@ async fn account(
   } else {
     None
   }
+}
+
+///|
+async fn account(
+  store : @db.Store,
+  caller : @core.Caller,
+  db : String,
+  c : @core.AccountCommand,
+) -> @core.Answer {
+  let lock = users_lock(db, c.confirm)
   defer (if lock is Some(f) { f.close() })
-  let (prior, cursor) = store.read(tx => (reservation(tx, c), tx.cursor()))
+  fn requested(tx : @db.Tx) -> Reservation? raise {
+    reservation(tx, c.name, add=c.verb == "add", port_base=c.port_base)
+  }
+  let (prior, cursor) = store.read(tx => (requested(tx), tx.cursor()))
   guard prior is Some(r) else {
     return account_error(
       "Unknown account or conflicting UID and port reservation.",
@@ -165,7 +185,7 @@ async fn account(
     c.confirm,
     c.line(),
     tx => {
-      if reservation(tx, c) == prior {
+      if requested(tx) == prior {
         effect.stringify()
       } else {
         "reservation changed"
@@ -242,7 +262,7 @@ async fn account(
       "UPDATE accounts SET state=?,pending='',revision=revision+1 WHERE name=?",
       [Text(target), Text(c.name)],
     )
-    guard reservation(tx, c) == Some(after) else { fail("account changed") }
+    guard requested(tx) == Some(after) else { fail("account changed") }
     tx.change(
       kind="account",
       id=c.name,

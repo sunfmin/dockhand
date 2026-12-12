@@ -1,8 +1,17 @@
 ///|
 /// The script is also the installed system probe. No login environment,
 /// stdin, diagnostic output or credentials cross the child boundary.
-async fn mac_probe(script : String, args : Array[String]) -> String? {
-  match inspect_local("/bin/bash", ["-p", "-c", script, "dockhand", ..args]) {
+async fn mac_probe(
+  script : String,
+  args : Array[String],
+  timeout_ms~ : Int32 = READ_MS,
+) -> String? {
+  match
+    inspect_local(
+      "/bin/bash",
+      ["-p", "-c", script, "dockhand", ..args],
+      timeout_ms~,
+    ) {
     Ok(text) => Some(text.trim().to_owned())
     Err(_) => None
   }
