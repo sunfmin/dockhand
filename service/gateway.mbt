@@ -29,6 +29,7 @@ async fn observe_mapping(
   node : String,
   old : Lease,
   write : Bool,
+  redact~ : Bool = false,
 ) -> Json {
   let pid = if node == "rex" {
     rex_listener(store, m.db) catch {
@@ -43,7 +44,7 @@ async fn observe_mapping(
     "-I",
     "-S",
     "-c",
-    gateway,
+    renewal_probe + "\n" + gateway,
     if m.mac {
       "mac"
     } else {
@@ -51,7 +52,7 @@ async fn observe_mapping(
     },
     node,
     pid.to_string(),
-    old.port.to_string(),
+    old.port.max(@core.import_port(old.imported)).to_string(),
     old.tag,
     if write {
       "renew"
@@ -64,7 +65,7 @@ async fn observe_mapping(
     (@json.parse(text) catch { _ => Json::null() }) is Object(fields) else {
     return { "result": "unavailable" }
   }
-  if write && fields.get("gateway") is Some(String(address)) {
+  if (write || redact) && fields.get("gateway") is Some(String(address)) {
     fields.remove("gateway")
     fields["gateway_hash"] = Json::string(digest(@utf8.encode(address)))
   }
@@ -72,10 +73,41 @@ async fn observe_mapping(
 }
 
 ///|
-/// A bounded local protocol adapter. Resolve the route and SSDP control
-/// endpoint afresh. Never follow redirects or contact a URL off the gateway.
+/// Share job and file checks between inventory and every renewal.
+let renewal_probe : String =
+  #|import json, os, subprocess, sys
+  #|def run(*args):
+  #|    return subprocess.check_output(args, text=True, timeout=1)
+  #|
+  #|def legacy(mac, rex):
+  #|    name = 'rex-udp-relay' if rex else 'tailscale-port-map'
+  #|    if not mac:
+  #|        return any(run('systemctl', *(['--user'] if rex else []), verb,
+  #|                       '--all', '--no-legend', '--no-pager', '*'+name+'*').strip()
+  #|                   for verb in ('list-units','list-unit-files'))
+  #|    domains = ['user/'+str(os.getuid()),'gui/'+str(os.getuid())] if rex else ['system']
+  #|    folder = os.path.expanduser('~/Library/LaunchAgents') if rex else '/Library/LaunchDaemons'
+  #|    label = 'orca-studio.'+name
+  #|    try:
+  #|        os.lstat(folder+'/'+label+'.plist')
+  #|        return True
+  #|    except FileNotFoundError:
+  #|        pass
+  #|    for domain in domains:
+  #|        try:
+  #|            run('launchctl','print',domain+'/'+label)
+  #|            return True
+  #|        except subprocess.CalledProcessError as e:
+  #|            if e.returncode != 113:
+  #|                raise
+  #|    return False
+  #|
+
+///|
+/// Resolve the route and SSDP control endpoint afresh. Never follow
+/// redirects or contact a URL off the gateway.
 let gateway : String =
-  #|import http.client, ipaddress, json, os, re, socket, subprocess, sys, time
+  #|import http.client, ipaddress, re, socket, time
   #|import urllib.parse as url
   #|import xml.etree.ElementTree as xml
   #|platform, node, pid, fixed, tag, action, runner = sys.argv[1:]
@@ -83,27 +115,6 @@ let gateway : String =
   #|protocols = []
   #|out = dict(protocols=protocols, result='unavailable', legacy=None, lease=None,
   #|           pid=None, internal=None, external=None, gateway=None)
-  #|
-  #|def run(*args):
-  #|    return subprocess.check_output(args, text=True, timeout=1)
-  #|
-  #|def legacy():
-  #|    name = 'rex-udp-relay' if rex else 'tailscale-port-map'
-  #|    if not mac:
-  #|        return bool(run('systemctl', *(['--user'] if rex else []), 'list-units',
-  #|                        '--all', '--no-legend', '--no-pager', '*'+name+'*').strip())
-  #|    domain = 'gui/'+str(os.getuid()) if rex else 'system'
-  #|    folder = os.path.expanduser('~/Library/LaunchAgents') if rex else '/Library/LaunchDaemons'
-  #|    label = 'orca-studio.'+name
-  #|    if os.path.exists(folder+'/'+label+'.plist'):
-  #|        return True
-  #|    try:
-  #|        run('launchctl','print',domain+'/'+label)
-  #|        return True
-  #|    except subprocess.CalledProcessError as e:
-  #|        if e.returncode != 113:
-  #|            raise
-  #|        return False
   #|
   #|def listener():
   #|    p = int(pid)
@@ -210,7 +221,7 @@ let gateway : String =
   #|
   #|lan = None
   #|try:
-  #|    out['legacy'] = legacy()
+  #|    out['legacy'] = legacy(mac, rex)
   #|except Exception:
   #|    pass
   #|try:
@@ -258,7 +269,7 @@ let gateway : String =
   #|        elif action=='inspect' or state=='conflict':
   #|            out['result'] = state
   #|        elif (re.fullmatch('[a-f0-9]{24}',tag) and route()==gw and listener()==(process,inside)
-  #|              and not legacy() and os.getppid()==int(runner)):
+  #|              and not legacy(mac, rex) and os.getppid()==int(runner)):
   #|            soap('AddPortMapping',dict(key,InternalPort=inside,InternalClient=lan,
   #|                  Enabled=1,PortMappingDescription=owner,LeaseDuration=180))
   #|            out['result'] = read()

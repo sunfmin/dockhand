@@ -43,3 +43,5 @@ Dockhand helps an operator check a development host or relay. It distinguishes w
 **Template revision** — An immutable named set of **tool pins**.
 
 **Selection** — The **template revisions** requested for one account and its choice of personal proxy for downloads.
+
+**Renewal handoff** — A reviewed transfer of responsibility for keeping a UDP mapping alive. Import records the observed binding while the previous manager still owns renewal. Release stops Dockhand renewal before the previous manager resumes.

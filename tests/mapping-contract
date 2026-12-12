@@ -20,6 +20,9 @@ db.execute('UPDATE schedule SET due=99999999')
 entries, writes = {}, []
 control, gateway = 'first', '127.0.0.1'
 fault = ''
+old_lease = True
+interrupted = threading.Event()
+resume = threading.Event()
 service = 'urn:schemas-upnp-org:service:WANIPConnection:1'
 
 class Router(http.server.BaseHTTPRequestHandler):
@@ -47,7 +50,7 @@ class Router(http.server.BaseHTTPRequestHandler):
             assert fields['Protocol']=='UDP' and not fields['RemoteHost']
         body = ''
         if op == 'GetGenericPortMappingEntry':
-            if fields['PortMappingIndex']!='0':
+            if not old_lease or int(fields['PortMappingIndex']) >= (2 if fault=='multiple' else 1):
                 return self.reply('<Envelope><Body><Fault><errorCode>713</errorCode></Fault></Body></Envelope>',500)
             body = ('<NewProtocol>UDP</NewProtocol><NewEnabled>1</NewEnabled>'
                     '<NewInternalClient>127.0.0.1</NewInternalClient><NewInternalPort>4200</NewInternalPort>'
@@ -61,6 +64,10 @@ class Router(http.server.BaseHTTPRequestHandler):
                 return
         else:
             assert op=='GetSpecificPortMappingEntry'
+            if fault=='pause':
+                interrupted.set()
+                assert resume.wait(10)
+                return
             if fault=='invalid':
                 return self.reply('bad xml',500)
             if port not in entries or entries[port][0]<=now:
@@ -88,6 +95,8 @@ import os, socket, sys
 from pathlib import Path
 home = Path(os.environ['HOME'])
 gw = (home/'gateway').read_text()
+lstat = os.lstat
+os.lstat = lambda p: lstat(home/'system-job') if str(p).startswith('/Library/LaunchDaemons/') else lstat(p)
 class Local(socket.socket):
     def connect(self, addr):
         assert addr[0]==gw
@@ -112,8 +121,10 @@ echo "gateway: $(cat "$HOME/gateway")"
 ''')
 script('launchctl','''#!/bin/sh
 case "$*" in
+  "print gui/"*"/org.dockhand.scheduler") [ -f "$HOME/active" ] || exit 113; echo 'state = running'; exit ;;
   "print system/com.tailscale.tailscaled") echo "pid = 29"; exit ;;
-  "print "*"-port-map"|"print "*"-udp-relay") [ -f "$HOME/legacy" ] && exit 0; exit 113 ;;
+  "print user/"*"-udp-relay") [ -f "$HOME/background" ] && exit 0; exit 113 ;;
+  "print "*"-port-map"|"print "*"-udp-relay") [ ! -f "$HOME/unknown" ] || exit 1; [ -f "$HOME/legacy" ] && exit 0; exit 113 ;;
 esac
 '''+(root/'launchctl').read_text())
 script('lsof','''#!/bin/sh
@@ -129,6 +140,10 @@ esac
 
 def cli(*args):
     return json.loads(subprocess.check_output([exe,'mapping',*args],env=env,timeout=10))
+
+def blocked(*args):
+    p = subprocess.run([exe,'mapping',*args],env=env,capture_output=True,timeout=10)
+    assert p.returncode==32 and 'mapping inspect' in json.loads(p.stdout)['faults'][0]['fix'], p
 
 def change(*args):
     assert cli(*args,'--confirm',cli(*args)['plan_id'])['changed']
@@ -183,6 +198,83 @@ now=0
 live=cli('inspect','rex')['live']
 assert live['legacy'] and not writes and live['external'] is None, live
 assert live['mappings']==[dict(external=6200,lease=60)], live
+fault='multiple'
+blocked('import','rex','--dry-run')
+fault=''
+preview=cli('import','rex','--dry-run')
+assert preview['changed'] and preview['port']==-1 and preview['imported']['external']==6200
+assert cli('inspect','rex')['imported'] is None and gateway not in str(preview)
+change('import','rex')
+assert not cli('inspect','rex')['enabled'] and not writes
+assert preview['undo']==['dockhand mapping release rex']
+change('release','rex')
+assert cli('inspect','rex')['imported'] is None and (root/'legacy').exists()
+change('import','rex')
+blocked('handoff','rex')
+blocked('handoff','rex','--port','6200')
+(root/'legacy').unlink()
+blocked('handoff','rex')  # outstanding mapping
+old_lease=False
+(root/'background').touch()
+blocked('handoff','rex')
+(root/'background').unlink()
+(root/'active').unlink()
+blocked('handoff','rex')
+(root/'active').touch()
+(root/'gateway').write_text('127.0.0.2')
+blocked('handoff','rex')
+(root/'gateway').write_text(gateway)
+(root/'unknown').touch()
+blocked('handoff','rex')
+(root/'unknown').unlink()
+(root/'port').write_text('4201')
+blocked('handoff','rex')
+(root/'port').write_text('4200')
+plan=cli('handoff','rex')
+assert json.loads(plan['plan'])['port']==6200
+confirm=['handoff','rex','--confirm',plan['plan_id']]
+(root/'legacy').touch()
+blocked(*confirm)
+(root/'legacy').unlink()
+fault='pause'
+child=subprocess.Popen([exe,'mapping',*confirm],env=env)
+try:
+    assert interrupted.wait(8)
+finally:
+    child.kill()
+    child.wait(timeout=5)
+    fault=''
+    resume.set()
+staged=cli('inspect','rex')
+assert staged['imported']==preview['imported'] and not staged['enabled'] and not writes
+assert cli(*confirm)['changed']
+active=cli('inspect','rex')
+assert active['enabled'] and active['port']==6200
+assert not cli('handoff','rex')['changed'] and not cli('import','rex')['changed']
+assert cli('inspect','rex')['revision']==active['revision']
+assert step(100,'rex','verified')['live']['external']==6200 and writes==[6200]
+(root/'legacy').touch()
+step(4100,'rex','observing')
+assert writes==[6200]
+(root/'legacy').unlink()
+fault='invalid'
+step(14100,'rex','unavailable')
+change('release','rex')
+released=cli('inspect','rex')
+assert not released['enabled'] and released['imported'] is None and released['last'] is None
+assert entries[6200][0]<now and writes==[6200]
+(root/'legacy').touch()
+old_lease=True
+fault=''
+returned=cli('inspect','rex')
+assert returned['live']['legacy'] and returned['live']['mappings']==[dict(external=6200,lease=60)]
+assert not returned['enabled'] and writes==[6200]
+events=[json.loads(row[0]) for row in db.execute("SELECT request FROM audit WHERE outcome='answered'")]
+assert [e['mapping'] for e in events if e.get('changed') and 'mapping' in e]==[
+    'import','release','import','handoff','release']
+assert all(gateway not in str(e) for e in events if 'mapping' in e)
+entries.clear()
+writes.clear()
 change('handoff','rex')
 step(1000,'rex','observing')
 assert not writes
@@ -247,6 +339,7 @@ echo '[{"gateway":"127.0.0.2"}]'
 script('systemctl','''#!/bin/sh
 case "$*" in
   "show --property=MainPID --value tailscaled.service") echo 29 ;;
+  "list-unit-files --all --no-legend --no-pager *tailscale-port-map*") exit 0 ;;
   "list-units --all --no-legend --no-pager *tailscale-port-map*") exit 0 ;;
   *) exit 1 ;;
 esac

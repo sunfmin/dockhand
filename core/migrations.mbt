@@ -136,4 +136,5 @@ pub let migrations : Array[String] = [
     #|ALTER TABLE accounts ADD COLUMN checksum TEXT NOT NULL DEFAULT '';
     #|ALTER TABLE accounts ADD COLUMN phase TEXT NOT NULL DEFAULT '';
   ),
+  "ALTER TABLE udp_leases ADD COLUMN imported TEXT NOT NULL DEFAULT 'null';",
 ]

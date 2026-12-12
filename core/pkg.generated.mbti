@@ -24,6 +24,8 @@ pub const VERSION : Int32 = 1
 
 pub let binary : String
 
+pub fn can_handoff(@json.Json, @json.Json, Bool) -> Bool
+
 pub fn canonical(String) -> String
 
 pub fn checksum(String) -> Bool
@@ -39,6 +41,10 @@ pub fn endpoint(String) -> String?
 pub let here : Caller
 
 pub let host_verbs : ReadOnlyArray[(String, String)]
+
+pub fn import_binding(@json.Json) -> @json.Json?
+
+pub fn import_port(@json.Json) -> Int32
 
 pub fn linux_busy(String, String) -> Double raise
 
@@ -69,6 +75,8 @@ pub fn process_usage(@json.Json, Bool) -> (@json.Json, @json.Json) raise
 pub fn recovery(String, String, String) -> Result[String, String]
 
 pub let relay_verbs : ReadOnlyArray[(String, String)]
+
+pub fn replacements(String) -> @json.Json
 
 pub fn request(@json.Json) -> Result[Request, Answer]
 
@@ -390,6 +398,7 @@ pub fn RelaySite::manual(Self) -> String
 #derive(Eq, @debug.Debug)
 pub(all) enum Request {
   Doctor
+  Legacy
   Report
   Inventory(host~ : String?)
   Environment(user~ : String)
