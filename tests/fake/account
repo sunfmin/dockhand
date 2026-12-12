@@ -52,9 +52,9 @@ case "$tool" in
       *) exit 1 ;;
     esac ;;
   ps)
-    [[ ! -f unknown ]] || exit 1
-    echo '0 0'
-    if [[ -f work ]]; then cat work; fi ;;
+    [[ $* == '-ax -o uid=,ruid=' ]] || exit 1
+    if [[ -f work ]]; then cat work; else echo '0 0'; fi
+    [[ ! -f unknown ]] || exit 1 ;;
   netstat)
     echo 'Proto Recv-Q Send-Q Local Address Foreign Address'
     if [[ -f listening ]]; then echo "udp4 0 0 *.$(cat listening) *.*"; fi ;;
@@ -67,7 +67,9 @@ case "$tool" in
     echo 0 >".$3/owner"
     echo "$RANDOM" >".$3/inode" ;;
   mv) /bin/mv "$1" ".$2" ".$3" ;;
-  chown) echo "${1%:*}" >".$2/owner" ;;
+  chown)
+    echo "${1%:*}" >".$2/owner"
+    if [[ -f fail-ps-after-chown ]]; then touch unknown; fi ;;
   plutil) cat ;;
   sudo)
     if [[ $2 == -l ]]; then

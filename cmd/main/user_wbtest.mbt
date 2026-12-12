@@ -45,6 +45,31 @@ async fn apply_user(
 }
 
 ///|
+async test "user add dry-run checks both Mac UIDs and rejects incomplete process lists" {
+  user_fixture((exe, root, env) => {
+    let args = ["user", "add", "sample", "--dry-run"]
+    let work = root + "/work"
+    @fs.write_text(work, "  0  0\n -2 -2\n501 -2\n -2 501\n")
+    assert_true(
+      invoke(exe, env, args)
+      is { "uid": 600, "busy": False, "changed": True, .. },
+    )
+    for
+      rows in [
+        "600 -2\n", "-2 600\n", "", "\n", "0\n", "0 0 0\n", "0 0\n-1 0\n", "0 -3\n",
+        "-02 0\n", "x -2\n", "-2 x\n",
+      ] {
+      @fs.write_text(work, rows)
+      invoke(exe, env, args, code=18) |> ignore
+    }
+    @fs.write_text(work, "0 0\n")
+    @fs.write_text(root + "/unknown", "")
+    invoke(exe, env, args, code=18) |> ignore
+    assert_false(@fs.exists(root + "/sample"))
+  })
+}
+
+///|
 async test "standard accounts isolate homes port blocks and Rex across suspension" {
   user_fixture((exe, root, env) => {
     let dry = invoke(exe, env, ["user", "add", "sample", "--dry-run"])
@@ -152,11 +177,13 @@ async test "retirement rechecks the suspended identity work and home and repairs
     let remove = ["user", "remove", name, "--keep-home"]
     invoke(exe, env, remove, code=18) |> ignore
     @fs.write_text(home + "last", "only copy")
-    @fs.write_text(root + "/work", "600 600\n")
-    assert_true(
-      invoke(exe, env, ["user", "inspect", name]) is { "busy": True, .. },
-    )
-    invoke(exe, env, ["user", "suspend", name], code=18) |> ignore
+    for row in ["600 600\n", "-2 600\n", "600 -2\n"] {
+      @fs.write_text(root + "/work", row)
+      assert_true(
+        invoke(exe, env, ["user", "inspect", name]) is { "busy": True, .. },
+      )
+      invoke(exe, env, ["user", "suspend", name], code=18) |> ignore
+    }
     @fs.remove(root + "/work")
     apply_user(exe, env, ["suspend", name]) |> ignore
     let dry = invoke(exe, env, [..remove, "--dry-run"])
@@ -196,8 +223,14 @@ async test "retirement rechecks the suspended identity work and home and repairs
     }
     assert_eq(@fs.read_text(home + "owner"), "600\n")
     assert_true(@fs.exists(root + "/sample"))
-    @fs.write_text(root + "/fail", "")
+    @fs.write_text(root + "/fail-ps-after-chown", "")
     invoke(exe, env, confirm, code=18) |> ignore
+    assert_eq(@fs.read_text(home + "owner"), "0\n")
+    assert_true(@fs.exists(root + "/sample"))
+    @fs.remove(root + "/fail-ps-after-chown")
+    @fs.remove(root + "/unknown")
+    @fs.write_text(root + "/fail", "")
+    apply_user(exe, env, ["remove", name, "--keep-home"], code=18) |> ignore
     assert_false(@fs.exists(root + "/sample"))
     @fs.remove(root + "/fail")
     let recovered = apply_user(exe, env, ["remove", name, "--keep-home"])
