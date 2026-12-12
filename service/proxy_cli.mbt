@@ -31,6 +31,8 @@ let proxy_cli : String =
   #|        return dict(service='pending')
   #|    require(not pending.exists())
   #|    state = load_state() if active.exists() else None
+  #|    if args[0] in ('policy','run','exec'):
+  #|        return dispatch(args,state)
   #|    if args == ['status']:
   #|        if not state:
   #|            return dict(service='unconfigured')
@@ -50,7 +52,7 @@ let proxy_cli : String =
   #|    change(state,after)
   #|    return dict(service='running' if after['running'] else 'stopped',pin=after['pin'])
   #|
-  #|os.umask(0o077)
+  #|original_mask = os.umask(0o077)
   #|fix = 'Use your standard Mac account with its assigned home and port block.'
   #|try:
   #|    print(json.dumps(command(json.loads(sys.argv[1]))))
