@@ -1,53 +1,107 @@
-#!/bin/sh
-# Exercise the release boundary offline. The script puts this home's
-# .moon/bin first, so gh records arguments instead of contacting GitHub.
-set -eu
-cd "$(dirname "$0")/.."
-HOME=$(mktemp -d)
-export HOME
-trap 'rm -rf "$HOME"' EXIT
-mkdir -p "$HOME/.moon/bin"
-cat >"$HOME/.moon/bin/gh" <<'STUB'
-#!/bin/sh
-echo "$@" >>"$HOME/calls"
-case "$1 $2" in
-    "release view") test -f "$HOME/exists" ;;
-    "release create"|"release upload") test ! -f "$HOME/fail" ;;
-    "release edit") exit 0 ;;
-    *) exit 2 ;;
-esac
-STUB
-chmod +x "$HOME/.moon/bin/gh"
+#!/usr/bin/env python3
+"""Run the real release script with isolated tools, SSH signing and no network."""
+import base64
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess as sp
+import tempfile
 
-dist=$HOME/dist
-mkdir "$dist"
-x86=dockhand-0.1.0-linux-x86_64.tar.gz
-arm=dockhand-0.1.0-linux-arm64.tar.gz
-echo x86 >"$dist/$x86"
-touch "$dist/stray.db"
-publish() {
-    packaging/release.sh publish v0.1.0 "$dist"
-}
+root = Path(__file__).resolve().parent.parent
+tag = "v0.1.0"
+with tempfile.TemporaryDirectory() as tmp:
+    home = Path(tmp).resolve()
+    tools = home / ".moon/bin"
+    tools.mkdir(parents=True)
+    for name in ("ssh", "gh", "curl", "git", "moon", "lipo", "strip", "ruby"):
+        (tools / name).symlink_to(root / "tests/release-peer")
+    for name in ("packaging/release.sh", "packaging/accept.py", "scripts/version.sh",
+                 "moon.mod", ".moon-version"):
+        (home / name).parent.mkdir(exist_ok=True)
+        shutil.copy(root / name, home / name)
+    candidate = home / "main.exe"
+    candidate.write_text("#!/bin/sh\necho dockhand 0.1.0\n")
+    candidate.chmod(0o755)
+    settings = home / ".config/dockhand/release"
+    settings.mkdir(parents=True, mode=0o700)
+    hosts = settings / "hosts.json"
+    hosts.write_text('{"source":"source","destination":"destination"}')
+    hosts.chmod(0o600)
+    sp.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", settings / "signer"], check=True)
+    env = dict(HOME=tmp, PATH=os.environ["PATH"], GITHUB_EVENT_NAME="push",
+               GITHUB_REPOSITORY="sunfmin/dockhand", GITHUB_RUN_ATTEMPT="1",
+               GITHUB_REF="refs/tags/"+tag, GITHUB_SHA="a"*40)
+    log = home / "calls"
+    def release(command, *args, fault="", ok=False, **extra):
+        log.write_text("")
+        (home / "dispatch").unlink(missing_ok=True)
+        proc = sp.run(["packaging/release.sh", command, tag, *args], cwd=home,
+                      env=dict(env, FAULT=fault, **extra), capture_output=True, timeout=40)
+        assert (proc.returncode == 0) == ok, (command, fault, proc.stdout, proc.stderr)
+        return log.read_text().splitlines()
 
-# A missing target must stop the upload before contacting GitHub.
-if publish 2>"$HOME/error"; then exit 1; fi
-grep -Fq "$arm" "$HOME/error"
-[ ! -f "$HOME/calls" ]
+    runs = set()
+    for fault in ("missing", "account", "skip", "digest", "old", "timeout", "replay",
+                  "restart", "switch", "withdraw", "destination-clean", "exit", "", "", "repair", ""):
+        calls = release("cut", fault=fault, ok=not fault)
+        effects = [i for i, c in enumerate(calls) if c.split()[0] in
+                   ("push", "workflow", "api", "release")]
+        if fault:
+            assert not effects, (fault, calls)
+        else:
+            assert len(effects) == 3 and calls[effects[0]-1].startswith("source-clean ")
+            assert calls[effects[0]].startswith("api ") and calls[effects[1]].startswith("push ")
+            assert calls[effects[2]].startswith("workflow run ")
+            runs.add(calls[0].split()[1])
+    assert len(runs) == 3 and not (home / "recover").exists()
+    for fault in ("retry-fail", "retry-pass"):
+        calls = release("cut", fault=fault, ok=fault == "retry-pass")
+        assert sum(c.startswith("workflow run") for c in calls) == (1 if fault == "retry-fail" else 2)
+        assert sum(c.startswith("account ") for c in calls) == 2
+        assert sum(c.startswith("api repos/sunfmin/dockhand/git/blobs") for c in calls) == 1
+        assert sum(c.startswith("push f") for c in calls) == 1
 
-echo arm >"$dist/$arm"
-publish
-grep -q '^release create v0.1.0 --verify-tag ' "$HOME/calls"
-grep -Fxq "release edit v0.1.0 --verify-tag --draft=false" "$HOME/calls"
-(cd "$dist" && sha256sum -c SHA256SUMS)
-[ "$(wc -l <"$dist/SHA256SUMS")" -eq 2 ]
 
-echo corrupt >>"$dist/$arm"
-if (cd "$dist" && sha256sum -c SHA256SUMS >/dev/null 2>&1); then exit 1; fi
-echo arm >"$dist/$arm"
-touch "$HOME/exists"
-publish
-grep -Fxq "release upload v0.1.0 --clobber -- $x86 $arm SHA256SUMS" "$HOME/calls"
-if grep -q stray "$HOME/calls"; then exit 1; fi
+    tap = dict(GITHUB_REPOSITORY="sunfmin/homebrew-tap", GITHUB_EVENT_NAME="workflow_dispatch")
+    release("build", home / "tap", ok=True, **tap)
+    assert (home / "tap/dockhand").read_bytes() == candidate.read_bytes()
+    (home / "blob").write_bytes(base64.b64encode(b"wrong"))
+    release("build", home / "tap2", **tap)
 
-touch "$HOME/fail"
-if publish; then exit 1; fi
+    dist = home / "dist"
+    dist.mkdir()
+    x86, arm = ["dockhand-0.1.0-linux-"+arch+".tar.gz" for arch in ("x86_64", "arm64")]
+    (dist / x86).write_text("x86")
+    (dist / "stray.db").touch()
+    assert not release("publish", dist)
+    (dist / arm).write_text("arm")
+    assert not release("publish", dist, GITHUB_RUN_ATTEMPT="2")
+    assert not release("publish", dist, GITHUB_EVENT_NAME="workflow_dispatch")
+    proof = home / "tag"
+    saved = proof.read_bytes()
+    proof.write_bytes(saved.replace(b"restart", b"skipped"))
+    assert not release("publish", dist)
+    header, body = saved.split(b"\n\n", 1)
+    expired = json.dumps(dict(json.loads(body.splitlines()[0]), at=1)).encode()
+    sig = sp.run(["ssh-keygen", "-Y", "sign", "-n", "dockhand-release", "-f", settings / "signer"],
+                 input=expired, capture_output=True, check=True).stdout
+    proof.write_bytes(header+b"\n\n"+expired+b"\n"+sig)
+    assert not release("publish", dist)
+    proof.write_bytes(saved)
+    calls = release("publish", dist, ok=True)
+    assert sum(c.startswith("release create v0.1.0 --verify-tag ") for c in calls) == 1
+    assert calls[-1] == "release edit v0.1.0 --verify-tag --draft=false"
+    assert len((dist / "SHA256SUMS").read_text().splitlines()) == 2
+    def valid():
+        return not sp.run(["sha256sum", "-c", "SHA256SUMS"], cwd=dist, capture_output=True).returncode
+    assert valid()
+    (dist / arm).write_text("corrupt")
+    assert not valid()
+    (dist / arm).write_text("arm")
+    (home / "exists").touch()
+    calls = release("publish", dist, ok=True)
+    assert f"release upload v0.1.0 --clobber -- {x86} {arm} SHA256SUMS" in calls
+    assert "stray" not in str(calls)
+    assert not any(c.startswith("release edit") for c in release("publish", dist, fault="upload"))
+    print("release: two consecutive accepted runs, failed retry then fresh success, tap and Linux verified")
