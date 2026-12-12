@@ -15,12 +15,18 @@ async test "even decrypted backups omit identity, history and active credentials
   })
   |> ignore
   let key : Key = { bytes: Bytes::make(32, 0), }
+  let before = @operators.now() / 1000L
   let data = store.read(tx => key.archive(tx, intent(tx, "old/node")))
+  let after = @operators.now() / 1000L
   guard @json.parse(data) is Object(envelope) &&
     envelope.length() == 3 &&
     envelope.get("sealed") is Some(String(token)) else {
     fail("missing token")
   }
+  guard base64url(token) is [0x80, i64be(seconds), ..] else {
+    fail("missing Fernet timestamp")
+  }
+  assert_true(before <= seconds && seconds <= after)
   assert_eq(@json.parse(@utf8.decode(key.unseal(token))), {
     "kind": "dockhand.backup",
     "version": 1,

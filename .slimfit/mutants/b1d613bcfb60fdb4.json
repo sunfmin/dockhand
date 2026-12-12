@@ -1,0 +1,40 @@
+{
+  "tree": "32a172416d5b093bb69c96f58b87351fc790a977+fe465db0134e256f",
+  "picker": "codex:01a268a2-78a7-73b0-b9c6-e56bec1c8f96:default",
+  "author": "codex:ce63bfa3-ebfb-5da5-9851-1914866067dc:default",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/backup.mbt:19:22: replace / with * in Key::archive [m-3ba7b519aeeaa2d6]",
+        "why": "The backup tests check the decrypted snapshot and verify an older fixture, leaving the timestamp in newly generated Fernet tokens unchecked.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/lifecycle.mbt:216:8: replace outcome != \"incomplete\" with true in lifecycle [m-49ca9f08c96714aa]",
+        "why": "The failed upgrade rolls back successfully, so it cannot catch premature clearing of pending state when rollback also fails.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/mac.mbt:126:8: replace row is Object(fields) with false in mac_check [m-c705e289546c2a11]",
+        "why": "The acceptance tests check readiness and pending steps, so leaking apply-only repair flags into the check report could pass.",
+        "outcome": "unviable",
+        "first_outcome": "unviable"
+      },
+      {
+        "name": "service/history.mbt:55:8: replace truncated with false in measurements [m-37fbe427807ab4df]",
+        "why": "The history fixtures stay below 501 rows, so returning the extra row on a truncated page would escape their assertions.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "network/patrol.mbt:139:66: replace * with / in probe [m-df82280a74adf461]",
+        "why": "The only seconds-form reply is 0s, which gives the same latency when multiplied or divided by 1000.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 2856
+}
