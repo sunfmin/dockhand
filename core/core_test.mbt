@@ -255,3 +255,16 @@ test "a caller runs a command its role admits, else role_needed; none sent, no_c
   assert_eq(@core.Refusal::PlanChanged.exit_code().get(), 32)
   assert_eq(@core.Refusal::NoCredential.status(), 401)
 }
+
+///|
+test "inventory round trips" {
+  for
+    request in [
+      @core.Request::Inventory(host=None),
+      Inventory(host=Some("net/id")),
+    ] {
+    assert_eq(round_trip(request), request)
+  }
+  let answer = @core.Answer::Inventory(report="{\"nodes\":[]}")
+  assert_eq(round_trip(answer), answer)
+}

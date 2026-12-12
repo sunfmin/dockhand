@@ -39,6 +39,16 @@ async fn fixture(
     @fs.write_text("\{root}/\{name}", "#!/bin/sh\n[ \"$1\" = --help ]\n")
     @fs.chmod("\{root}/\{name}", 0o700)
   }
+  let fake = @fs.read_text(
+    "\{@env.current_dir().unwrap()}/tests/fake/tailscale",
+  )
+  @fs.write_text(
+    "\{root}/tailscale",
+    fake.replace(
+      old="#!/bin/sh",
+      new="#!/bin/sh\nif [ \"$1\" = --help ]; then exit 0; fi",
+    ),
+  )
   let argv = []
   let mut field = false
   for arg in args {
@@ -523,6 +533,7 @@ async test "all served commands authenticate and enforce roles on decoded reques
         .map(w => w.to_owned())
         .collect()
       let extra : Array[String] = match path {
+        "/inspect" => ["net-a/self"]
         "/preflight" => ["preview", "--dry-run"]
         "/job/list" => []
         "/operator/issue" => ["--operator", "op1", "--role", "admin"]
@@ -1025,7 +1036,7 @@ async test "concurrent first opens create one store and issue one credential" {
   assert_eq(field(first, "cursor"), "1")
   assert_false(first.stringify().contains("op_"))
   guard first is Object(fields) else { fail("no store") }
-  assert_eq(fields.get("version"), Some(1))
+  assert_eq(fields.get("version"), Some(2))
   let (code, answer) = ran(
     [..here, "operator", "issue", "--operator", "ops", "--role", "admin"],
   )
@@ -1241,5 +1252,28 @@ async test "cancel a queued check once and refuse its wait" {
     let retry = answered(cmd)
     assert_true(retry.stringify().contains("\"changed\":false"))
     assert_eq(run(["job", "wait", id, "--db", db]).0, 17)
+  })
+}
+
+///|
+async test "discovery grants no management and keeps equal names distinct" {
+  with_served(server => {
+    let via = ["--server", server.url, ..server.access]
+    let listing = answered([..via, "ls"])
+    guard listing is { "scope": "visible", "nodes": Array(rows), .. } else {
+      fail(listing.stringify())
+    }
+    assert_eq(rows.length(), 2)
+    assert_true(
+      rows[0] is { "host": "net-a/self", "self": True, "managed": False, .. },
+    )
+    assert_true(
+      rows[1] is { "host": "net-a/peer", "self": False, "managed": Null, .. },
+    )
+    let single = answered([..server.here, "inspect", "net-a/peer"])
+    guard single is { "nodes": Array(nodes), .. } else { fail("no nodes") }
+    assert_eq(nodes, [rows[1]])
+    assert_eq(ran([..via, "inspect", "desk"]).0, 2)
+    assert_eq(answered([..via, "ls"]), listing)
   })
 }

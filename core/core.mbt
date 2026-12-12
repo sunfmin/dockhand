@@ -8,6 +8,7 @@ pub let binary : String = "dockhand"
 pub(all) enum Request {
   /// `dockhand doctor`.
   Doctor
+  Inventory(host~ : String?)
   /// `dockhand changes [--since <cursor>] [--follow]`: a stream, whose
   /// events `--follow` emits.
   Changes(
@@ -136,7 +137,7 @@ pub fn Role::parse(code : String) -> Role? {
 /// them does not compile. Revealing personal fields takes `Admin`.
 pub fn Request::rule(self : Request) -> (Role, Bool) {
   match self {
-    Doctor | Changes(..) => (Viewer, false)
+    Doctor | Inventory(..) | Changes(..) => (Viewer, false)
     Db(Export) => (Admin, false)
     Preflight(..) | Job(Cancel(..) | Resume(..)) => (Editor, true)
     Job(List | Show(..) | Wait(..) | Follow(..)) => (Viewer, false)
@@ -445,6 +446,7 @@ pub(all) struct Fault {
 pub(all) enum Answer {
   /// `doctor`'s answer: each finding with its fix.
   Doctor(findings~ : FixedArray[Finding])
+  Inventory(report~ : String)
   /// `serve`'s first line, once it listens: its URL.
   Serving(url~ : String)
   /// `changes`' answer: each change after `--since`, and the store's cursor

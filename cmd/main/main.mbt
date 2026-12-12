@@ -6,6 +6,8 @@ let by_the_agent : String = "Run by the agent"
 /// The binary's commands, each answering its help.
 enum Command {
   Doctor
+  Ls
+  Inspect
   Changes
   Db
   Request
@@ -29,6 +31,32 @@ impl @help.Command for Command with fn help(self) {
           #|Answers `{"findings": [{"finding": "…", "fix": "…"}]}`, empty when there is nothing to fix.
         ),
       )
+    Ls | Inspect => {
+      let single = self is Inspect
+      @help.CommandHelp::new(
+        if single {
+          "inspect"
+        } else {
+          "ls"
+        },
+        group=by_the_agent,
+        text=(
+          #|Read the local or serving machine's Tailscale view and local management intent. These quick reads need viewer access. Try dockhand ls then dockhand inspect net-a/self using a host from nodes. A missing host gives usage.
+          #|
+          #|Returns {"scope":"visible","nodes":[{"host":"net-a/self","self":true,"presence":"online","managed":false,"duties":"","revision":0,…}],"cursor":"0"}. A peer's management is unknown here. Names and candidate addresses confer no access. If scope is logged_out, denied, invalid or unavailable, check tailscale status --json on that machine. Retained intent without a sighting has unknown presence.
+        ),
+        args=if single {
+          [
+            @help.Arg::positional(
+              "host",
+              help="Stable tailnet/node ID from ls.",
+            ),
+          ]
+        } else {
+          []
+        },
+      )
+    }
     Changes =>
       @help.CommandHelp::new(
         "changes",
@@ -63,7 +91,7 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Export the local or serving machine’s SQLite store in one snapshot. Requires admin. Protect the output as it includes personal contacts, hashes and audit history.
           #|
-          #|The quick command dockhand db export returns {"version":1,"tables":{…},"cursor":"0"} with schema version, rows by table and a recovery cursor. On store_newer upgrade Dockhand before opening this store.
+          #|The quick command dockhand db export returns {"version":2,"tables":{…},"cursor":"0"} with schema version, rows by table and a recovery cursor. On store_newer upgrade Dockhand before opening this store.
         ),
         args=[
           @help.Arg::positional("verb", help="Store operation.", values=[
@@ -259,6 +287,8 @@ fn manual() -> @help.Help[Command] {
     commands=[
       // in the order `help` lists them
       Doctor,
+      Ls,
+      Inspect,
       Changes,
       Db,
       Request,
@@ -358,6 +388,9 @@ async fn main {
   match manual.parse(argv, env=@env.get_env_vars()) {
     Answer(text) => @output.markdown(text)
     Refused(why) => finish(@core.Answer::usage(why))
+    Run(Ls, args) => finish(carry(Inventory(host=None), args))
+    Run(Inspect, args) =>
+      finish(carry(Inventory(host=Some(value(args, "host"))), args))
     Run(Doctor, args) => finish(carry(Doctor, args))
     Run(Changes, args) => {
       let since = given(args, "since")

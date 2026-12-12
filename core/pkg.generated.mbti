@@ -34,6 +34,7 @@ pub fn validate(Request) -> Answer?
 #derive(Eq, @debug.Debug)
 pub(all) enum Answer {
   Doctor(findings~ : FixedArray[Finding])
+  Inventory(report~ : String)
   Serving(url~ : String)
   Changes(changes~ : FixedArray[String], cursor~ : String)
   Exported(store~ : String)
@@ -171,6 +172,7 @@ pub impl @json.ToJson for Refusal
 #derive(Eq, @debug.Debug)
 pub(all) enum Request {
   Doctor
+  Inventory(host~ : String?)
   Changes(since~ : String?, follow~ : Bool, change_kind~ : String?, limit~ : Int32)
   Db(DbVerb)
   Preflight(key~ : String, dry_run~ : Bool)

@@ -19,6 +19,9 @@ fn fields(self : Request) -> Map[String, Json] {
 ///|
 fn payload(self : Request) -> Map[String, Json] {
   match self {
+    Inventory(host=None) => { "command": "ls" }
+    Inventory(host=Some(host)) =>
+      { "command": "inspect", "host": Json::string(host) }
     Doctor => { "command": "doctor" }
     Changes(since~, follow~, change_kind~, limit~) =>
       {
@@ -136,6 +139,9 @@ fn decode(object : Map[String, Json]) -> Request raise {
     fail("a request names its command")
   }
   match command {
+    "ls" => Inventory(host=None)
+    "inspect" if object.get("host") is Some(String(host)) =>
+      Inventory(host=Some(host))
     "doctor" => Doctor
     "changes" =>
       Changes(
@@ -327,6 +333,7 @@ pub impl @json.FromJson for Fault with fn from_json(json, path) {
 /// An answer prints its fields alone, with no tag naming it.
 pub impl ToJson for Answer with fn to_json(self) {
   match self {
+    Inventory(report~) => parsed(report)
     Doctor(findings~) => { "findings": ToJson::to_json(findings) }
     Serving(url~) => { "serving": ToJson::to_json(url) }
     Changes(changes~, cursor~) =>
@@ -404,7 +411,9 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
   guard json is Object(object) else {
     raise path.error("an answer is an object")
   }
-  if object.get("findings") is Some(findings) {
+  if object.get("nodes") is Some(Array(_)) {
+    Inventory(report=json.stringify())
+  } else if object.get("findings") is Some(findings) {
     Doctor(findings=@json.from_json(findings, path~))
   } else if object.get("serving") is Some(String(url)) {
     Serving(url~)

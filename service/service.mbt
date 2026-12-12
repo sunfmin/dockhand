@@ -40,6 +40,7 @@ async fn answered(
     defer store.close()
     match request {
       Doctor => doctor()
+      Inventory(host~) => inventory(store, host)
       Changes(since~, follow=true, change_kind~, limit~) =>
         follow(store, since, events, change_kind, limit)
       Changes(since~, follow=false, change_kind~, limit~) => {
