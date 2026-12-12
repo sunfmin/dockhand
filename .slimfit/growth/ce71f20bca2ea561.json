@@ -1,0 +1,10 @@
+{
+  "tree": "88cb4a2d144ea9222ce93b2e8a80eff3b70448d8+d1fba762150c532c",
+  "lines": 133,
+  "serves": "dockhand#38",
+  "considered": "Reused the existing account signature requirement, mac_probe, SHA-256 and unit renderer. A bare file cannot retain the signed resources and a mutable PATH alias cannot support rollback.",
+  "reviewer": "agy:039a2843-6b32-4a84-9e6c-0f05c22458de:default",
+  "author": "codex:85ed4d6e-3b57-5070-8105-57d6f0240449:default",
+  "cut": "service/rex_pin.mbt: reuse the existing ADR 0022 native-arch codesign verification helper/requirement in check_rex instead of duplicating uname -m and codesign --verify --strict, and flatten the nested ifs in rex_build and pin_dir; service/rex.mbt: fold legacy and the old.pending unit check into one [old.pin, old.pending].any(...) expression, collapse rex_build_error into a single rex_failed(if ...) call, drop the redundant prior is Some(build) guard under m.mac, and delete the extra staging flag and staging && m.mac error branch in favor of the existing transition-failure return.",
+  "answer": "Shared the native signature check with account activation and simplified both path branches, unit matching, error construction and the Mac guard. Kept the staging flag so a damaged cached candidate reports a redacted signature and digest diagnostic separately from a later manager or socket failure. The upgrade test exercises that distinction."
+}
