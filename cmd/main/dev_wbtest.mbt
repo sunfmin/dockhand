@@ -280,6 +280,19 @@ async test "a wrong version preserves active tools and rollback reselects the la
     assert_eq(@fs.read_text(bin), previous)
     dev_write(exe, env, ["define", "base@3", "--pin", "jq@1.8.1"]) |> ignore
     archive(exe, env, home, "jq", "1.8.1") |> ignore
+    @fs.write_text(home + "/location-error", "")
+    let broken = dev_write(
+      exe,
+      env,
+      ["apply", "sample", "--template", "base@3"],
+      code=18,
+    )
+    assert_true(
+      broken.stringify().contains("jq@1.8.1 version"),
+      msg=broken.stringify(),
+    )
+    assert_eq(@fs.read_text(bin), previous)
+    @fs.remove(home + "/location-error")
     let upgraded = dev_write(exe, env, [
       "apply", "sample", "--template", "base@3",
     ])

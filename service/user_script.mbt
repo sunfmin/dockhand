@@ -106,6 +106,15 @@ let account_script : String =
   #|    END {exit !header || bad}'
   #|fi
   #|if [[ $mode == probe ]]; then echo "$busy"; exit; fi
+  #|as_user() {
+  #|  sudo -n -u "#$uid" /usr/bin/env -i HOME="$home" USER="$name" LOGNAME="$name" SHELL=/bin/zsh DEV_PORT_BASE="$base" DEV_PORT_END="$((base+99))" PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin "$@"
+  #|}
+  #|if [[ $mode == dev ]]; then
+  #|  [[ $state == active && -z $pending ]] || exit 1
+  #|  shift 8
+  #|  as_user python3 -I -S -c "$@"
+  #|  exit
+  #|fi
   #|[[ $mode == apply && -n $guid && -n $inode ]] || exit 1
   #|set_field() { dscl . -create "$home" "$1" "$2" >/dev/null; }
   #|case $pending in
@@ -126,7 +135,7 @@ let account_script : String =
   #|    fi
   #|    [[ $(stat_home "$home") == "Directory $uid 700 $inode" ]] || exit 1
   #|    # Nothing below a user-writable path is opened or executed as root.
-  #|    endpoint=$(sudo -n -u "#$uid" /usr/bin/env -i HOME="$home" USER="$name" LOGNAME="$name" SHELL=/bin/zsh DEV_PORT_BASE="$base" DEV_PORT_END="$((base+99))" PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin /bin/bash -c '
+  #|    endpoint=$(as_user /bin/bash -c '
   #|      set -eu
   #|      umask 077
   #|      cd "$HOME"

@@ -5,6 +5,9 @@ import hashlib, io, json, pathlib, sys, tarfile
 home, name, version = sys.argv[1:]
 script = b'''#!/bin/sh
 test -z "$DOCKHAND_OPERATOR_TOKEN$HTTPS_PROXY$https_proxy" || exit 1
+case "$0" in
+  */.dockhand/tools/*) test ! -e "$HOME/location-error" || exit 1;;
+esac
 case "$*" in
   'login status') echo private-diagnostic >&2; test -e "$HOME/authenticated";;
   '--version'|'version') echo "vVERSION";;

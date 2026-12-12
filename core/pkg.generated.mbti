@@ -154,8 +154,8 @@ pub(all) enum DbVerb {
 pub(all) struct DevCommand {
   verb : String
   name : String
-  pins : FixedArray[String]
-  templates : FixedArray[String]
+  pins : Array[String]
+  templates : Array[String]
   sha256 : String
   bytes : Int32
   url : String
@@ -236,9 +236,9 @@ pub struct Observation {
   state : String
   writable : Bool
   proxy : String
-  rows : FixedArray[ToolState]
+  rows : Array[ToolState]
 }
-pub fn Observation::plan(Self, Array[Package], Int32) -> (@json.Json, Array[String], String) raise
+pub fn Observation::plan(Self, Array[Package], Int32) -> (@json.Json, Array[String], String)
 
 #derive(Eq, @debug.Debug)
 pub(all) enum OperatorVerb {
@@ -397,7 +397,7 @@ pub fn Route::rules(Self) -> String
 
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct Selection {
-  templates : FixedArray[String]
+  templates : Array[String]
   proxy : Bool
 }
 pub fn Selection::apply_line(Self, String) -> String

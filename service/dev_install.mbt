@@ -1,13 +1,6 @@
 ///|
 /// Run the whole filesystem operation after the UID switch. In particular
 /// the owner process never opens an archive or follows a home symlink.
-let dev_runner : String =
-  #|set -eu
-  #|name=$1 base=$2 uid=$3
-  #|shift 3
-  #|exec sudo -n -u "#$uid" /usr/bin/env -i HOME="/Users/$name" USER="$name" LOGNAME="$name" SHELL=/bin/zsh DEV_PORT_BASE="$base" DEV_PORT_END="$((base+99))" PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin python3 -I -S -c "$@"
-
-///|
 let dev_script : String =
   #|import fcntl, hashlib, json, os, re, shutil, socket, subprocess, sys, tarfile, tempfile
   #|from pathlib import Path
@@ -65,17 +58,15 @@ let dev_script : String =
   #|            with tar.extractfile(item) as src, dest.open('xb') as out:
   #|                shutil.copyfileobj(src,out)
   #|            dest.chmod(0o700 if item.mode & 0o111 else 0o600)
-  #|def install(p):
-  #|    name,want=p['pin'].split('@')
-  #|    folder=root/'tools'/p['pin']
-  #|    exe=folder/'bin'/name
+  #|def install(p,exe,want):
+  #|    folder=exe.parent.parent
   #|    cache=root/'cache'/(p['sha256']+'.tar.gz')
   #|    step='permission'
   #|    cached=False
   #|    try:
+  #|        if folder.is_symlink() or exe.parent.is_symlink():
+  #|            return 'permission','',False
   #|        got=version(exe)
-  #|        if folder.is_symlink():
-  #|            return 'permission',got,False
   #|        if not p['sha256']:
   #|            return 'source',got,False
   #|        if got==want:
@@ -108,7 +99,7 @@ let dev_script : String =
   #|            stage=Path(tmp)/'new'
   #|            step='unpack'
   #|            unpack(cache,stage)
-  #|            got=version(stage/'bin'/name)
+  #|            got=version(stage/'bin'/exe.name)
   #|            if got!=want:
   #|                return 'version',got,True
   #|            step='permission'
@@ -154,7 +145,7 @@ let dev_script : String =
   #|    name,want=p['pin'].split('@')
   #|    exe=root/'tools'/p['pin']/'bin'/name
   #|    links[name]=exe
-  #|    step,got,cached=install(p)
+  #|    step,got,cached=install(p,exe,want)
   #|    if step=='ready' and got!=want:
   #|        step='version'
   #|    login='none'
@@ -176,14 +167,7 @@ async fn Reservation::dev_run(
   approved : Array[String]?,
 ) -> @core.Observation? {
   let port = if proxy { r.base + 98 } else { 0 }
-  let args = [
-    "-p",
-    "-c",
-    dev_runner,
-    "dockhand",
-    name,
-    r.base.to_string(),
-    r.uid().to_string(),
+  let result = r.system(name, "dev", extra=[
     dev_script,
     if approved is None {
       "probe"
@@ -193,25 +177,8 @@ async fn Reservation::dev_run(
     port.to_string(),
     ToJson::to_json(packages).stringify(),
     ToJson::to_json(approved.unwrap_or([])).stringify(),
-  ]
-  let env = @env.get_env_vars()
-  let result = @async.with_timeout_opt(1200000, () => {
-    @process.run(
-      "/bin/bash",
-      args,
-      inherit_env=false,
-      extra_env={
-        "HOME": env.get("HOME").unwrap_or(""),
-        "PATH": env.get("PATH").unwrap_or(""),
-      },
-      stdin=Empty,
-      stdout=Collect,
-      stderr=Discard,
-      accepted_exit_code=_ => true,
-    )
-  })
-  guard result is Some(p) && p.exit_code == 0 else { return None }
-  @core.observation(@json.parse(p.stdout_text()), packages) catch {
+  ])
+  @core.observation(@json.parse(result), packages) catch {
     _ => None
   }
 }

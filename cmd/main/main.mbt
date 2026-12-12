@@ -733,10 +733,8 @@ async fn main {
           Dev({
             verb: value(args, "verb"),
             name: value(args, "name"),
-            templates: FixedArray::from_array(
-              args.values.get("template").unwrap_or([]),
-            ),
-            pins: FixedArray::from_array(args.values.get("pin").unwrap_or([])),
+            templates: args.values.get("template").unwrap_or([]),
+            pins: args.values.get("pin").unwrap_or([]),
             url: value(args, "url"),
             sha256: value(args, "sha256"),
             bytes: amount("bytes"),

@@ -12,8 +12,8 @@ pub let dev_verbs : ReadOnlyArray[(String, String)] = [
 pub(all) struct DevCommand {
   verb : String
   name : String
-  pins : FixedArray[String]
-  templates : FixedArray[String]
+  pins : Array[String]
+  templates : Array[String]
   sha256 : String
   bytes : Int32
   url : String
@@ -25,12 +25,16 @@ pub(all) struct DevCommand {
 }
 
 ///|
+fn numeric_version(version : StringView) -> Bool {
+  version.length() <= 40 &&
+  version
+  .split(".")
+  .all(part => !part.is_empty() && part.iter().all(c => c is ('0'..<='9')))
+}
+
+///|
 fn versioned(s : String, template~ : Bool) -> Bool {
-  guard s.split("@").collect() is [key, version] &&
-    version.length() <= 40 &&
-    version
-    .split(".")
-    .all(part => !part.is_empty() && part.iter().all(c => c is ('0'..<='9'))) else {
+  guard s.split("@").collect() is [key, version] && numeric_version(version) else {
     return false
   }
   if template {
@@ -77,7 +81,7 @@ fn DevCommand::invalid(c : DevCommand) -> Answer? {
       c.pins.length() > 0 &&
       c.pins.length() <= 16 &&
       c.pins.iter().all(p => versioned(p, template=false)) &&
-      compose(c.pins[:].to_owned()) is Ok(_)
+      compose(c.pins) is Ok(_)
     "source" =>
       versioned(c.name, template=false) &&
       c.bytes > 0 &&
@@ -88,15 +92,7 @@ fn DevCommand::invalid(c : DevCommand) -> Answer? {
       c.sha256.length() == 64 &&
       c.sha256.iter().all(c => c is ('0'..<='9' | 'a'..<='f'))
     "apply" | "inspect" =>
-      AccountCommand::{
-        verb: "inspect",
-        name: c.name,
-        port_base: None,
-        keep_home: false,
-        dry_run: false,
-        confirm: None,
-      }.invalid()
-      is None &&
+      !invalid_account(c.name) &&
       (
         c.verb == "inspect" ||
         (
@@ -107,7 +103,7 @@ fn DevCommand::invalid(c : DevCommand) -> Answer? {
             (c.templates is ["none"] && !c.proxy && c.download == 0) ||
             (
               c.templates.iter().all(t => versioned(t, template=true)) &&
-              compose(c.templates[:].to_owned()) is Ok(_)
+              compose(c.templates) is Ok(_)
             )
           )
         )
@@ -175,11 +171,10 @@ pub fn DevCommand::line(c : DevCommand) -> String {
   for pin in c.pins {
     line += " --pin " + pin
   }
-  for t in c.templates {
-    line += " --template " + t
-  }
-  if c.proxy {
-    line += " --proxy"
+  if c.verb == "apply" {
+    line = Selection::{ templates: c.templates, proxy: c.proxy, }.apply_line(
+      c.name,
+    )
   }
   if c.download > 0 {
     line += " --download " + c.download.to_string()
@@ -206,7 +201,7 @@ pub(all) struct Package {
 ///|
 #derive(Eq, ToJson, FromJson)
 pub(all) struct Selection {
-  templates : FixedArray[String]
+  templates : Array[String]
   proxy : Bool
 }
 
@@ -238,7 +233,7 @@ pub struct Observation {
   state : String
   writable : Bool
   proxy : String
-  rows : FixedArray[ToolState]
+  rows : Array[ToolState]
 }
 
 ///|
@@ -273,13 +268,7 @@ pub fn observation(
       | "proxy"
       | "permission") &&
       row.login is ("none" | "authenticated" | "handoff") &&
-      (
-        row.observed == "unknown" ||
-        (
-          row.observed.length() <= 40 &&
-          row.observed.iter().all(c => c is ('0'..<='9' | '.'))
-        )
-      ) else {
+      (row.observed is ("" | "unknown") || numeric_version(row.observed[:])) else {
       return None
     }
   }
@@ -291,8 +280,7 @@ pub fn Observation::plan(
   self : Observation,
   packages : Array[Package],
   limit : Int32,
-) -> (Json, Array[String], String) raise {
-  guard self.rows.length() == packages.length() else { fail("incomplete plan") }
+) -> (Json, Array[String], String) {
   let mut remaining = limit
   let mut cost = 0
   let mut bytes = 0L
@@ -304,8 +292,7 @@ pub fn Observation::plan(
     _ if !self.writable => "permission"
     _ => ""
   }
-  for i, row in self.rows {
-    let pkg = packages[i]
+  for (row, pkg) in self.rows.iter().zip(packages.iter()) {
     let step = match row.step {
       "download" | "proxy" => {
         bytes += pkg.bytes.to_int64()

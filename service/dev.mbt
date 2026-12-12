@@ -28,9 +28,7 @@ fn register(
 ) -> @core.Answer raise {
   let template = c.verb == "define"
   let spec = if template {
-    guard @core.compose(c.pins[:].to_owned()) is Ok(pins) else {
-      fail("invalid pins")
-    }
+    guard @core.compose(c.pins) is Ok(pins) else { fail("invalid pins") }
     ToJson::to_json(pins)
   } else {
     let pkg : @core.Package = {
@@ -116,20 +114,8 @@ async fn dev(
   }
   let lock = users_lock(db, c.confirm)
   defer (if lock is Some(f) { f.close() })
-  let prior = store.read(tx => {
-    reservation(tx, {
-      verb: "inspect",
-      name: c.name,
-      port_base: None,
-      keep_home: false,
-      dry_run: false,
-      confirm: None,
-    })
-  })
-  guard prior is Some(r) &&
-    r.state == "active" &&
-    r.pending == "" &&
-    r.system(c.name, "probe") is ("busy" | "idle") else {
+  let prior = store.read(tx => reservation(tx, c.name))
+  guard prior is Some(r) && r.state == "active" && r.pending == "" else {
     return account_error(
       "Development tools require a verified active standard account.",
     )
@@ -148,10 +134,10 @@ async fn dev(
   } else if c.templates is ["none"] {
     { templates: ["none"], proxy: false, }
   } else {
-    guard @core.compose(c.templates[:].to_owned()) is Ok(names) else {
+    guard @core.compose(c.templates) is Ok(names) else {
       fail("invalid selection")
     }
-    { templates: FixedArray::from_array(names), proxy: c.proxy, }
+    { templates: names, proxy: c.proxy, }
   }
   let pins = []
   for t in desired.templates {
@@ -184,7 +170,7 @@ async fn dev(
     " with a fresh download allowance if needed."
   guard r.dev_run(c.name, packages, desired.proxy, None) is Some(seen) else {
     return dev_error(
-      "Cannot probe as the account. Check Python and sudo.",
+      "Cannot verify the account or probe as its UID. Check dockhand user inspect, Python and sudo.",
       fix~,
     )
   }
@@ -197,6 +183,7 @@ async fn dev(
     "dev": Json::string(c.verb),
     "name": Json::string(c.name),
     "uid": ToJson::to_json(r.uid()),
+    "account_revision": ToJson::to_json(r.revision),
     "revision": ToJson::to_json(old.revision),
     "desired": ToJson::to_json(desired),
     "active": ToJson::to_json(old.active),

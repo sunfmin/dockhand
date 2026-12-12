@@ -30,21 +30,19 @@ pub fn valid_base(
 }
 
 ///|
+fn invalid_account(name : String) -> Bool {
+  name.length() < 2 ||
+  name.length() > 32 ||
+  !(name[0] is ('a'..<='z')) ||
+  !name.iter().all(ch => ch is ('a'..<='z' | '0'..<='9' | '_' | '-')) ||
+  !identifier(name) ||
+  name
+  is ("root" | "brewadmin" | "admin" | "local" | "guest" | "nobody" | "daemon")
+}
+
+///|
 fn AccountCommand::invalid(c : AccountCommand) -> Answer? {
-  let name = c.name
-  if name.length() < 2 ||
-    name.length() > 32 ||
-    !(name[0] is ('a'..<='z')) ||
-    !name.iter().all(ch => ch is ('a'..<='z' | '0'..<='9' | '_' | '-')) ||
-    !identifier(name) ||
-    name
-    is ("root"
-    | "brewadmin"
-    | "admin"
-    | "local"
-    | "guest"
-    | "nobody"
-    | "daemon") ||
+  if invalid_account(c.name) ||
     !user_verbs.iter().any(v => v.0 == c.verb) ||
     (c.port_base is Some(base) && (c.verb != "add" || !valid_base(base))) ||
     (c.confirm is Some(id) && (c.dry_run || !identifier(id))) ||
