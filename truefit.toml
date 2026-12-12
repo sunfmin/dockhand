@@ -292,3 +292,33 @@ name = "account-retirement"
 says = "Require an idle UID before suspension or removal."
 source = "docs/adr/0015-standard-accounts.md:13"
 check = ["test retirement rechecks the suspended identity work and home and repairs after deletion"]
+
+[[promise]]
+name = "relay-onboarding"
+says = "A verified personal login alone establishes no UDP forwarding."
+source = "docs/adr/0016-relay-host.md:3"
+check = ["test Ubuntu and AlmaLinux resume personal login without implying UDP", "test relay host intent resumes across local and authenticated commands"]
+
+[[promise]]
+name = "relay-capacity"
+says = "Missing measurements stay unknown."
+source = "docs/adr/0016-relay-host.md:7"
+check = ["test Lighthouse capacity isolates optokens and preserves unknown readings"]
+
+[[promise]]
+name = "relay-firewall"
+says = "Add only a reviewed UDP rule for a live listener."
+source = "docs/adr/0016-relay-host.md:9"
+check = ["test firewall adds only a reviewed live UDP port and reconciles a lost answer", "test firewall range, source and snapshot validation fail closed"]
+
+[[promise]]
+name = "relay-replacement"
+says = "Keep the old relay available until both directions carry payload through the candidate."
+source = "docs/adr/0016-relay-host.md:13"
+check = ["test a failed candidate trial preserves the old relay and requires both payload directions"]
+
+[[promise]]
+name = "relay-retirement"
+says = "Retirement detaches onboarding intent only."
+source = "docs/adr/0016-relay-host.md:13"
+check = ["test migration and retirement preserve system Rex and DERP listener intent"]

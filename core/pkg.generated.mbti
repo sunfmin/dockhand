@@ -28,6 +28,8 @@ pub fn endpoint(String) -> String?
 
 pub let here : Caller
 
+pub let host_verbs : ReadOnlyArray[(String, String)]
+
 pub fn mapping_port(String?, String?) -> Int32 raise
 
 pub let mapping_verbs : ReadOnlyArray[(String, String)]
@@ -185,6 +187,18 @@ pub(all) struct History {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct HostOp {
+  verb : String
+  site : RelaySite
+  port : String
+  source : String
+  evidence : String?
+  confirm : String?
+  dry_run : Bool
+}
+pub fn HostOp::firewall(Self, @json.Json, exact? : Bool) -> (String, Int32)
+
+#derive(Eq, @debug.Debug)
 pub(all) enum JobVerb {
   List
   Show(id~ : String)
@@ -261,6 +275,19 @@ pub impl @help.Table for Refusal
 pub impl @json.FromJson for Refusal
 pub impl @json.ToJson for Refusal
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct RelaySite {
+  provider : String
+  public_ip : String
+  peer : String
+  instance : String
+  region : String
+}
+pub fn RelaySite::capacity(Self, @json.Json, @json.Json, String) -> @json.Json
+pub fn RelaySite::identity(Self, @json.Json, @json.Json) -> String
+pub fn RelaySite::init_line(Self) -> String
+pub fn RelaySite::manual(Self) -> String
+
 #derive(Eq, @debug.Debug)
 pub(all) enum Request {
   Doctor
@@ -269,6 +296,7 @@ pub(all) enum Request {
   Account(AccountCommand)
   Manage(Change)
   Incidents(id~ : String?)
+  RelayHost(HostOp)
   Relay(verb~ : String, route~ : Route, confirm~ : String?, dry_run~ : Bool)
   Mac(verb~ : String, name~ : String?, confirm~ : String?, dry_run~ : Bool)
   Mapping(verb~ : String, node~ : String, port~ : String?, psid~ : String?, confirm~ : String?, dry_run~ : Bool)

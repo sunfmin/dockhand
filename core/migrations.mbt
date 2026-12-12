@@ -118,4 +118,5 @@ pub let migrations : Array[String] = [
     #|  pending TEXT NOT NULL, revision INTEGER NOT NULL
     #|);
   ),
+  "ALTER TABLE relay ADD COLUMN site TEXT NOT NULL DEFAULT '';",
 ]

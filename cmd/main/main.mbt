@@ -17,6 +17,7 @@ enum Command {
   User
   Rex
   Service
+  RelayHost
   Relay
   Incidents
   Changes
@@ -198,6 +199,7 @@ impl @help.Command for Command with fn help(self) {
           #|Answers {"incidents":[{"id":"1","object":"rex","action":"status","opened":100,"resolved":null,"job":"3","reason":"timeout"}],"cursor":"4"}. Times are Unix ms. A null resolution means paused. Follow with changes --kind incident --since 4 --follow. After cursor_expired read incidents again.
         ),
       )
+    RelayHost => host_help()
     Relay => relay_help()
     Mac => mac_help()
     Mapping => mapping_help()
@@ -533,6 +535,7 @@ fn manual() -> @help.Help[Command] {
       User,
       Rex,
       Service,
+      RelayHost,
       Relay,
       Incidents,
       Changes,
@@ -589,6 +592,8 @@ fn manual() -> @help.Help[Command] {
         $|
         $|
         $|Send Authorization with Bearer and the operator token on each POST. Include "kind":"dockhand.request","version":\{@core.VERSION} beside command. The verb, positional fields and named options use the names from command help with underscores replacing hyphens. Use JSON booleans for flags and integers for timeouts. Omit global transport options, wait and the preflight timeout.
+        $|
+        $|Relay-host init sends provider, public_ip, peer, region and instance in "site". Use empty strings for unused fields. Other relay-host verbs can omit site. Send port as a string and evidence as the trial object.
         $|
         $|Relay requests group the listener fields in "route". For relay ls send "command":"relay","verb":"ls","route":{"id":"","public_ip":"","bind":"","to":"","reporter":"","node":"","system":"","access":"","pin":""}. Supply all nine strings, using empty strings for unused fields. The public option is public_ip. Keep confirm and dry_run at the top level.
         $|
@@ -672,6 +677,36 @@ async fn main {
             @core.Answer::usage("Use inspect HOST or inspect --incident ID."),
           )
       }
+    Run(RelayHost, args) => {
+      let evidence = match given(args, "evidence") {
+        None => None
+        Some(file) =>
+          match @service.read_input(file) {
+            Err(answer) => return finish(answer)
+            Ok(data) => Some(data.stringify())
+          }
+      }
+      finish(
+        carry(
+          RelayHost({
+            verb: value(args, "verb"),
+            site: {
+              provider: value(args, "provider"),
+              public_ip: value(args, "public"),
+              peer: value(args, "peer"),
+              region: value(args, "region"),
+              instance: value(args, "instance"),
+            },
+            port: value(args, "port"),
+            source: value(args, "source"),
+            evidence,
+            confirm: given(args, "confirm"),
+            dry_run: flag(args, "dry-run"),
+          }),
+          args,
+        ),
+      )
+    }
     Run(Relay, args) =>
       finish(
         carry(
