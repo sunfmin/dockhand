@@ -1,0 +1,7 @@
+{
+  "tree": "da9ca52ad7f34535e2bf5eff08483e054df0ab17+d1fba762150c532c",
+  "picker": "agy:75fe9674-916d-44db-80d4-aa13f54c2597:default",
+  "author": "codex:cd22d1fc-fff1-5fcf-ad05-a7c97d7d7f87:default",
+  "none": "Eight of the ten candidates cannot build (seven String + to - mutations and && to || unbinding verb), and the only two buildable mutants (replacing the main.mbt:725 proxy dispatch guard with true or false) are directly killed by existing CLI tests and the new dev_wbtest.mbt test asserting proxy_unavailable on proxy run.",
+  "added_lines": 798
+}

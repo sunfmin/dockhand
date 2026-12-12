@@ -1,0 +1,29 @@
+{
+  "tip": "da9ca52ad7f34535e2bf5eff08483e054df0ab17",
+  "from": "9d233264ca1c749f890a09e28bb1c23cfe988ec8",
+  "pool": 10,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "cmd/main/main.mbt:725:34: replace && with || in main [m-83a33ee7f4bb534a]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "cmd/main/main.mbt:725:6: replace argv is [\"proxy\", verb, ..] && !(verb is (\"--help\" | \"-h\")) with true in main [m-c4fcda3650f22cba]",
+        "outcome": "killed"
+      },
+      {
+        "name": "service/proxy.mbt:7:42: replace + with - in proxy_script [m-e9e5c342897c78e7]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "service/dev_install.mbt:184:20: replace + with - in Reservation::dev_run [m-afe1630479e2c21c]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "service/proxy.mbt:16:52: replace + with - in proxy [m-5544c7ff14f8d94d]",
+        "outcome": "unviable"
+      }
+    ]
+  }
+}
