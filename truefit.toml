@@ -656,6 +656,7 @@ run = ["tests/proxy-contract", "tests/fake/mihomo"]
 real = ["tests/proxy-contract", "mihomo"]
 needs = "Approved standalone mihomo on PATH in an isolated Mac account"
 version = ["mihomo", "-v"]
+faults = ["invalid-node-port"]
 
 [[standin.case]]
 name = "synthetic-selector"
@@ -664,6 +665,7 @@ args = ["valid"]
 [[standin.case]]
 name = "invalid-node-port"
 args = ["invalid"]
+fault = "invalid-node-port"
 
 [[promise]]
 name = "holder-launch"
