@@ -319,7 +319,13 @@ async test "a stalled daemon times out without losing independent readings" {
     is {
       "observations": {
         "hosts": [
-          { "tailscale": "timeout", "rex": "running", "rex_udp": [4200], .. },
+          {
+            "tailscale": "timeout",
+            "system_udp": [4100],
+            "rex": "running",
+            "rex_udp": [4200],
+            ..
+          },
         ],
         ..
       },

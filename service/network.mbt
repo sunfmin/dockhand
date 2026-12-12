@@ -8,13 +8,43 @@ pub const PROBE_MS : Int32 = 2000
 pub const READ_MS : Int32 = 5000
 
 ///|
+/// The native runtime sets close-on-exec after creating each pipe. A
+/// concurrent spawn can inherit its writer and delay EOF until that child
+/// exits. Only hold the lock through spawn, never while draining or waiting.
+let probe_launch : @async.Mutex = @async.Mutex()
+
+///|
+async fn spawn_probe(
+  group : @async.TaskGroup,
+  program : String,
+  args : Array[String],
+) -> @process.Process {
+  let env = @env.get_env_vars()
+  probe_launch.acquire()
+  defer probe_launch.release()
+  @process.spawn(
+    group,
+    program,
+    args,
+    inherit_env=false,
+    extra_env={
+      "HOME": env.get("HOME").unwrap_or(""),
+      "PATH": env.get("PATH").unwrap_or(""),
+    },
+    stdin=Empty,
+    stdout=Collect,
+    stderr=Collect,
+    cancel_handler=@process.hard_cancel(),
+  )
+}
+
+///|
 async fn inspect_local(
   program : String,
   args : Array[String],
   distinguish_absence~ : Bool = false,
   timeout_ms? : Int32,
 ) -> Result[String, String] {
-  let env = @env.get_env_vars()
   let deadline = if program is ("python3" | "upnpc" | "/bin/bash" | "iperf3") ||
     args is ["ping", ..] {
     READ_MS
@@ -22,20 +52,22 @@ async fn inspect_local(
     PROBE_MS
   }
   let result = @async.with_timeout_opt(timeout_ms.unwrap_or(deadline), () => {
-    @process.run(
-      program,
-      args,
-      inherit_env=false,
-      extra_env={
-        "HOME": env.get("HOME").unwrap_or(""),
-        "PATH": env.get("PATH").unwrap_or(""),
-      },
-      stdin=Empty,
-      stdout=Collect,
-      stderr=Collect,
-      cancel_handler=@process.hard_cancel(),
-      accepted_exit_code=_ => true,
-    )
+    let mut stdout = b""
+    let mut stderr = b""
+    let mut code = 0
+    @async.with_task_group(group => {
+      let child = spawn_probe(group, program, args)
+      group.spawn_bg(() => {
+        defer child.stdout.close()
+        stdout = child.stdout.read_all()
+      })
+      group.spawn_bg(() => {
+        defer child.stderr.close()
+        stderr = child.stderr.read_all()
+      })
+      code = child.wait()
+    })
+    (code, stdout, stderr)
   }) catch {
     @os_error.OsError(AccessDenied, ..) => return Err("denied")
     err => {
@@ -45,15 +77,15 @@ async fn inspect_local(
       return Err("unavailable")
     }
   }
-  guard result is Some(r) else { return Err("timeout") }
-  if r.exit_code != 0 {
+  guard result is Some((code, stdout, stderr)) else { return Err("timeout") }
+  if code != 0 {
     if args is ["ping", ..] {
-      let text = r.stdout_text() catch { _ => "" }
+      let text = @utf8.decode(stdout) catch { _ => "" }
       if text.contains(" timed out") {
         return Ok(text)
       }
     }
-    let reason = r.stderr_text().to_lower() catch { _ => "" }
+    let reason = @utf8.decode(stderr).to_lower() catch { _ => "" }
     if distinguish_absence &&
       reason.has_prefix("error: rex server is not running\n") {
       return Err("absent")
@@ -69,10 +101,10 @@ async fn inspect_local(
     )
   }
   try {
-    let text = r.stdout_text()
+    let text = @utf8.decode(stdout)
     if program == "upnpc" {
       // Some clients print the end of the table on stderr.
-      Ok(text + "\n" + r.stderr_text())
+      Ok(text + "\n" + @utf8.decode(stderr))
     } else {
       Ok(text)
     }
