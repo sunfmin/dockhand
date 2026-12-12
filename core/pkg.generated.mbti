@@ -30,6 +30,10 @@ pub let here : Caller
 
 pub let host_verbs : ReadOnlyArray[(String, String)]
 
+pub fn mapping_port(String?, String?) -> Int32 raise
+
+pub let mapping_verbs : ReadOnlyArray[(String, String)]
+
 pub fn may_stop(Bool, Bool, Bool) -> Bool
 
 pub let migrations : Array[String]
@@ -68,11 +72,28 @@ pub fn target(String, String) -> String?
 
 pub let unscoped : Grant
 
+pub let user_verbs : ReadOnlyArray[(String, String)]
+
+pub fn valid_base(Int32) -> Bool
+
 pub fn validate(Request) -> Answer?
 
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct AccountCommand {
+  verb : String
+  name : String
+  port_base : Int32?
+  keep_home : Bool
+  dry_run : Bool
+  confirm : String?
+}
+pub fn AccountCommand::line(Self) -> String
+pub fn AccountCommand::recovery(Self, Map[String, @json.Json]) -> Unit
+pub fn AccountCommand::target(Self, String, String) -> String?
+
 #derive(Eq, @debug.Debug)
 pub(all) enum Answer {
   Doctor(findings~ : FixedArray[Finding])
@@ -272,11 +293,13 @@ pub(all) enum Request {
   Doctor
   Inventory(host~ : String?)
   Environment(user~ : String)
+  Account(AccountCommand)
   Manage(Change)
   Incidents(id~ : String?)
   RelayHost(HostOp)
   Relay(verb~ : String, route~ : Route, confirm~ : String?, dry_run~ : Bool)
   Mac(verb~ : String, name~ : String?, confirm~ : String?, dry_run~ : Bool)
+  Mapping(verb~ : String, node~ : String, port~ : String?, psid~ : String?, confirm~ : String?, dry_run~ : Bool)
   Rex(verb~ : String, force~ : Bool, confirm~ : String?, dry_run~ : Bool)
   Service(verb~ : String, id~ : String?, confirm~ : String?, dry_run~ : Bool)
   History(History)

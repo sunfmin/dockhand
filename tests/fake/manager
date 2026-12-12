@@ -24,6 +24,7 @@ echo "$*" >>"$HOME/writes"
 case "$1" in
   daemon-reload) ;;
   enable|bootstrap)
+    if [ -f "$HOME/fail-always" ]; then exit 1; fi
     if [ -f "$HOME/fail" ]; then rm "$HOME/fail"; exit 1; fi
     touch "$state" ;;
   disable|bootout) rm -f "$state" ;;

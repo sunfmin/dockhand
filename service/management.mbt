@@ -24,6 +24,14 @@ fn scope(tx : @db.Tx, id : String) -> @core.Grant raise {
 async fn environment(store : @db.Store, user : String) -> @core.Answer {
   let view = @local.collect(source="system", timeout_ms=3000)
   let (dev, rex) = store.read(tx => {
+    if !tx
+      .query(
+        "SELECT 1 FROM accounts WHERE name=? AND (state<>'active' OR pending<>'')",
+        [Text(user)],
+      )
+      .is_empty() {
+      return (false, false)
+    }
     guard @operators.live(tx, operator=user) is [held] && held.role == "user" else {
       return (false, false)
     }

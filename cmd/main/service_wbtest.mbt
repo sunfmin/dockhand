@@ -332,9 +332,17 @@ async test "only an idle upgrade with rollback may replace a pinned service" {
     assert_true(
       cli(["status"], 0) is { "state": "running", "build": "old", .. },
     )
+    @fs.write_text(root + "/fail-always", "")
+    let incomplete = apply_service(exe, env, ["upgrade"], code=18)
+    assert_true(field(incomplete, "error").contains("incomplete"))
+    assert_true(
+      cli(["status"], 0) is { "pending": "upgrade", "build": "old", .. },
+    )
+    @fs.remove(root + "/fail-always")
     let plan = cli(["upgrade", "--dry-run"], 0)
     assert_true(plan is { "policy": "idle_rollback", "undo": Null, .. })
     assert_eq(apply_service(exe, env, ["upgrade"]), plan)
+    assert_true(cli(["status"], 0) is { "pending": "", "state": "running", .. })
     assert_eq(@fs.read_text(unit), original)
     assert_false(@fs.exists(bin + "old"))
     assert_true(cli(["upgrade"], 0) is { "changed": False, .. })
@@ -508,7 +516,7 @@ async test "adding the scheduler preserves rollback archives from schema four" {
     assert_true(
       answered([..args, "db", "export"])
       is {
-        "version": 9,
+        "version": 11,
         "tables": {
           "rollbacks": [{ "plan": "review", "archive": "retained", .. }],
           ..

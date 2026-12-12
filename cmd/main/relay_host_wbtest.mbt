@@ -320,8 +320,16 @@ async test "migration and retirement preserve system Rex and DERP listener inten
         to: "11.0.0.2:5001",
       },
     ]).stringify()
-    let old = @db.open(db, migrations=@core.migrations[:8].to_owned())
+    let old = @db.open(db, migrations=@core.migrations[:10].to_owned())
     old.write(dry_run=false, tx => {
+      tx.execute(
+        "INSERT INTO accounts(name,base,guid,pending,revision) VALUES('sample',4100,'fixture','restore',2)",
+        [],
+      )
+      tx.execute(
+        "INSERT INTO udp_leases(uid,node,port,tag,revision) VALUES(600,'rex',4100,'fixture',7)",
+        [],
+      )
       tx.execute("UPDATE relay SET entries=?,revision=3", [Text(entries)])
     })
     |> ignore
@@ -345,6 +353,16 @@ async test "migration and retirement preserve system Rex and DERP listener inten
     let current = @db.open(db, migrations=@core.migrations)
     defer current.close()
     current.read(tx => {
+      assert_eq(
+        tx.query("SELECT pending FROM accounts WHERE name='sample'", [])[0].text(
+          0,
+        ),
+        "restore",
+      )
+      assert_eq(
+        tx.query("SELECT port FROM udp_leases WHERE node='rex'", [])[0].int(0),
+        4100,
+      )
       let row = tx.query("SELECT entries,revision,site FROM relay", [])[0]
       assert_eq((row.text(0), row.int(1), row.text(2)), (entries, 5, ""))
     })

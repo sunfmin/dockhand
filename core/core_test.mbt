@@ -533,3 +533,84 @@ test "Rex acceptance checks every session and the new process independently of i
     assert_false(bad.replaces(old, "agent", "2"))
   }
 }
+
+///|
+test "MAP-E only accepts allocated UDP ports and owner requests round trip" {
+  for (verb, _) in @core.mapping_verbs {
+    let write = verb != "inspect"
+    let req = @core.Request::Mapping(
+      verb~,
+      node="rex",
+      port=if verb == "handoff" { Some("auto") } else { None },
+      psid=None,
+      confirm=None,
+      dry_run=write,
+    )
+    assert_eq(round_trip(req), req)
+    assert_eq(req.rule(), (Owner, write))
+    assert_eq(req.preview(), write)
+    assert_eq(@core.validate(req), None)
+  }
+  assert_eq(@core.mapping_port(None, Some("0")), 61455)
+  assert_eq(@core.mapping_port(None, Some("255")), 65535)
+  assert_eq(@core.mapping_port(Some("4096"), Some("0")), 4096)
+  assert_eq(@core.mapping_port(Some("62256"), Some("51")), 62256)
+  for
+    (port, set) in [
+      ("62272", "51"),
+      ("62255", "51"),
+      ("831", "51"),
+      ("65536", "0"),
+      ("auto", "256"),
+      ("auto", "-1"),
+      ("1024", "64"),
+      ("0", "0"),
+    ] {
+    assert_true(
+      @core.validate(
+        Mapping(
+          verb="handoff",
+          node="tailscale",
+          port=Some(port),
+          psid=Some(set),
+          confirm=None,
+          dry_run=false,
+        ),
+      )
+      is Some(_),
+    )
+  }
+  let answer = @core.Answer::Report(report="{\"mapping\":\"inspect\"}")
+  assert_eq(round_trip(answer), answer)
+}
+
+///|
+test "account verbs round trip and refuse other roles and unsafe names" {
+  for (verb, _) in @core.user_verbs {
+    let c : @core.AccountCommand = {
+      verb,
+      name: "sample",
+      keep_home: verb == "remove",
+      confirm: None,
+      port_base: if verb == "add" {
+        Some(49000)
+      } else {
+        None
+      },
+      dry_run: false,
+    }
+    let request = @core.Request::Account(c)
+    assert_eq(round_trip(request), request)
+    assert_eq(@core.validate(request), None)
+    assert_eq(request.rule(), (Owner, verb != "inspect"))
+    for
+      name in [
+        "", "x", "Sample", "test/id", "root", "-rf", "op_secret", "test;id",
+      ] {
+      assert_true(@core.validate(Account({ ..c, name, })) is Some(_))
+    }
+  }
+  for base in [29900, 30001, 49001, 49100] {
+    assert_false(@core.valid_base(base))
+  }
+}

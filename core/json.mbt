@@ -21,6 +21,16 @@ fn payload(self : Request) -> Map[String, Json] {
   match self {
     Environment(user~) =>
       { "command": "environment", "user": Json::string(user) }
+    Account(c) =>
+      {
+        "command": "user",
+        "verb": Json::string(c.verb),
+        "name": Json::string(c.name),
+        "port_base": optional_json(c.port_base),
+        "keep_home": Json::boolean(c.keep_home),
+        "confirm": optional_json(c.confirm),
+        "dry_run": Json::boolean(c.dry_run),
+      }
     Manage(c) => {
       let fields : Map[String, Json] = {
         "command": if c.duties == "" {
@@ -66,6 +76,16 @@ fn payload(self : Request) -> Map[String, Json] {
         "command": "mac",
         "verb": Json::string(verb),
         "name": optional_json(name),
+        "confirm": optional_json(confirm),
+        "dry_run": Json::boolean(dry_run),
+      }
+    Mapping(verb~, node~, port~, psid~, confirm~, dry_run~) =>
+      {
+        "command": "mapping",
+        "verb": Json::string(verb),
+        "node": Json::string(node),
+        "port": optional_json(port),
+        "psid": optional_json(psid),
         "confirm": optional_json(confirm),
         "dry_run": Json::boolean(dry_run),
       }
@@ -260,6 +280,17 @@ fn decode(object : Map[String, Json]) -> Request raise {
     fail("a request names its command")
   }
   match command {
+    "user" if object.get("verb") is Some(String(verb)) &&
+      user_verbs.iter().any(v => v.0 == verb) &&
+      object.get("name") is Some(String(name)) =>
+      Account({
+        verb,
+        name,
+        port_base: optional_from(object.get("port_base")),
+        keep_home: object.get("keep_home") is Some(True),
+        confirm: optional_from(object.get("confirm")),
+        dry_run: object.get("dry_run") is Some(True),
+      })
     "environment" if object.get("user") is Some(String(user)) =>
       Environment(user~)
     "enroll" | "unenroll" if object.get("host") is Some(String(host)) &&
@@ -317,6 +348,16 @@ fn decode(object : Map[String, Json]) -> Request raise {
       Mac(
         verb~,
         name=optional_from(object.get("name")),
+        confirm=optional_from(object.get("confirm")),
+        dry_run=object.get("dry_run") is Some(True),
+      )
+    "mapping" if object.get("verb") is Some(String(verb)) &&
+      object.get("node") is Some(String(node)) =>
+      Mapping(
+        verb~,
+        node~,
+        port=optional_from(object.get("port")),
+        psid=optional_from(object.get("psid")),
         confirm=optional_from(object.get("confirm")),
         dry_run=object.get("dry_run") is Some(True),
       )
@@ -696,6 +737,8 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
       object.contains("key") &&
       object.contains("changed")
     ) ||
+    object.get("mapping") is Some(String(_)) ||
+    object.get("user") is Some(String(_)) ||
     object.get("rex") is Some(String(_)) ||
     object.contains("service") ||
     object.contains("management") ||
