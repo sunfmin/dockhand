@@ -370,3 +370,15 @@ name = "retained-development-home"
 says = "Take root ownership of the directory, recheck the identity and work, then delete only the directory record."
 source = "docs/adr/0015-standard-accounts.md:13"
 check = ["test retirement rechecks the suspended identity work and home and repairs after deletion"]
+
+[[promise]]
+name = "portable-home"
+says = "Export only the reviewed portable directories and editor settings."
+source = "docs/adr/0019-home-migration.md:7"
+check = ["test migration refuses links sockets secrets and stale snapshots without exporting", "test migration binds a new identity and accepts only a verified login and private Rex before switching"]
+
+[[promise]]
+name = "destination-acceptance"
+says = "Enable local environment grants only after matching the home, checking selected tools and observing a live login and authorized private Rex."
+source = "docs/adr/0019-home-migration.md:13"
+check = ["test migration binds a new identity and accepts only a verified login and private Rex before switching", "test a corrupt or conflicting move is refused and an interrupted import resumes without overwrites"]

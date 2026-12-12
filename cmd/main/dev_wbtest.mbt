@@ -446,7 +446,7 @@ async test "development templates migrate a store with existing relay site and a
     assert_true(
       answered(["--db", db, "db", "export"])
       is {
-        "version": 12,
+        "version": 13,
         "tables": {
           "relay": [{ "site": "existing", "revision": 4, .. }],
           "accounts": [{ "name": "sample", "pending": "add", .. }],

@@ -1,6 +1,6 @@
 # dockhand
 
-Dockhand diagnoses network paths on a Mac development host or Linux relay. Each machine keeps its own SQLite store. Operators can also use the authenticated loopback or Tailscale service.
+Dockhand diagnoses paths on Mac development hosts and Linux relays. Each has its own SQLite store and optional authenticated loopback or Tailscale service.
 
 ## Install
 
@@ -57,4 +57,4 @@ Start with `dockhand mapping --help`. The optional lease scheduler needs Python 
 
 Use `dockhand user --help` from a protected root installation with trusted system tools, externally authenticated SSH and Rex available to standard users. Removal requires suspension and retains the private home.
 
-For versioned tools see `dockhand dev --help`. Install Python 3.9+ and curl on PATH and supply approved archives.
+Use `dockhand dev --help` for tools and `dockhand migrate --help` for Mac moves. Both need Python 3.9+. Tools need curl and approved archives. Moves need optokens.

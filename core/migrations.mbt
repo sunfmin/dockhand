@@ -131,4 +131,9 @@ pub let migrations : Array[String] = [
     #| desired TEXT NOT NULL, active TEXT NOT NULL, result TEXT NOT NULL
     #|);
   ),
+  (
+    #|ALTER TABLE accounts ADD COLUMN batch TEXT NOT NULL DEFAULT '';
+    #|ALTER TABLE accounts ADD COLUMN checksum TEXT NOT NULL DEFAULT '';
+    #|ALTER TABLE accounts ADD COLUMN phase TEXT NOT NULL DEFAULT '';
+  ),
 ]

@@ -109,7 +109,14 @@ let account_script : String =
   #|as_user() {
   #|  sudo -n -u "#$uid" /usr/bin/env -i HOME="$home" USER="$name" LOGNAME="$name" SHELL=/bin/zsh DEV_PORT_BASE="$base" DEV_PORT_END="$((base+99))" PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin "$@"
   #|}
+  #|if [[ $mode == machine ]]; then
+  #|  ioreg -rd1 -c IOPlatformExpertDevice | awk -F'"' '/"IOPlatformUUID"/ {print $4}'
+  #|  exit
+  #|fi
   #|if [[ $mode == dev ]]; then
+  #|  if [[ ${10} == accept ]]; then
+  #|    who | awk -v n="$name" '$1==n {found=1} END {exit !found}'
+  #|  fi
   #|  [[ $state == active && -z $pending ]] || exit 1
   #|  shift 8
   #|  as_user python3 -I -S -c "$@"

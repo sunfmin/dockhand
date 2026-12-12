@@ -11,6 +11,7 @@ pub(all) enum Request {
   Inventory(host~ : String?)
   Environment(user~ : String)
   Account(AccountCommand)
+  Migrate(Migration)
   Dev(DevCommand)
   Manage(Change)
   Incidents(id~ : String?)
@@ -211,6 +212,8 @@ pub fn Request::rule(self : Request) -> (Role, Bool) {
     | Relay(..)
     | Service(..) => (Owner, true)
     Mac(..) => (Owner, false)
+    Migrate({ verb: "handoff" | "compare" | "verify", .. }) => (Owner, false)
+    Migrate(_) => (Owner, true)
     Dev({ verb: "catalog" | "inspect", .. }) => (Owner, false)
     Dev(_) => (Owner, true)
     Account({ verb: "inspect", .. }) => (Owner, false)
@@ -741,6 +744,7 @@ pub fn Request::preview(self : Request) -> Bool {
     | RelayHost({ dry_run, .. })
     | Relay(dry_run~, ..)
     | Service(dry_run~, ..)
+    | Migrate({ dry_run, .. })
     | Dev({ dry_run, .. })
     | Account({ dry_run, .. })
     | Manage({ dry_run, .. })
@@ -823,6 +827,7 @@ pub fn validate(request : Request) -> Answer? {
       }
     }
     Account(c) => c.invalid()
+    Migrate(c) => c.invalid()
     Dev(c) => c.invalid()
     Manage(change) => change.invalid()
     Incidents(id=Some(id)) if !incident_id(id) =>

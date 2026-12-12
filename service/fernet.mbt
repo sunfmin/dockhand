@@ -15,8 +15,8 @@ fn base64url(text : String) -> Bytes raise {
 }
 
 ///|
-async fn backup_key() -> Key? {
-  guard profile_field("DOCKHAND_BACKUP_KEY") is Some(text) else { return None }
+async fn backup_key(field~ : String = "DOCKHAND_BACKUP_KEY") -> Key? {
+  guard profile_field(field) is Some(text) else { return None }
   let bytes = base64url(text) catch { _ => return None }
   if bytes.length() == 32 {
     Some({ bytes, })

@@ -14,7 +14,7 @@ async fn account_tools(root : String) -> Unit {
   for
     name in [
       "uname", "id", "dscl", "ps", "netstat", "stat", "mkdir", "mv", "chown", "plutil",
-      "sudo", "uuidgen",
+      "sudo", "uuidgen", "ioreg", "who",
     ] {
     @fs.write_text(root + "/" + name, fake, permission=0o700)
   }
@@ -412,7 +412,7 @@ async test "adding accounts preserves relay recovery and UDP leases from schema 
     assert_true(
       answered(["--db", db, "db", "export"])
       is {
-        "version": 12,
+        "version": 13,
         "tables": {
           "accounts": [],
           "udp_leases": [

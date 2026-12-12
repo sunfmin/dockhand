@@ -1,5 +1,10 @@
 #!/bin/sh
 [ "$1" = --help ] && exit 0
+if [ "${0##*/} $*" = "optokens get dockhand --field DOCKHAND_MIGRATION_KEY" ]; then
+  [ ! -f "$HOME/no-key" ] || exit 1
+  printf '%s' AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  exit
+fi
 if [ "${0##*/} $*" = "optokens get dockhand --field DOCKHAND_BACKUP_KEY" ]; then
   echo 'synthetic-secret-diagnostic' >&2
   printf '%s' "${TEST_KEY-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}"

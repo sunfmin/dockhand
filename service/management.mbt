@@ -26,7 +26,7 @@ async fn environment(store : @db.Store, user : String) -> @core.Answer {
   let (dev, rex) = store.read(tx => {
     if !tx
       .query(
-        "SELECT 1 FROM accounts WHERE name=? AND (state<>'active' OR pending<>'')",
+        "SELECT 1 FROM accounts WHERE name=? AND (state<>'active' OR pending<>'' OR phase NOT IN ('','switched'))",
         [Text(user)],
       )
       .is_empty() {

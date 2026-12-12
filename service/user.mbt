@@ -7,6 +7,9 @@ priv struct Reservation {
   state : String
   pending : String
   revision : Int64
+  batch : String
+  checksum : String
+  phase : String
 }
 
 ///|
@@ -17,7 +20,7 @@ fn reservation(
   port_base~ : Int32? = None,
 ) -> Reservation? raise {
   if tx.query(
-      "SELECT base,guid,home_id,state,pending,revision FROM accounts WHERE name=?",
+      "SELECT base,guid,home_id,state,pending,revision,batch,checksum,phase FROM accounts WHERE name=?",
       [Text(name)],
     )
     is [r] {
@@ -32,6 +35,9 @@ fn reservation(
       state: r.text(3),
       pending: r.text(4),
       revision: r.int64(5),
+      batch: r.text(6),
+      checksum: r.text(7),
+      phase: r.text(8),
     })
   }
   guard add else { return None }
@@ -48,6 +54,9 @@ fn reservation(
     state: "absent",
     pending: "",
     revision: 0L,
+    batch: "",
+    checksum: "",
+    phase: "",
   })
 }
 
@@ -66,6 +75,26 @@ fn Reservation::uid(r : Reservation) -> Int32 {
 }
 
 ///|
+fn Reservation::arguments(
+  r : Reservation,
+  name : String,
+  mode : String,
+  extra : Array[String],
+) -> Array[String] {
+  [
+    mode,
+    name,
+    r.base.to_string(),
+    r.guid,
+    r.home_id,
+    r.state,
+    r.pending,
+    r.uid().to_string(),
+    ..extra,
+  ]
+}
+
+///|
 async fn Reservation::system(
   r : Reservation,
   name : String,
@@ -74,17 +103,7 @@ async fn Reservation::system(
 ) -> String {
   mac_probe(
     account_script,
-    [
-      mode,
-      name,
-      r.base.to_string(),
-      r.guid,
-      r.home_id,
-      r.state,
-      r.pending,
-      r.uid().to_string(),
-      ..extra,
-    ],
+    r.arguments(name, mode, extra),
     timeout_ms=if mode == "dev" { 1200000 } else { READ_MS },
   ).unwrap_or("unknown")
 }
@@ -112,17 +131,36 @@ async fn account(
   caller : @core.Caller,
   db : String,
   c : @core.AccountCommand,
+  migration~ : @core.Migration? = None,
 ) -> @core.Answer {
   let lock = users_lock(db, c.confirm)
   defer (if lock is Some(f) { f.close() })
   fn requested(tx : @db.Tx) -> Reservation? raise {
-    reservation(tx, c.name, add=c.verb == "add", port_base=c.port_base)
+    let result = reservation(
+      tx,
+      c.name,
+      add=c.verb == "add",
+      port_base=c.port_base,
+    )
+    if migration is Some({ verb: "prepare", .. }) &&
+      result is Some({ guid: "", .. }) &&
+      !@operators.live(tx, operator=c.name).is_empty() {
+      return None
+    }
+    result
   }
   let (prior, cursor) = store.read(tx => (requested(tx), tx.cursor()))
   guard prior is Some(r) else {
     return account_error(
       "Unknown account or conflicting UID and port reservation.",
     )
+  }
+  if migration is Some(m) {
+    let fresh = r.guid == "" && m.verb == "prepare"
+    if !fresh &&
+      (r.batch != m.batch || (m.verb == "prepare" && r.checksum != m.sha256)) {
+      return account_error("Name reserved for another account or transfer.")
+    }
   }
   let work = r.system(c.name, "probe")
   guard work is ("idle" | "busy") else {
@@ -148,6 +186,10 @@ async fn account(
     "identity": Json::string(r.guid),
     "home_id": Json::string(r.home_id),
   }
+  if r.batch != "" {
+    fields["batch"] = Json::string(r.batch)
+    fields["phase"] = Json::string(r.phase)
+  }
   if c.verb == "inspect" {
     fields["cursor"] = Json::string(cursor)
     return report(Json::object(fields))
@@ -165,25 +207,46 @@ async fn account(
   fields["target"] = Json::string(target)
   if changed {
     c.recovery(fields)
+    if c.verb == "suspend" && r.phase == "switched" {
+      fields["undo"] = [
+        Json::string("dockhand user resume " + c.name),
+        Json::string(
+          "dockhand migrate switch " + c.name + " --batch " + r.batch,
+        ),
+      ]
+    }
+  }
+  let (request, line) = match migration {
+    Some(m) => {
+      fields["migrate"] = Json::string(m.verb)
+      fields["batch"] = Json::string(m.batch)
+      if m.verb == "prepare" {
+        fields["sha256"] = Json::string(m.sha256)
+      }
+      (@core.Request::Migrate({ ..m, confirm: None, }), m.line())
+    }
+    None => (@core.Request::Account({ ..c, confirm: None, }), c.line())
   }
   let effect = Json::object(fields)
   if c.dry_run {
     return report(effect)
   }
-  let request = @core.Request::Account({ ..c, confirm: None, })
   let mut next = { ..r, pending: c.verb, revision: r.revision + 1L, }
   if r.guid == "" && c.confirm is Some(_) {
     guard mac_probe("uuidgen", []) is Some(guid) else {
       return account_error("Could not allocate an identity.")
     }
     next = { ..next, guid, }
+    if migration is Some(m) {
+      next = { ..next, batch: m.batch, checksum: m.sha256, phase: "prepared", }
+    }
   }
   let answer = reviewed(
     store,
     caller,
     request,
     c.confirm,
-    c.line(),
+    line,
     tx => {
       if requested(tx) == prior {
         effect.stringify()
@@ -194,13 +257,16 @@ async fn account(
     tx => {
       if changed {
         tx.execute(
-          "INSERT INTO accounts(name,base,guid,pending,revision) VALUES(?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET pending=excluded.pending,revision=excluded.revision",
+          "INSERT INTO accounts(name,base,guid,pending,revision,batch,checksum,phase) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET pending=excluded.pending,revision=excluded.revision",
           [
             Text(c.name),
             Int64(r.base.to_int64()),
             Text(next.guid),
             Text(c.verb),
             Int64(next.revision),
+            Text(next.batch),
+            Text(next.checksum),
+            Text(next.phase),
           ],
         )
         tx.change(
@@ -244,6 +310,11 @@ async fn account(
   let after = {
     ..next,
     state: target,
+    phase: if target == "suspended" && next.phase == "switched" {
+      "imported"
+    } else {
+      next.phase
+    },
     pending: "",
     revision: next.revision + 1L,
   }
@@ -259,8 +330,8 @@ async fn account(
   }
   store.write(dry_run=false, tx => {
     tx.execute(
-      "UPDATE accounts SET state=?,pending='',revision=revision+1 WHERE name=?",
-      [Text(target), Text(c.name)],
+      "UPDATE accounts SET state=?,phase=?,pending='',revision=revision+1 WHERE name=?",
+      [Text(target), Text(after.phase), Text(c.name)],
     )
     guard requested(tx) == Some(after) else { fail("account changed") }
     tx.change(
@@ -269,6 +340,9 @@ async fn account(
       from=Some(Json::string(r.state)),
       to=Some(Json::string(target)),
     )
+    if after.batch != "" {
+      fields["phase"] = Json::string(after.phase)
+    }
     fields["before"] = Json::string(r.state)
     fields["state"] = Json::string(after.state)
     fields["pending"] = ""
