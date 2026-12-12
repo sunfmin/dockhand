@@ -19,6 +19,7 @@ enum Command {
   Migrate
   User
   Dev
+  Proxy
   Rex
   Service
   RelayHost
@@ -251,6 +252,7 @@ impl @help.Command for Command with fn help(self) {
     Migrate => migrate_help()
     User => user_help()
     Dev => dev_help()
+    Proxy => proxy_help()
     Rex => rex_help()
     Service => service_help()
     Changes =>
@@ -584,6 +586,7 @@ fn manual() -> @help.Help[Command] {
       Migrate,
       User,
       Dev,
+      Proxy,
       Rex,
       Service,
       RelayHost,
@@ -719,6 +722,15 @@ async fn main {
     @output.markdown("\{@core.binary} \{version}")
     return
   }
+  if argv is ["proxy", ..] &&
+    argv != ["proxy", "--help"] &&
+    argv != ["proxy", "-h"] &&
+    argv.length() > 1 {
+    @service.proxy(argv[1:].to_owned())
+    return finish(
+      @core.Answer::usage("Check /usr/bin/python3 on the local Mac."),
+    )
+  }
   let manual = manual()
   match manual.parse(argv, env=@env.get_env_vars()) {
     Answer(text) => @output.markdown(text)
@@ -812,6 +824,7 @@ async fn main {
           args,
         ),
       )
+    Run(Proxy, _) => @output.markdown(manual.command_help("proxy"))
     Run(Dev, args) => {
       fn amount(key : String) {
         given(args, key).map(t => whole(t).unwrap_or(-1)).unwrap_or(0)

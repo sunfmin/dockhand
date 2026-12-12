@@ -69,7 +69,10 @@ let dev_script : String =
   #|        got=version(exe)
   #|        if not p['sha256']:
   #|            return 'source',got,False
-  #|        if got==want:
+  #|        def approved_binary(path):
+  #|            receipt=path.parent.parent/'.verified'
+  #|            return receipt.is_file() and receipt.read_text()==hashlib.sha256(path.read_bytes()).hexdigest()
+  #|        if got==want and (exe.name!='mihomo' or approved_binary(exe)):
   #|            return 'ready',got,False
   #|        cached=valid(cache,p)
   #|        if not cached:
@@ -103,6 +106,8 @@ let dev_script : String =
   #|            if got!=want:
   #|                return 'version',got,True
   #|            step='permission'
+  #|            if exe.name=='mihomo':
+  #|                (stage/'.verified').write_text(hashlib.sha256((stage/'bin'/exe.name).read_bytes()).hexdigest())
   #|            if folder.exists():
   #|                folder.rename(folder.parent/('old-'+Path(tmp).name))
   #|            stage.rename(folder)
