@@ -93,6 +93,17 @@ fn register(
 }
 
 ///|
+fn package_for(
+  sources : Map[String, Json],
+  pin : String,
+) -> @core.Package raise {
+  match sources.get(pin) {
+    Some(spec) => @json.from_json(spec)
+    None => { pin, sha256: "", bytes: 0, cents: 0, url: "", }
+  }
+}
+
+///|
 async fn dev(
   store : @db.Store,
   caller : @core.Caller,
@@ -155,12 +166,7 @@ async fn dev(
     Err(reason) => return dev_error(reason)
     Ok(tools) =>
       for pin in tools {
-        packages.push(
-          match sources.get(pin) {
-            Some(spec) => @json.from_json(spec)
-            None => { pin, sha256: "", bytes: 0, cents: 0, url: "", }
-          },
-        )
+        packages.push(package_for(sources, pin))
       }
   }
   let fix = "Run dockhand dev inspect " +

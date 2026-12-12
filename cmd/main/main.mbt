@@ -15,6 +15,7 @@ enum Command {
   Mac
   Network
   Mapping
+  Migrate
   User
   Dev
   Rex
@@ -226,6 +227,7 @@ impl @help.Command for Command with fn help(self) {
     Relay => relay_help()
     Mac => mac_help()
     Mapping => mapping_help()
+    Migrate => migrate_help()
     User => user_help()
     Dev => dev_help()
     Rex => rex_help()
@@ -557,6 +559,7 @@ fn manual() -> @help.Help[Command] {
       Mac,
       Network,
       Mapping,
+      Migrate,
       User,
       Dev,
       Rex,
@@ -809,6 +812,21 @@ async fn main {
         ),
       )
     }
+    Run(Migrate, args) =>
+      finish(
+        carry(
+          Migrate({
+            verb: value(args, "verb"),
+            name: value(args, "name"),
+            batch: value(args, "batch"),
+            sha256: value(args, "sha256"),
+            port_base: given(args, "port-base").map(t => whole(t).unwrap_or(0)),
+            dry_run: flag(args, "dry-run"),
+            confirm: given(args, "confirm"),
+          }),
+          args,
+        ),
+      )
     Run(User, args) =>
       finish(
         carry(

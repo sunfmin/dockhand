@@ -26,6 +26,8 @@ pub let binary : String
 
 pub fn canonical(String) -> String
 
+pub fn checksum(String) -> Bool
+
 pub fn compose(Array[String]) -> Result[Array[String], String]
 
 pub fn derp_map(Route, @json.Json) -> String
@@ -47,6 +49,8 @@ pub fn mapping_port(String?, String?) -> Int32 raise
 pub let mapping_verbs : ReadOnlyArray[(String, String)]
 
 pub fn may_stop(Bool, Bool, Bool) -> Bool
+
+pub let migration_verbs : ReadOnlyArray[(String, String)]
 
 pub let migrations : Array[String]
 
@@ -228,6 +232,13 @@ pub(all) struct History {
   compare_ms : Int64?
 }
 
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct Home {
+  files : Int64
+  bytes : Int64
+  hash : String
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) struct HostOp {
   verb : String
@@ -261,6 +272,34 @@ pub(all) struct Listed {
 }
 pub impl @json.FromJson for Listed
 pub impl @json.ToJson for Listed
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct Manifest {
+  kind : String
+  version : Int32
+  name : String
+  batch : String
+  origin : String
+  account : String
+  base : Int32
+  home : Home
+  selection : Selection
+  pins : Array[Array[String]]
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Migration {
+  verb : String
+  name : String
+  batch : String
+  sha256 : String
+  port_base : Int32?
+  dry_run : Bool
+  confirm : String?
+}
+pub fn Migration::line(Self, verb? : String) -> String
+pub fn Migration::manifest(Self, @json.Json) -> Manifest raise
+pub fn Migration::recovery(Self, Map[String, @json.Json]) -> Unit
 
 #derive(@json.FromJson, @json.ToJson)
 pub struct Observation {
@@ -355,6 +394,7 @@ pub(all) enum Request {
   Inventory(host~ : String?)
   Environment(user~ : String)
   Account(AccountCommand)
+  Migrate(Migration)
   Dev(DevCommand)
   Manage(Change)
   Incidents(id~ : String?)

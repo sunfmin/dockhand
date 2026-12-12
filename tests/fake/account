@@ -6,6 +6,8 @@ tool=${0##*/}
 echo "$tool ${1-}" >>calls
 case "$tool" in
   uuidgen) printf '00000000-0000-4000-8000-%06d%06d\n' "$RANDOM" "$RANDOM" ;;
+  who) if [[ -f login ]]; then cat login; fi ;;
+  ioreg) printf '"IOPlatformUUID" = "00000000-0000-4000-8000-%012d"\n' "$(cksum <<<"$HOME" | cut -d' ' -f1)" ;;
   uname) echo Darwin ;;
   id)
     if [[ $# == 1 ]]; then echo 0
@@ -85,6 +87,18 @@ def connect(address,timeout):
     assert address == ("127.0.0.1",int(os.environ["DEV_PORT_BASE"])+98)
     return open("listener")
 socket.create_connection=connect
+import shutil,sys,time
+if os.path.isfile(os.environ["HOME"]+"/full"):
+    shutil.disk_usage=lambda _:type("Disk",(),{"free":0})
+if sys.argv[1]=="receive" and os.path.isfile(os.environ["HOME"]+"/interrupt"):
+    original=os.link
+    def link(*args):
+        if os.path.exists(os.environ["HOME"]+"/Documents/a"):
+            open(os.environ["HOME"]+"/paused","w").close()
+            time.sleep(1)
+            raise OSError()
+        original(*args)
+    os.link=link
 '
       exec /usr/bin/env -i HOME="$HOME$target" PATH="$HOME$target/bin:/usr/bin:/bin" "$7" "$8" "$9" "${10}" "${11}" python3 -I -S -c "$script${17}" "${@:18}"
     fi

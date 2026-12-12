@@ -17,17 +17,21 @@ fn fields(self : Request) -> Map[String, Json] {
 }
 
 ///|
+fn[T : ToJson] tagged(command : String, value : T) -> Map[String, Json] {
+  guard value.to_json() is Object(data) else {
+    abort("expected command object")
+  }
+  data["command"] = Json::string(command)
+  data
+}
+
+///|
 fn payload(self : Request) -> Map[String, Json] {
   match self {
     Environment(user~) =>
       { "command": "environment", "user": Json::string(user) }
-    Dev(c) => {
-      guard ToJson::to_json(c) is Object(data) else {
-        abort("expected dev object")
-      }
-      data["command"] = "dev"
-      data
-    }
+    Migrate(c) => tagged("migrate", c)
+    Dev(c) => tagged("dev", c)
     Account(c) =>
       {
         "command": "user",
@@ -290,6 +294,9 @@ fn decode(object : Map[String, Json]) -> Request raise {
     fail("a request names its command")
   }
   match command {
+    "migrate" if object.get("verb") is Some(String(verb)) &&
+      migration_verbs.iter().any(v => v.0 == verb) =>
+      Migrate(@json.from_json(Json::object(object)))
     "dev" if object.get("verb") is Some(String(verb)) &&
       dev_verbs.iter().any(v => v.0 == verb) =>
       Dev(@json.from_json(Json::object(object)))
@@ -758,6 +765,7 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
     ) ||
     object.get("mapping") is Some(String(_)) ||
     object.get("user") is Some(String(_)) ||
+    object.get("migrate") is Some(String(_)) ||
     object.get("dev") is Some(String(_)) ||
     object.get("rex") is Some(String(_)) ||
     object.contains("service") ||

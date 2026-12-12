@@ -601,6 +601,19 @@ async test "all served commands authenticate and enforce roles on decoded reques
         "/preflight" => ["preview", "--dry-run"]
         "/mapping/inspect" => ["tailscale"]
         p if p.has_prefix("/mapping/") => ["tailscale", "--dry-run"]
+        "/migrate/prepare" =>
+          [
+            "sample",
+            "--batch",
+            "move1",
+            "--sha256",
+            "a".repeat(64),
+            "--dry-run",
+          ]
+        "/migrate/handoff" | "/migrate/compare" | "/migrate/verify" =>
+          ["sample", "--batch", "move1"]
+        p if p.has_prefix("/migrate/") =>
+          ["sample", "--batch", "move1", "--dry-run"]
         "/dev/define" => ["base@2", "--pin", "jq@1.7", "--dry-run"]
         "/dev/source" =>
           [
@@ -663,6 +676,7 @@ async test "all served commands authenticate and enforce roles on decoded reques
           code == 18 &&
           (
             path.has_prefix("/rex/") ||
+            path.has_prefix("/migrate/") ||
             path.has_prefix("/user/") ||
             path.has_prefix("/dev/")
           ) &&
@@ -716,6 +730,7 @@ async test "all served commands authenticate and enforce roles on decoded reques
         path.has_prefix("/mapping/") ||
         path.has_prefix("/rex/") ||
         path.has_prefix("/dev/") ||
+        path.has_prefix("/migrate/") ||
         path.has_prefix("/user/") ||
         path
         is ("/operator/issue"
@@ -1219,7 +1234,7 @@ async test "concurrent first opens create one store and issue one credential" {
   assert_eq(field(first, "cursor"), "1")
   assert_false(first.stringify().contains("op_"))
   guard first is Object(fields) else { fail("no store") }
-  assert_eq(fields.get("version"), Some(12))
+  assert_eq(fields.get("version"), Some(13))
   let (code, answer) = ran(
     [..here, "operator", "issue", "--operator", "ops", "--role", "owner"],
   )

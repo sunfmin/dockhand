@@ -719,3 +719,81 @@ test "Linux CPU excludes guest duplicates and rejects a counter reset" {
   assert_eq(@core.linux_busy(start, stop), 50.0)
   assert_true((Some(@core.linux_busy(stop, start)) catch { _ => None }) is None)
 }
+
+///|
+test "migration commands round trip and allow only owner review" {
+  for (verb, _) in @core.migration_verbs {
+    let c : @core.Migration = {
+      verb,
+      name: "sample",
+      batch: "trip",
+      sha256: if verb == "prepare" {
+        "a".repeat(64)
+      } else {
+        ""
+      },
+      port_base: None,
+      dry_run: false,
+      confirm: None,
+    }
+    let req = @core.Request::Migrate(c)
+    assert_eq(@core.validate(req), None)
+    assert_eq(round_trip(req), req)
+    let read = verb is ("compare" | "verify" | "handoff")
+    assert_eq(req.rule(), (Owner, !read))
+    for batch in ["", "../x", "bad;", "a b", "a".repeat(49)] {
+      assert_true(@core.validate(Migrate({ ..c, batch, })) is Some(_))
+    }
+    assert_true(@core.validate(Migrate({ ..c, sha256: "wrong", })) is Some(_))
+    assert_eq(@core.validate(Migrate({ ..c, dry_run: true, })) is Some(_), read)
+  }
+}
+
+///|
+test "home manifests reject unknown fields and invalid template revisions" {
+  let c : @core.Migration = {
+    verb: "import",
+    name: "sample",
+    batch: "move1",
+    confirm: None,
+    dry_run: false,
+    sha256: "",
+    port_base: None,
+  }
+  let sha = "b".repeat(64)
+  let m : @core.Manifest = {
+    kind: "dockhand.home",
+    version: 1,
+    name: c.name,
+    batch: c.batch,
+    origin: sha,
+    account: sha,
+    base: 31000,
+    home: { files: 1L, bytes: 10L, hash: sha, },
+    selection: { templates: ["web@1"], proxy: true, },
+    pins: [["node@22.14.0"]],
+  }
+  let valid = ToJson::to_json(m)
+  assert_true(c.manifest(valid) == m)
+  for
+    bad in [
+      { ..m, kind: "other", },
+      { ..m, version: 2, },
+      { ..m, batch: "another", },
+      { ..m, name: "other", },
+      { ..m, pins: [["node@1.0", "node@2.0"]], },
+      { ..m, pins: [["invalid"]], },
+      { ..m, base: 1, },
+    ] {
+    assert_true(
+      (Some(c.manifest(ToJson::to_json(bad))) catch { _ => None }) is None,
+    )
+  }
+  guard valid is Object(fields) else { fail("manifest") }
+  fields["extra"] = true
+  assert_true((Some(c.manifest(valid)) catch { _ => None }) is None)
+  for n in [-1, 0, 1500001] {
+    assert_false(@core.within_budget(n, 1500000))
+  }
+  assert_true(@core.within_budget(1500000, 1500000))
+}
