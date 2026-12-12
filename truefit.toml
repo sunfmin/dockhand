@@ -189,3 +189,32 @@ name = "local-authority"
 says = "The store owns the schedule and every approval."
 source = "docs/adr/0009-local-scheduler.md:3"
 check = ["test served service plans reject another credential and stale approval", "test concurrent boots isolate a third failure and reverify only an approved recovery"]
+
+[[standin]]
+name = "rex"
+run = ["tests/rex-contract", "tests/fake/rex"]
+real = ["tests/rex-contract", "rex"]
+needs = "Rex on PATH and an isolated temporary home with Unix sockets"
+version = ["rex", "version"]
+faults = ["missing"]
+
+[[standin.case]]
+name = "restore"
+args = ["restore"]
+
+[[standin.case]]
+name = "no-autostart"
+args = ["missing"]
+fault = "missing"
+
+[[promise]]
+name = "rex-interruption"
+says = "A forced stop requires a single confirmation bound to the observed work and instance."
+source = "docs/adr/0010-rex.md:9"
+check = ["test Rex protects live work and binds a forced restart to one reviewed instance", "test the serving owner alone can confirm a Rex plan and key requests are refused"]
+
+[[promise]]
+name = "rex-replacement"
+says = "Verify the replacement before accepting it."
+source = "docs/adr/0010-rex.md:13"
+check = ["test Rex acceptance checks every session and the new process independently of identity", "test Rex rolls back a failed upgrade and leaves a socket winner untouched", "test Rex hands login to the owner and repairs disabled networking"]

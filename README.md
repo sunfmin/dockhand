@@ -34,3 +34,7 @@ With the MoonBit toolchain pinned in [.moon-version](.moon-version), run `. scri
 ## Local scheduler
 
 Run `dockhand service --help` before installing the optional per-user scheduler. It requires a launchd GUI session on macOS or a systemd user manager on Linux. For unattended Linux boots use an account whose manager already starts at boot. The scheduler runs independently of `dockhand serve`.
+
+## Rex
+
+Run `dockhand rex --help` before managing a user's default server. This requires Rex on PATH, `ps`, `lsof` and the account's launchd GUI session or systemd user manager. Begin with `dockhand rex inspect`. Run login and pairing directly as the account holder.

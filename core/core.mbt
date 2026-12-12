@@ -12,6 +12,7 @@ pub(all) enum Request {
   Environment(user~ : String)
   Manage(Change)
   Incidents(id~ : String?)
+  Rex(verb~ : String, force~ : Bool, confirm~ : String?, dry_run~ : Bool)
   Service(verb~ : String, id~ : String?, confirm~ : String?, dry_run~ : Bool)
   Diagnose(peer~ : String, side~ : String, relay_port~ : Int32?)
   Replay(observations~ : String)
@@ -176,7 +177,8 @@ pub fn Request::rule(self : Request) -> (Role, Bool) {
     Doctor | Diagnose(..) | Replay(..) | Inventory(..) | Changes(..) =>
       (Viewer, false)
     Incidents(..) | Service(verb="status" | "check", ..) => (Viewer, false)
-    Service(..) => (Owner, true)
+    Rex(verb="inspect" | "ls", ..) => (Owner, false)
+    Rex(..) | Service(..) => (Owner, true)
     Manage(_) => (Admin, true)
     Environment(..) => (User, false)
     Db(Export) | Backup(..) | Verify(..) => (Owner, false)
@@ -696,6 +698,7 @@ pub fn Answer::exit_code(
 pub fn Request::preview(self : Request) -> Bool {
   match self {
     Restore(dry_run~, ..)
+    | Rex(dry_run~, ..)
     | Service(dry_run~, ..)
     | Manage({ dry_run, .. })
     | Preflight(dry_run~, ..)
@@ -735,6 +738,16 @@ pub fn validate(request : Request) -> Answer? {
     Manage(change) => change.invalid()
     Incidents(id=Some(id)) if !incident_id(id) =>
       Some(Answer::usage("Use an ID from dockhand incidents."))
+    Rex(verb~, force~, confirm~, dry_run~) if !rex_verbs
+      .iter()
+      .any(entry => entry.0 == verb) ||
+      (verb is ("ls" | "inspect") && (force || dry_run || confirm is Some(_))) ||
+      (confirm is Some(id) && (dry_run || !identifier(id))) =>
+      Some(
+        Answer::usage(
+          "Check the verb and review options in dockhand rex --help.",
+        ),
+      )
     Service(verb~, id~, confirm~, dry_run~) if (dry_run && confirm is Some(_)) ||
       !valid_service(verb, id, dry_run || confirm is Some(_)) =>
       Some(

@@ -492,7 +492,7 @@ async test "adding the scheduler preserves rollback archives from schema four" {
     assert_true(
       answered([..args, "db", "export"])
       is {
-        "version": 5,
+        "version": 6,
         "tables": {
           "rollbacks": [{ "plan": "review", "archive": "retained", .. }],
           ..

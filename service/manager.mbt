@@ -19,6 +19,8 @@ async fn command(
   args : Array[String],
 ) -> @process.ProcessResult {
   let env = @env.get_env_vars()
+  env.remove("REX_SERVER")
+  env.remove("REX_BLOCK")
   env.remove("DOCKHAND_SERVER")
   env.remove("DOCKHAND_OPERATOR_TOKEN")
   env.remove("DOCKHAND_BACKUP_KEY")

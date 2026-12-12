@@ -420,3 +420,68 @@ test "only owners review service writes and typed reports survive transport" {
     assert_eq(@core.streak(previous, true), 0)
   }
 }
+
+///|
+test "only an owner may inspect Rex or confirm a specific interruption" {
+  for (verb, _) in @core.rex_verbs {
+    let write = !(verb is ("ls" | "inspect"))
+    let req = @core.Request::Rex(
+      verb~,
+      force=write,
+      confirm=None,
+      dry_run=write,
+    )
+    assert_eq(round_trip(req), req)
+    assert_eq(req.rule(), (Owner, write))
+    assert_eq(req.preview(), write)
+    assert_eq(@core.validate(req), None)
+    assert_true(
+      @core.validate(Rex(verb~, force=true, confirm=Some("a"), dry_run=true))
+      is Some(_),
+    )
+  }
+  assert_false(@core.may_stop(false, false, true))
+  assert_false(@core.may_stop(true, true, false))
+  assert_true(@core.may_stop(true, true, true))
+  assert_true(@core.may_stop(true, false, false))
+  let response = @core.Answer::Report(report="{\"rex\":\"inspect\"}")
+  assert_eq(round_trip(response), response)
+}
+
+///|
+test "Rex acceptance checks every session and the new process independently of identity" {
+  let old : @core.RexView = {
+    manager: "agent",
+    manager_pid: 10,
+    pid: 10,
+    socket: "verified",
+    endpoint_hash: "local",
+    instance: "old",
+    host: "host",
+    version: "1",
+    network: "running",
+    node: "a",
+    pairing: "ready",
+    sessions: ["one", "two"],
+    connections: 0,
+    programs: [],
+  }
+  let next = { ..old, instance: "new", pid: 11, manager_pid: 11, version: "2", }
+  assert_true(next.replaces(old, "agent", "2"))
+  for
+    bad in [
+      { ..next, sessions: ["one", "other"], },
+      { ..next, pid: 10, manager_pid: 10, },
+      { ..next, instance: "old", },
+      { ..next, host: "other", },
+      { ..next, node: "b", },
+      { ..next, socket: "mismatch", },
+      { ..next, manager_pid: 12, },
+      { ..next, connections: -1, },
+      { ..next, version: "1", },
+      { ..next, pairing: "unavailable", },
+      { ..next, endpoint_hash: "other", },
+    ] {
+    assert_false(bad.replaces(old, "agent", "2"))
+  }
+}

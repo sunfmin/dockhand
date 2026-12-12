@@ -51,4 +51,11 @@ pub let migrations : Array[String] = [
     #|);
     #|CREATE UNIQUE INDEX paused ON incidents(object,action) WHERE resolved IS NULL;
   ),
+  (
+    #|CREATE TABLE rex (
+    #|  uid INTEGER PRIMARY KEY, pin TEXT NOT NULL DEFAULT '', host TEXT NOT NULL DEFAULT '',
+    #|  node TEXT NOT NULL DEFAULT '', pending TEXT NOT NULL DEFAULT '', expected TEXT NOT NULL DEFAULT '',
+    #|  revision INTEGER NOT NULL DEFAULT 0
+    #|);
+  ),
 ]

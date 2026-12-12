@@ -85,6 +85,8 @@ async fn answered(
     match request {
       Verify(..) | Restore(..) | Doctor | Diagnose(..) | Replay(..) =>
         abort("handled before opening the store")
+      Rex(verb~, force~, confirm~, dry_run~) =>
+        rex(store, caller, db, verb, force, confirm, dry_run)
       Incidents(id~) => store.read(tx => history(tx, id))
       Service(verb="check", id=Some(object), ..) =>
         report({

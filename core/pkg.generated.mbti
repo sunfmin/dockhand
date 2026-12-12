@@ -22,6 +22,8 @@ pub fn canonical(String) -> String
 
 pub let here : Caller
 
+pub fn may_stop(Bool, Bool, Bool) -> Bool
+
 pub let migrations : Array[String]
 
 pub fn[T : @json.FromJson] optional_from(@json.Json?, path? : @json.DecodeContext) -> T? raise @json.JsonDecodeError
@@ -31,6 +33,12 @@ pub fn[T : @json.ToJson] optional_json(T?) -> @json.Json
 pub fn recovery(String, String, String) -> Result[String, String]
 
 pub fn request(@json.Json) -> Result[Request, Answer]
+
+pub fn rex_ids(@json.Json, Int32) -> FixedArray[String] raise
+
+pub fn rex_programs(String, Int32) -> FixedArray[RexProgram] raise
+
+pub let rex_verbs : ReadOnlyArray[(String, String)]
 
 pub fn sealed_token(@json.Json) -> Result[String, Answer]
 
@@ -217,6 +225,7 @@ pub(all) enum Request {
   Environment(user~ : String)
   Manage(Change)
   Incidents(id~ : String?)
+  Rex(verb~ : String, force~ : Bool, confirm~ : String?, dry_run~ : Bool)
   Service(verb~ : String, id~ : String?, confirm~ : String?, dry_run~ : Bool)
   Diagnose(peer~ : String, side~ : String, relay_port~ : Int32?)
   Replay(observations~ : String)
@@ -234,6 +243,33 @@ pub fn Request::preview(Self) -> Bool
 pub fn Request::rule(Self) -> (Role, Bool)
 pub impl @json.FromJson for Request
 pub impl @json.ToJson for Request
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub struct RexProgram {
+  pid : Int32
+  program : String
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct RexView {
+  manager : String
+  manager_pid : Int32
+  pid : Int32
+  endpoint_hash : String
+  socket : String
+  instance : String
+  host : String
+  version : String
+  network : String
+  node : String
+  pairing : String
+  sessions : FixedArray[String]
+  connections : Int32
+  programs : FixedArray[RexProgram]
+}
+pub fn RexView::busy(Self) -> Bool
+pub fn RexView::replaces(Self, Self, String, String, rollback? : Bool) -> Bool
+pub fn RexView::verified(Self) -> Bool
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Role {
