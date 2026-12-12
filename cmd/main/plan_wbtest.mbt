@@ -37,8 +37,8 @@ async fn planned(exe : String, input : String, status~ : Int32 = 0) -> Json {
   let answer = @json.parse(out)
   let decoded : @core.Answer = @json.from_json(answer)
   let db = root + "/unused.db"
-  let local = @service.handle(Plan(paths=input), caller=@core.here, db~)
-  assert_eq(decoded, local)
+  let handled = @service.handle(Plan(paths=input), caller=@core.here, db~)
+  assert_eq(decoded, handled)
   assert_false(@fs.exists(db))
   answer
 }

@@ -298,3 +298,9 @@ name = "listener-compensation"
 says = "Rollback removes only listeners created by this operation, newest first."
 source = "docs/adr/0015-relay-selection.md:15"
 check = ["test rollback restores publication before removing new listeners in reverse order", "test a failed request after publication triggers rollback without touching existing services"]
+
+[[promise]]
+name = "rex-account-authority"
+says = "Only the account holder logs in and pairs."
+source = "docs/adr/0012-rex.md:7"
+check = ["test Rex hands login to the owner and repairs disabled networking", "test the serving owner alone can confirm a Rex plan and key requests are refused"]
