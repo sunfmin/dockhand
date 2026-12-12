@@ -519,7 +519,7 @@ fn manual() -> @help.Help[Command] {
   let manual = @help.Help::new(
     @core.binary,
     text=(
-      #|Dockhand checks a Mac development host or Linux relay for network diagnostics. Run dockhand doctor first and dockhand <command> --help before using a command. Use dockhand help all for the manual.
+      #|Dockhand checks a Mac development host or Linux relay for network diagnostics. Run dockhand doctor first and dockhand <command> --help before using a command. Use dockhand help onboard for installation and acceptance, dockhand help operations for cross-machine diagnosis and handoff, and dockhand help all for the manual.
       #|
       #|Each machine owns its SQLite store under $XDG_DATA_HOME/dockhand/dockhand.db (default ~/.local/share/dockhand/dockhand.db). Opening it migrates it. A write uses a transaction. A dry run rolls back. Follow a db export cursor with changes --since.
       #|
@@ -593,6 +593,8 @@ fn manual() -> @help.Help[Command] {
   .constant("BACKUP_VERSION", @core.BACKUP_VERSION)
   .constant("VERSION", @core.VERSION)
   .constant("TIMEOUT", @core.Answer::TimedOut(state="").exit_code().get())
+  .topic(onboard_topic())
+  .topic(operations_topic())
   .topic(paths_topic())
   .topic(
     @help.Topic::new(

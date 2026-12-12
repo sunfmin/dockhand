@@ -7,3 +7,5 @@ With the diagnostic tools present and `getconf` absent, a preflight stayed queue
 In an offline upload trial, globbing the staging directory included a stray database in the checksums and upload arguments. Name the archives explicitly when publishing. Run `tests/release` to repeat the trial against a recording substitute for GitHub.
 
 On macOS, `nm -ap` showed absolute paths to the build tree in the runtime’s debug symbols. Strip debug information from the distribution copy before signing. To compare, run the binary build above and check `nm -ap _build/check-bin/dockhand` and `nm -ap _build/native/release/build/cmd/main/main.exe` for the home directory.
+
+In a fresh shell a wrong archive digest prevented extraction but the following PATH export returned success. Chain the export to the verified copy so a caller can stop before host acceptance. Repeat both installer examples offline with `. scripts/moon-path && moon test --target native cmd/main/workflow_wbtest.mbt`. The test stages the native test binary behind a local tap substitute and inside a synthetic release archive.

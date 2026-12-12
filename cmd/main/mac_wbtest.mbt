@@ -122,6 +122,7 @@ async test "Mac acceptance requires live screen grants and the current daemon re
     field(invoke(exe, env, ["mac", "profile"]), "mobileconfig")
   }
   let fresh = check()
+  assert_eq(field(fresh, "resume"), "dockhand mac check desk")
   assert_true(fresh is { "ready": False, "host": Null, .. })
   for
     key in ["login", "ssh", "mdm", "agent", "recording", "control", "full_disk"] {
@@ -156,6 +157,7 @@ async test "Mac acceptance requires live screen grants and the current daemon re
   assert_true(invoke(exe, env, args) is { "changed": False, .. })
   let writes = @fs.read_text(root + "/writes")
   let missing = check()
+  assert_eq(invoke(exe, env, args_of(field(fresh, "resume"))), missing)
   assert_eq(status_of(missing, "control"), "pending")
   @fs.write_text(root + "/control", "")
   let good = check()

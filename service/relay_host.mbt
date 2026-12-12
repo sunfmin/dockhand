@@ -243,6 +243,7 @@ async fn host_check(
   }
   {
     "relay_host": "check",
+    "resume": "dockhand relay-host check",
     "site": ToJson::to_json(site),
     "os": Json::string(os),
     "install": Json::string(install),

@@ -1,0 +1,10 @@
+{
+  "tree": "b7c384abae9968173662b731a5feb283eaf5fa1e+d1fba762150c532c",
+  "lines": 146,
+  "serves": "Resumable Mac and Linux onboarding and caller-led operations in the installed manual",
+  "considered": "Use existing mac and relay-host checks, network replay and plan, command help, OS stand-ins and native binary tests instead of introducing an orchestration command or persistent settings.",
+  "reviewer": "agy:bd10bf8b-3904-46fc-8912-ef34b376f8e0:default",
+  "author": "codex:ee8479ef-3838-5d90-8479-9469d2cd0b74:default",
+  "cut": "cmd/main/workflow.mbt: cut prose in onboard_topic and operations_topic that duplicates existing --help text already referenced there—SQLite store and db export/changes rules from cmd/main/main.mbt, Hexnode/full_disk/screen-grant/GUI-session steps from cmd/main/mac.mbt, root-owned store/signed-repo/login/approval/unverified/forwarding rules from cmd/main/relay.mbt, and the Move an employee and relay/rex recaps of user, migrate, dev, relay, and rex --help—keeping only the cross-command workflow, checkpoint/resume and Factorium handoff rules, and runnable sh blocks.",
+  "answer": "Removed repeated store and cursor rules, platform setup details, permission procedures, migration internals and relay and Rex mechanics. Retained the host and account transitions, acceptance and rollback criteria, commands, and handoff."
+}

@@ -1,0 +1,240 @@
+#!/usr/bin/python3
+"""Run the published shell blocks with empty homes and offline installers."""
+import hashlib
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+binary = Path(sys.argv[1]).resolve()
+skill = Path("skills/dockhand/SKILL.md")
+readme = skill.parent / re.search(r"\[Install\]\((.*?)#install\)", skill.read_text()).group(1)
+install_text = readme.read_text().split("## Install\n")[1].split("\n## ")[0]
+mac_install, linux_install = re.findall(r"```sh\n(.*?)```", install_text, re.S)
+
+
+def shell(env, script, ok=True, **kwargs):
+    p = subprocess.run(["/bin/sh", "-ec", script], cwd=env["HOME"], env=env,
+                       text=True, capture_output=True, timeout=30, **kwargs)
+    assert (p.returncode == 0) == ok, (script, p.returncode, p.stdout, p.stderr)
+    return p.stdout
+
+
+def install(root, mac):
+    tools = root / ".local/bin"
+    env = dict(HOME=str(root), PATH=f"{root}:{tools}:/usr/bin:/bin:/usr/sbin:/sbin")
+    if mac:
+        tools.mkdir(parents=True)
+        brew = root / "brew"
+        brew.write_text('#!/bin/sh\n[ "$*" = "install sunfmin/tap/dockhand" ] && cp "$HOME/installer" "$HOME/.local/bin/dockhand"\n')
+        brew.chmod(0o700)
+        shutil.copy(binary, root / "installer")
+        shell(env, mac_install)
+    else:
+        base = "dockhand-0.1.0-linux-x86_64"
+        (root / base).mkdir()
+        shutil.copy(binary, root / base / "dockhand")
+        archive = Path(shutil.make_archive(str(root / base), "gztar", root, base))
+        shutil.rmtree(root / base)
+        checksum = root / "SHA256SUMS"
+        checksum.write_text("0" * 64 + "  " + archive.name + "\n")
+        shell(env, linux_install, ok=False)
+        assert not (tools / "dockhand").exists()
+        checksum.write_text(hashlib.sha256(archive.read_bytes()).hexdigest() + "  " + archive.name + "\n")
+        shell(env, linux_install)
+    assert (tools / "dockhand").read_bytes() == binary.read_bytes()
+    return env
+
+
+def tools(root, source, names):
+    for name in names.split():
+        shutil.copy(Path("tests/fake") / source, root / name)
+
+
+def examples(env):
+    pages = {}
+    for line in re.findall(r"`(dockhand [^`]+)`", skill.read_text()):
+        pages[line] = shell(env, line.replace("<command>", "doctor"))
+    manual = shell(env, "dockhand help all")
+    assert "{const:" not in manual
+    opened = set()
+    for topic in ("onboard", "operations"):
+        key = "dockhand help " + topic
+        assert key in pages["dockhand --help"]
+        for block in re.findall(r"```sh\n(.*?)```", pages[key], re.S):
+            lines = re.split(r"\n(?=dockhand )", block.strip())
+            for line in lines:
+                assert line.startswith("dockhand ")
+                command = line.split()[1]
+                if command not in opened and command != "--version":
+                    shell(env, "dockhand " + command + " --help")
+                    opened.add(command)
+            yield lines
+
+
+def run(env, line, **kwargs):
+    return json.loads(shell(env, line, **kwargs))
+
+
+def apply(env, preview, ok=True):
+    assert preview.endswith(" --dry-run")
+    expected = run(env, preview)
+    assert expected["changed"]
+    line = preview[:-len(" --dry-run")]
+    plan = run(env, line)
+    result = run(dict(env, plan=plan["plan_id"]), line + ' --confirm "$plan"', ok=ok)
+    if not ok:
+        assert result["faults"][0]["fix"]
+        return result
+    assert result["changed"] and ("undo" in result or "irreversible" in result)
+    return result
+
+
+def accept_mac(root, env, bootstrap, system, services):
+    check, repair = system
+    inspect, install_rex, status, install_service = services
+    assert "script" in run(env, bootstrap)
+    fresh = run(env, check)
+    assert not fresh["ready"]
+    assert {"login", "mdm"} <= {s["step"] for s in fresh["steps"] if s.get("fix")}
+    (root / "staged").touch()
+    apply(env, repair)
+    apply(env, repair)  # The verified running daemon can now receive its exception.
+    (root / "login").touch()
+    resume = fresh["resume"]
+    assert resume == "dockhand mac check desk"
+    partial = run(env, resume)
+    assert partial["host"] == env["host"] and not partial["ready"], partial
+    for name in "mdm recording control ssh_enabled firewall".split():
+        (root / name).touch()
+    (root / "signature").write_text('identifier "test" and anchor apple')
+    (root / "grant").write_text("fade0c0001")
+
+    tools(root, "rex", "rex launchctl lsof ps")
+    assert not run(env, inspect)["unit"]
+    assert apply(env, install_rex)["result"] == "verified"
+    assert run(env, inspect)["pairing"] == "ready"
+    tools(root, "manager", "launchctl")
+    assert run(env, status)["state"] != "running"
+    apply(env, install_service)
+    assert run(env, status)["state"] == "running"
+    tools(root, "mac", "launchctl")
+    (root / "agent").touch()
+    ready = run(env, resume)
+    assert ready["ready"], ready
+
+
+def accept_linux(root, env, site, inventory):
+    init, check = site
+    capacity, listeners = inventory
+    apply(env, init)
+    assert run(env, check)["identity"] == "login_required"
+    identity = root / "identity"
+    identity.write_text('{"BackendState":"NeedsMachineAuth"}')
+    assert run(env, check)["identity"] == "approval_required"
+    view = dict(BackendState="Running", CurrentTailnet=dict(StableID="net-b"),
+                Self=dict(ID="here", Online=True, UserID=17),
+                Peer=dict(key=dict(ID="personal", UserID=18, Online=True)))
+    identity.write_text(json.dumps(view))
+    wrong = run(env, check)
+    assert wrong["identity"] == "unverified" and wrong["next"]
+    view["Peer"]["key"]["UserID"] = 17
+    identity.write_text(json.dumps(view))
+    assert wrong["resume"] == check
+    ready = run(env, check)
+    assert ready["identity"] == "verified" and not ready["missing"] and ready["forwarding"]
+    assert run(env, capacity)["traffic"] == "unknown"
+    assert run(env, listeners)["entries"] == []
+
+
+def walk(root, mac):
+    env = install(root, mac)
+    tools(root, "local-tools", "tailscale optokens lsof upnpc sysctl")
+    tools(root, "vitals", "df ps sysctl hostvitals sw_vers")
+    (root / "os").write_text("Darwin" if mac else "Linux")
+    if mac:
+        env.update(desk="desk", host="net-a/self", duties="dev,rex")
+        tools(root, "mac", "uname id scutil defaults pmset launchctl plutil tailscale socketfilterfw profiles codesign csreq sqlite3 stat")
+    else:
+        env.update(personal="personal", public="11.0.0.1", host="net-b/here", duties="relay")
+        (root / "identity").write_text('{"BackendState":"NeedsLogin","Self":null,"Peer":null}')
+        (root / "distro").write_text("ID=ubuntu\n")
+        tools(root, "relay-host", "cat systemctl ip ss sysctl nft conntrack tailscale")
+        (root / ".local/bin/uname").write_text("#!/bin/sh\necho Linux\n")
+        (root / ".local/bin/uname").chmod(0o700)
+    blocks = examples(env)
+    version, doctor, ls = next(blocks)
+    [bootstrap], system, services = next(blocks), next(blocks), next(blocks)
+    site, inventory = next(blocks), next(blocks)
+    inspect, enroll, report, incidents = next(blocks)
+    assert shell(env, version).startswith("dockhand ")
+    assert run(env, doctor)["findings"]
+    assert run(env, ls)["scope"] == "logged_out"
+    if mac:
+        accept_mac(root, env, bootstrap, system, services)
+    else:
+        accept_linux(root, env, site, inventory)
+    assert run(env, ls)["scope"] == "visible"
+    assert not run(env, inspect)["nodes"][0]["managed"]
+    apply(env, enroll)
+    assert run(env, inspect)["nodes"][0]["duties"] == env["duties"]
+    health = run(env, report)
+    assert health["kind"] == "dockhand.report" and health["scope"] == "owner"
+    assert health["network"]["tailscale"] == "running"
+    assert run(env, incidents)["incidents"] == []
+    assert run(env, "dockhand db export")["tables"]["audit"]
+    return env, blocks
+
+
+with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+    mac, blocks = walk(Path(a), True)
+    (diagnose_a, diagnose_b), [replay_line], [plan], (inspect, restart) = blocks
+    linux, _ = walk(Path(b), False)
+    # Separate tailnets. No authenticated link between the two identities.
+    left = run(dict(mac, peer="here"), diagnose_a)
+    right = run(dict(linux, peer="personal"), diagnose_b)
+    assert left["observations"]["hosts"][0]["peer"] == "unknown"
+    system = right["observations"]["hosts"][0]
+    assert system["peer"] == "online" and system["rex"] == "unavailable", system
+    assert all(row["path"] == "unknown" for row in right["directions"])
+
+    replay = run(mac, replay_line)
+    events = [e for row in replay["directions"] for e in row["events"]]
+    assert [(e["path"], e["vpn"]) for e in events] == [("direct", "detour"), ("direct", "bypass")]
+    assert any("DIRECT" in f["fix"] for f in replay["findings"])
+
+    paths = shell(mac, "dockhand help paths")
+    trial = json.loads(re.search(r"```json\n(.*?)```", paths, re.S).group(1))
+
+    def observe():
+        return run(mac, plan, input=json.dumps(trial))
+
+    assert observe()["next"]["action"] == "baseline"
+    trial["entries"][0]["forward"] = "created"
+    for side in ("a", "b"):
+        trial["samples"].append(dict(source=side, node="system", side=side,
+                                     a_port=4100, b_port=5200, id=1, start_ms=870000,
+                                     end_ms=871000, measure="payload", path="direct", value=100))
+    assert observe()["next"]["action"] == "publish"
+    trial.update(published=["east"], published_ms=890000)
+    assert observe()["next"]["action"] == "retest"
+    trial.update(failed=True)
+    rollback = observe()
+    assert rollback["next"]["action"] == "rollback"
+    assert [s["action"] for s in rollback["rollback"]] == ["restore", "remove_created"]
+    assert rollback["rollback"][0]["endpoints"] == []
+
+    tools(Path(a), "rex", "launchctl")
+    (Path(a) / "work").touch()
+    before = run(mac, inspect)
+    assert before["busy"] and run(mac, restart)["result"] == "waiting"
+    assert run(mac, inspect)["instance"] == before["instance"]
+    (Path(a) / "work").unlink()
+    (Path(a) / "fail").touch()
+    assert "rolled_back" in apply(mac, restart, ok=False)["error"]
+    restored = run(mac, inspect)
+    assert restored["pin"] == before["pin"] and restored["pairing"] == "ready"
+    assert not restored["pending"] and restored["node"] == before["node"]

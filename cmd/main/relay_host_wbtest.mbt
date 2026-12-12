@@ -80,6 +80,7 @@ async test "Ubuntu and AlmaLinux resume personal login without implying UDP" {
       "{\"BackendState\":\"NeedsLogin\",\"AuthURL\":\"private\"}",
     )
     let login = check()
+    assert_eq(field(login, "resume"), "dockhand relay-host check")
     assert_true(
       login
       is {
@@ -95,6 +96,7 @@ async test "Ubuntu and AlmaLinux resume personal login without implying UDP" {
     @fs.write_text(root + "/distro", "ID=\"almalinux\"\n")
     @fs.write_text(root + "/identity", personal)
     let ready = check()
+    assert_eq(invoke(exe, env, args_of(field(login, "resume"))), ready)
     assert_true(
       ready
       is {
