@@ -159,6 +159,9 @@ binary() {
     bin=$2/$NAME
     case $(uname -s) in MINGW* | MSYS*) bin=$bin.exe ;; esac
     cp "$exe" "$bin"
+    # Moon's runtime carries absolute paths to the builder's home in
+    # debug symbols. Strip the distribution copy before the tap signs it.
+    case $(uname -s) in Darwin|Linux) strip -S "$bin" ;; esac
     version=$("$bin" --version | tr -d '\r' | sed "s/^$NAME //")
     [ -z "$1" ] || [ "$version" = "$1" ] || {
         echo "release: $bin --version says '$NAME $version', not '$NAME $1'" >&2
