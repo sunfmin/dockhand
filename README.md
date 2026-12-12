@@ -23,7 +23,7 @@ awk -v file="$base.tar.gz" '$2 == file' SHA256SUMS | sha256sum -c - &&
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Run `dockhand --version` and `dockhand doctor`. Network checks use `tailscale`, `rex` and `lsof` on PATH. Install `upnpc` for gateway mappings and `conntrack` for Linux relay counters. The doctor also checks for `optokens`, which is optional for local diagnosis. Backups require optokens on the machine executing the command. See `dockhand backup --help` before setting up the key.
+Run `dockhand --version` and `dockhand doctor`. Network checks use `tailscale`, `rex` and `lsof` on PATH. Install `upnpc` for gateway mappings and `conntrack` for Linux relay counters. On-demand throughput uses `iperf3` on both endpoints. The doctor also checks for `optokens`, which is optional for local diagnosis. Backups require optokens on the machine executing the command. See `dockhand backup --help` before setting up the key.
 
 Jobs need `/bin/sh` and a `getconf` executable on PATH. SQLite is bundled. See `dockhand --help` and the [agent skill](skills/dockhand/SKILL.md).
 
@@ -35,6 +35,10 @@ With the MoonBit toolchain pinned in [.moon-version](.moon-version), run `. scri
 
 Run `dockhand service --help` before installing the optional per-user scheduler. It requires a launchd GUI session on macOS or a systemd user manager on Linux. For unattended Linux boots use an account whose manager already starts at boot. The scheduler runs independently of `dockhand serve`.
 
+## Mac setup
+
+See `dockhand mac --help` for the standalone Hexnode bootstrap, installed repairs and permission checks. Use an approved open source Tailscale system daemon and keep console access during setup.
+
 ## Linux relay
 
-Read `dockhand relay --help` before handing off any listener. Install Dockhand at a stable, root-owned path. UDP requires systemd, nftables, conntrack, iproute2 and existing IPv4 forwarding. Use Tailscale for peer evidence. DERP requires a compatible derper at `/usr/local/bin/derper`, optokens available to the system manager, OpenSSL, curl, Bash and base64. No command changes ACLs or enables forwarding. See the [isolated relay test](docs/adr/0010-linux-relay.md).
+Read `dockhand relay --help` before handing off any listener. Install Dockhand at a stable, root-owned path. UDP requires systemd, nftables, conntrack, iproute2 and existing IPv4 forwarding. Use Tailscale for peer evidence. DERP requires a compatible derper at `/usr/local/bin/derper`, optokens available to the system manager, OpenSSL, curl, Bash and base64. No command changes ACLs or enables forwarding. See the [isolated relay test](docs/adr/0012-linux-relay.md).

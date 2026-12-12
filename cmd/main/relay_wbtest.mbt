@@ -17,3 +17,37 @@ async test "relay inventory starts in observation on both transports" {
     }
   })
 }
+
+///|
+async test "opening relay inventory preserves the schema six patrol and transfer budget" {
+  with_store(db => {
+    let previous = @db.open(db, migrations=@core.migrations[:6].to_owned())
+    previous.write(dry_run=false, tx => {
+      tx.execute("UPDATE schedule SET rotation=3 WHERE object='network'", [])
+      tx.execute(
+        "INSERT INTO transfers VALUES('sample','example/node',123,'done')",
+        [],
+      )
+    })
+    |> ignore
+    previous.close()
+    assert_true(
+      answered(["--db", db, "relay", "ls"])
+      is { "entries": [], "pending": False, .. },
+    )
+    let current = @db.open(db, migrations=@core.migrations)
+    defer current.close()
+    current.read(tx => {
+      assert_eq(
+        tx.query("SELECT rotation FROM schedule WHERE object='network'", [])[0].int(
+          0,
+        ),
+        3,
+      )
+      assert_eq(
+        tx.query("SELECT request_key FROM transfers", [])[0].text(0),
+        "sample",
+      )
+    })
+  })
+}

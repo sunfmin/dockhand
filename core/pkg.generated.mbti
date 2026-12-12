@@ -14,6 +14,8 @@ pub const MAX_FILE : Int64 = 65536
 
 pub const PAGE_SIZE : Int32 = 100
 
+pub const TRANSFER_BYTES : Int32 = 1048576
+
 pub const VERSION : Int32 = 1
 
 pub let binary : String
@@ -144,6 +146,16 @@ pub(all) struct Grant {
 pub fn Grant::covers(Self, String) -> Bool
 
 #derive(Eq, @debug.Debug)
+pub(all) struct History {
+  node : String
+  path : String
+  view : String
+  from_ms : Int64
+  to_ms : Int64
+  compare_ms : Int64?
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum JobVerb {
   List
   Show(id~ : String)
@@ -228,7 +240,10 @@ pub(all) enum Request {
   Manage(Change)
   Incidents(id~ : String?)
   Relay(verb~ : String, route~ : Route, confirm~ : String?, dry_run~ : Bool)
+  Mac(verb~ : String, name~ : String?, confirm~ : String?, dry_run~ : Bool)
   Service(verb~ : String, id~ : String?, confirm~ : String?, dry_run~ : Bool)
+  History(History)
+  Throughput(node~ : String, key~ : String, confirm~ : String?, dry_run~ : Bool)
   Diagnose(peer~ : String, side~ : String, relay_port~ : Int32?)
   Replay(observations~ : String)
   Changes(since~ : String?, follow~ : Bool, change_kind~ : String?, limit~ : Int32)

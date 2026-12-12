@@ -1,0 +1,10 @@
+{
+  "tree": "094c091207541cbbe9dff925f14c6aff23994848+d1fba762150c532c",
+  "lines": 674,
+  "serves": "Local network patrols, offline history and bounded throughput",
+  "considered": "Share command dispatch, target selection and retention across scheduled probes and requested transfers. Reuse the service lease checkpoint.",
+  "reviewer": "agy:dba4da5a-ed18-4a58-8885-9808dd121c44:default",
+  "author": "codex:77b87b7b-6447-51bc-a7a2-0f9b7dcc1404:default",
+  "cut": "cmd/main/main.mbt: collapse the three verb-option guard ifs and repeated finish(carry(...)) branches in Run(Network, args) into a rule loop and match verb; core/history.mbt: inline single-use valid_range into History::valid and replace the double compare_ms pattern check with map_or; network/patrol.mbt: check the 64..127 subnet range in overlay_ip's loop instead of parsing a twice, and initialize probe's base with failure(result) like transfer does; service/history.mbt: replace the three Option match blocks in save_sample with map_or; service/throughput.mbt: delete the redundant existing(tx) read-back immediately after INSERT INTO transfers and deduplicate the samples retention DELETE shared with save_patrol by moving it into save_sample or the summarize trigger in core/migrations.mbt; service/network.mbt: remove the pass-through observe wrapper and use collect_host directly; service/schedule.mbt: merge the repeated if batch is Some(b) checks in sample into one match batch.",
+  "answer": "Collapsed option guards and transport, used map_or for comparison and SQL values, parsed the subnet once, shared failure projection, removed observe, merged batch scheduling, batched expiry once per write and used INSERT RETURNING for reservation verification. Kept valid_range separate because it carries the proof of timestamp bounds outside the string and closure logic."
+}

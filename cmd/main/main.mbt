@@ -11,6 +11,7 @@ enum Command {
   Enroll
   Unenroll
   Environment
+  Mac
   Network
   Service
   Relay
@@ -128,7 +129,17 @@ impl @help.Command for Command with fn help(self) {
         "network",
         group=by_the_agent,
         text=(
-          #|Diagnose a peer on the local or serving machine, or replay authorized observations offline. Both are quick viewer reads.
+          #|Diagnose a peer on the local or serving machine, or replay authorized observations offline. These and history are quick viewer reads.
+          #|
+          #|Owners can run a quick active upload from this machine to an authorized online peer already running iperf3 on its default port. Run dockhand network throughput net-a/peer --key trial --dry-run. Omit --dry-run to review the plan and run its confirm line. Only this command runs iperf3. The store reserves one attempt per hour, including failures, with {const:TRANSFER_BYTES} payload bytes and {const:READ_MS} ms for iperf3. Check ls and iperf3 on both machines if no measurement returns.
+          #|
+          #|A new reservation returns changed true, node, key, max_bytes, undo null and irreversible because sent traffic cannot be recalled. A confirmed result adds state and bytes_per_second (null on failure). Retry with the same key without confirmation for changed false and state. Reserved means running or interrupted. Use a new key after the cooldown to retry a failed attempt.
+          #|
+          #|Run dockhand network history all --from-ms 0 --to-ms 3600000 --view hourly to read the same machine's SQLite history offline. Use local for machine health or a tailnet/node ID from ls. History never updates discovery. Time bounds are Unix milliseconds [from,to), decimal strings in requests. Hourly windows require UTC hour boundaries. Use --compare-ms for an equal window starting there.
+          #|
+          #|The installed scheduler checks presence, Rex, Tailscale, UPnP mapping and IPv4 forwarding each minute. It rotates through online peers, up to four single Tailscale pings per five minutes. Recovery also triggers a fresh patrol and probes. Missing intervals stay empty. Patrols send no throughput traffic.
+          #|
+          #|Answers rows (newest 500, truncated if more), summary over the whole window, optional comparison and a changes cursor. Loss is lost/sent, mean_ms uses replies and bytes_per_second uses transfer time. Missing denominators give null. Raw rows expire after 30 days. Hourly rows total samples, sent, lost, rtt_ms, bytes, seconds and events per node, metric, path and state. Events retain the first observation and changes in state or path. A path is the probe route alone. A missing reply has unknown path. Tool errors and unparseable output do not count as sent. Other measurements use none.
           #|
           #|Run dockhand network diagnose desk. For relay counters add --relay-port with the UDP destination port. Local snapshots can show visibility and counters. Use replay with attributed samples to determine the payload path. Use the unique Tailscale hostname, stable ID or address in this observer's view. Run on the other end with --side b and the reverse peer. Neither command contacts the peer. Allow {const:READ_MS} ms for upnpc and {const:PROBE_MS} ms per other check. Rex autostart is disabled. No API token is needed locally.
           #|
@@ -137,13 +148,32 @@ impl @help.Command for Command with fn help(self) {
           #|Run dockhand network diagnose desk | jq '.observations' | dockhand network replay - or pass a file up to {const:MAX_FILE} bytes. Replay waits up to {const:READ_MS} ms for input. For two saved reports use jq -s 'map(.observations) | {kind:.[0].kind,version:.[0].version,start_ms:map(.start_ms)|min,end_ms:map(.end_ms)|max,hosts:map(.hosts) | add,samples:map(.samples) | add}' a.json b.json | dockhand network replay -. Combine only the same pair and time period. See dockhand help observations for the fields. Unsupported kinds, versions and fields are refused.
         ),
         args=[
-          @help.Arg::positional("verb", help="Read operation.", values=[
+          @help.Arg::positional("verb", help="Network operation.", values=[
+            ("throughput", "Upload a bounded test payload after review."),
+            ("history", "Read retained samples, hourly totals or events."),
             ("diagnose", "Sample local status."),
             ("replay", "Analyze one observations object."),
           ]),
           @help.Arg::positional(
             "target",
-            help="Peer for diagnose, observations file or - for replay. API fields are peer and observations respectively.",
+            help="Stable node for throughput, node, local or all for history, peer for diagnose, observations file or - for replay. API fields are node for throughput and history, peer for diagnose and observations for replay.",
+          ),
+          @help.Arg::option("key", help="Unique throughput attempt ID."),
+          @help.Arg::option("confirm", help="Reviewed throughput plan ID."),
+          @help.Arg::flag(
+            "dry-run",
+            help="Preview the throughput reservation offline.",
+          ),
+          @help.Arg::option("from-ms", help="Start of history, included."),
+          @help.Arg::option("to-ms", help="End of history, excluded."),
+          @help.Arg::option("compare-ms", help="Start of comparison window."),
+          @help.Arg::option(
+            "view",
+            help="History as raw (default), hourly or events.",
+          ),
+          @help.Arg::option(
+            "path",
+            help="Filter history by direct, derp, relay, unknown, none or all (default).",
           ),
           @help.Arg::option(
             "side",
@@ -166,6 +196,7 @@ impl @help.Command for Command with fn help(self) {
         ),
       )
     Relay => relay_help()
+    Mac => mac_help()
     Service => service_help()
     Changes =>
       @help.CommandHelp::new(
@@ -490,6 +521,7 @@ fn manual() -> @help.Help[Command] {
       Enroll,
       Unenroll,
       Environment,
+      Mac,
       Network,
       Service,
       Relay,
@@ -510,6 +542,7 @@ fn manual() -> @help.Help[Command] {
   manual
   .table("refusal", @core.Refusal::all())
   .table("role", @core.Role::all())
+  .constant("TRANSFER_BYTES", @core.TRANSFER_BYTES)
   .constant("READ_MS", @service.READ_MS)
   .constant("PROBE_MS", @service.PROBE_MS)
   .constant("MAX_FILE", @core.MAX_FILE)
@@ -653,6 +686,18 @@ async fn main {
         ),
       )
     Run(Incidents, args) => finish(carry(Incidents(id=None), args))
+    Run(Mac, args) =>
+      finish(
+        carry(
+          Mac(
+            verb=value(args, "verb"),
+            name=given(args, "name"),
+            confirm=given(args, "confirm"),
+            dry_run=flag(args, "dry-run"),
+          ),
+          args,
+        ),
+      )
     Run(Service, args) if value(args, "verb") == "run" &&
       value(args, "server") != "" =>
       finish(
@@ -694,34 +739,60 @@ async fn main {
     Run(Doctor, args) => finish(carry(Doctor, args))
     Run(Network, args) => {
       let target = value(args, "target")
-      if value(args, "verb") == "replay" {
-        if given(args, "side") is Some(_) ||
-          given(args, "relay-port") is Some(_) {
+      let verb = value(args, "verb")
+      for
+        (owner, options) in [
+          ("throughput", ["dry-run", "key", "confirm"]),
+          ("diagnose", ["side", "relay-port"]),
+          ("history", ["from-ms", "to-ms", "compare-ms", "view", "path"]),
+        ] {
+        if verb != owner &&
+          options.any(k => flag(args, k) || given(args, k) is Some(_)) {
           return finish(
             @core.Answer::usage(
-              "Use --side and --relay-port only with diagnose.",
+              "Use --\{options.join(", --")} with network \{owner}.",
             ),
           )
         }
-        match @service.read_request(target, replay=true) {
-          Err(answer) => finish(answer)
-          Ok(request) => finish(carry(request, args))
-        }
-      } else {
-        let relay_port = given(args, "relay-port").map(raw => {
-          whole(raw).unwrap_or(0)
-        })
-        finish(
-          carry(
-            Diagnose(
-              peer=target,
-              side=given(args, "side").unwrap_or("a"),
-              relay_port~,
-            ),
-            args,
-          ),
-        )
       }
+      let request : @core.Request = match verb {
+        "throughput" =>
+          Throughput(
+            node=target,
+            key=value(args, "key"),
+            confirm=given(args, "confirm"),
+            dry_run=flag(args, "dry-run"),
+          )
+        "history" => {
+          fn timestamp(s : String) {
+            @string.parse_int64(s[:], radix=10) catch {
+              _ => -1L
+            }
+          }
+          History({
+            node: target,
+            path: given(args, "path").unwrap_or("all"),
+            view: given(args, "view").unwrap_or("raw"),
+            from_ms: timestamp(value(args, "from-ms")),
+            to_ms: timestamp(value(args, "to-ms")),
+            compare_ms: given(args, "compare-ms").map(timestamp),
+          })
+        }
+        "replay" =>
+          match @service.read_request(target, replay=true) {
+            Err(answer) => return finish(answer)
+            Ok(request) => request
+          }
+        _ =>
+          Diagnose(
+            peer=target,
+            side=given(args, "side").unwrap_or("a"),
+            relay_port=given(args, "relay-port").map(raw => {
+              whole(raw).unwrap_or(0)
+            }),
+          )
+      }
+      finish(carry(request, args))
     }
     Run(Changes, args) => {
       let since = given(args, "since")
@@ -1038,7 +1109,7 @@ fn service_help() -> @help.CommandHelp {
       #|
       #|Status answers {"service":"status","manager":"launchd","desired":"running","state":"running","build":"…","pending":"","checks":[{"object":"rex","action":"status","failures":0,"due":60000,"job":"1","result":"running","paused":false}],"cursor":"3"}. State unknown means the manager could not be read. Due is Unix ms. Scheduled checks run as jobs with policy lossless. Read job follow with the job ID for service, action, result, failures, due, policy and job. The local run verb waits for work and writes results to the store until stopped. Service check rex returns {"service":"rex","result":"running"} immediately.
       #|
-      #|Probes run every minute. Failures wait two then four minutes. A third consecutive failure pauses that check. After fixing the cause review service recover ID from incidents. It schedules one verification when running. A changed recovery includes incident, object, action and previous_job. The incident stays open until a successful probe. No notifications are sent.
+      #|Rex and Tailscale status jobs run every minute. Failures wait two then four minutes. A third consecutive failure pauses that check. After fixing the cause review service recover ID from incidents. It schedules one verification and an immediate network patrol when running. The independent patrol keeps sampling during backoff. See dockhand network --help. A changed recovery includes incident, object, action and previous_job. The incident stays open until a successful probe. No notifications are sent.
     ),
     args=[
       @help.Arg::positional(

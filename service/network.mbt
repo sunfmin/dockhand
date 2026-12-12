@@ -13,7 +13,12 @@ async fn inspect_local(
   args : Array[String],
 ) -> Result[String, String] {
   let env = @env.get_env_vars()
-  let deadline = if program == "upnpc" { READ_MS } else { PROBE_MS }
+  let deadline = if program is ("upnpc" | "/bin/bash" | "iperf3") ||
+    args is ["ping", ..] {
+    READ_MS
+  } else {
+    PROBE_MS
+  }
   let result = @async.with_timeout_opt(deadline, () => {
     @process.run(
       program,
@@ -40,6 +45,12 @@ async fn inspect_local(
   }
   guard result is Some(r) else { return Err("timeout") }
   if r.exit_code != 0 {
+    if args is ["ping", ..] {
+      let text = r.stdout_text() catch { _ => "" }
+      if text.contains(" timed out") {
+        return Ok(text)
+      }
+    }
     let reason = r.stderr_text().to_lower() catch { _ => "" }
     return Err(
       if reason.contains("denied") ||
@@ -77,11 +88,12 @@ async fn rex_status() -> Result[String, String] {
 }
 
 ///|
-async fn observe(
+/// Preserve the matching view for patrol without another status command.
+async fn collect_host(
   peer : String,
   side : String,
   relay_port : Int32?,
-) -> @network.Host {
+) -> (@network.Host, @discovery.View) {
   let start_ms = @env.now().to_double()
   let results = @async.all([
     tailscale_status,
@@ -92,7 +104,13 @@ async fn observe(
       ])
     },
     () => inspect_local("upnpc", ["-l"]),
-    () => inspect_local("sysctl", ["-n", "net.ipv4.ip_forward"]),
+    () => {
+      match inspect_local("sysctl", ["-n", "net.ipv4.ip_forward"]) {
+        Err("unavailable") =>
+          inspect_local("sysctl", ["-n", "net.inet.ip.forwarding"])
+        result => result
+      }
+    },
     () => {
       match relay_port {
         Some(p) =>
@@ -113,7 +131,15 @@ async fn observe(
       inspect_local("lsof", ["-nP", "-a", "-p", pid.to_string(), "-iUDP", "-Fn"])
     None => Err("unavailable")
   }
-  @network.project(
+  let view = @discovery.status(
+    source=side,
+    at_ms=start_ms.to_int64(),
+    exit_code=0,
+    stdout=results[0].unwrap_or(""),
+    stderr="",
+  )
+  let host = @network.project(
+    view~,
     side~,
     peer~,
     start_ms~,
@@ -127,4 +153,5 @@ async fn observe(
     relay_port~,
     conntrack=results[5],
   )
+  (host, view)
 }

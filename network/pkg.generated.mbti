@@ -3,19 +3,28 @@ package "dockhand/network"
 
 import {
   "dockhand/core",
+  "dockhand/discovery",
   "moonbitlang/core/json",
 }
 
 // Values
+pub fn destinations(@discovery.View) -> Map[String, String]
+
 pub fn diagnose(Host) -> @core.Answer
 
 pub fn findings(Host, check_peer~ : Bool) -> Array[@core.Finding]
 
-pub fn project(side~ : String, start_ms~ : Double, end_ms~ : Double, peer~ : String, status~ : Result[String, String], rex~ : String, system_udp~ : Result[String, String], rex_udp~ : Result[String, String], router~ : Result[String, String], forwarding~ : Result[String, String], relay_port~ : Int32?, conntrack~ : Result[String, String]) -> Host
+pub fn probe(String, Result[String, String]) -> Measurement
+
+pub fn project(side~ : String, start_ms~ : Double, end_ms~ : Double, peer~ : String, status~ : Result[String, String], view~ : @discovery.View, rex~ : String, system_udp~ : Result[String, String], rex_udp~ : Result[String, String], router~ : Result[String, String], forwarding~ : Result[String, String], relay_port~ : Int32?, conntrack~ : Result[String, String]) -> Host
 
 pub fn replay(String) -> @core.Answer
 
 pub fn rex_status(Result[String, String]) -> (String, Int32?)
+
+pub fn snapshot(Host, @discovery.View) -> Array[Measurement]
+
+pub fn transfer(String, Result[String, String]) -> Measurement
 
 // Errors
 
@@ -51,6 +60,17 @@ pub struct Host {
 pub struct Mapping {
   external : Int32
   internal : Int32
+}
+
+pub struct Measurement {
+  node : String
+  metric : String
+  state : String
+  path : String
+  rtt_ms : Double?
+  bytes : Double?
+  seconds : Double?
+  detail : String
 }
 
 #derive(@json.FromJson, @json.ToJson)
