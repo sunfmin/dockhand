@@ -190,6 +190,9 @@ async test "local status projects metadata and counters without disclosing ident
   @fs.write_text(file, data.stringify())
   assert_eq(read(["network", "replay", file]), live)
   assert_eq(read(["doctor"]), { "findings": [] })
+  assert_true(
+    read(["report"]) is { "network": { "system_udp": [4100], .. }, .. },
+  )
   @fs.write_text("\{root}/lsof", "#!/bin/sh\necho 'n*:6100'\n")
   let broken = read(["doctor"]).stringify()
   assert_true(
@@ -219,6 +222,60 @@ async test "local status projects metadata and counters without disclosing ident
   assert_true(denied.stringify().contains("mappings unknown"))
   assert_false(denied.stringify().contains("no local UPnP mapping"))
   assert_true(denied.stringify().contains("accounting unknown"))
+}
+
+///|
+async test "system UDP combines only verified listeners from successful backend probes" {
+  let root = @fs.tmpdir(prefix="dockhand-udp-")
+  defer @fs.remove(root, recursive=true)
+  local_tools(root)
+  let exe = binary()
+  let env = { "HOME": root, "PATH": root }
+  async fn sample(daemon : String, extension : String) {
+    let script =
+      $|#!/bin/sh
+      $|case "$*" in
+      $|  '-nP -a -c tailscaled -iUDP -Fn') \{daemon} ;;
+      $|  '-nP -a -c IPNExtension -iUDP -Fn') \{extension} ;;
+      $|  '-nP -a -p 42 -iUDP -Fn') echo 'n*:4200' ;;
+      $|  *) exit 2 ;;
+      $|esac
+    @fs.write_text("\{root}/lsof", script)
+    let result = invoke(exe, env, ["network", "diagnose", "desk"])
+    assert_false(result.stringify().contains("private"))
+    assert_false(result.stringify().contains("192.0.2"))
+    guard result is { "observations": { "hosts": [Object(host)], .. }, .. } else {
+      fail(result.stringify())
+    }
+    host.get("system_udp")
+  }
+  let extension = "printf '%s\\n' p38 'n*:41641' 'n*:41641' 'n*:12->192.0.2.1:34'"
+  let denied = "echo 'n*:9999'; echo 'private permission denied' >&2; exit 1"
+  assert_eq(sample("exit 1", extension), Some([41641]))
+  assert_eq(sample(denied, extension), Some([41641]))
+  assert_eq(
+    sample(
+      "printf '%s\\n' 'n[::1]:41641' 'n192.0.2.3:5100' 'n[::1]:6100'", extension,
+    ),
+    Some([5100, 6100, 41641]),
+  )
+  assert_eq(sample("exit 1", "exit 1"), None)
+  assert_eq(sample(denied, "echo 'n*:9998'; exit 2"), None)
+  assert_eq(
+    sample(
+      "printf '%s\\n' 'noise:123' 'n*:0' 'n*:65536' 'n*:bad' 'n*:+42'", "echo 'n*:12->192.0.2.1:34'",
+    ),
+    None,
+  )
+  assert_true(
+    invoke(exe, env, ["report"])
+    is { "network": { "system_udp": { "reason": "unknown", .. }, .. }, .. },
+  )
+  assert_true(
+    invoke(exe, env, ["doctor"])
+    .stringify()
+    .contains("system UDP sockets unknown"),
+  )
 }
 
 ///|
@@ -304,6 +361,7 @@ async test "a stalled daemon times out without losing independent readings" {
   let root = @fs.tmpdir(prefix="dockhand-stall-")
   defer @fs.remove(root, recursive=true)
   local_tools(root)
+  @fs.write_text("\{root}/stall", "")
   @fs.write_text("\{root}/tailscale", "#!/bin/sh\nexec /bin/sleep 10\n")
   let r = @process.run(
     binary(),

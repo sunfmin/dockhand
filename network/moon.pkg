@@ -2,6 +2,7 @@ import {
   "dockhand/core",
   "dockhand/discovery",
   "dockhand/network/evidence",
+  "moonbitlang/core/async/socket",
   "moonbitlang/core/json",
   "moonbitlang/core/string",
 }

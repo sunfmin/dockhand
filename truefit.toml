@@ -135,6 +135,12 @@ source = "docs/adr/0006-network-observations.md:5"
 check = ["test local status projects metadata and counters without disclosing identities or inferring payload"]
 
 [[promise]]
+name = "system-udp-listeners"
+says = "Keep the distinct unconnected UDP ports from successful probes only."
+source = "docs/adr/0006-network-observations.md:26"
+check = ["test system UDP combines only verified listeners from successful backend probes", "test a stalled daemon times out without losing independent readings"]
+
+[[promise]]
 name = "snapshot-uncertainty"
 says = "Local snapshots never establish a payload path."
 source = "docs/adr/0006-network-observations.md:7"

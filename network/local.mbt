@@ -49,15 +49,30 @@ fn port(socket : StringView) -> Int32? {
 }
 
 ///|
-/// Ignore connected UDP clients. lsof emits one n field per socket.
+/// With -nP, an unconnected lsof name is a wildcard or numeric socket.
+fn listener(line : StringView) -> Int32? {
+  guard line.strip_prefix("n") is Some(name) && !name.contains("->") else {
+    return None
+  }
+  if name.strip_prefix("*:") is Some(raw) {
+    guard number(raw) is Some(p) && raw == p.to_string()[:] else { return None }
+    return Some(p)
+  }
+  let addr = @socket.Addr::parse(name) catch { _ => return None }
+  let p = addr.port.to_int()
+  if valid_port(p) {
+    Some(p)
+  } else {
+    None
+  }
+}
+
+///|
 fn listeners(result : Result[String, String]) -> Array[Int32]? {
   guard result is Ok(text) else { return None }
   let ports = []
   for line in text.split("\n") {
-    if line.has_prefix("n") &&
-      !line.contains("->") &&
-      port(line) is Some(p) &&
-      !ports.contains(p) {
+    if listener(line) is Some(p) && !ports.contains(p) {
       ports.push(p)
     }
   }
