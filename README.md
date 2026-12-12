@@ -1,13 +1,13 @@
 # dockhand
 
-Dockhand helps administrators and their agents operate Mac development hosts and Linux relays. This first build provides the local diagnostic entry point.
+Dockhand checks network diagnostic prerequisites on a Mac development host or Linux relay. Each machine keeps its own SQLite store. Operators can also use the authenticated loopback service.
 
-## Use
+## Build and use
 
-`dockhand --help` is the manual, and its only copy: it lists every command, and `dockhand <command> --help` says what one reads, writes and answers. Every command answers one JSON object on stdout; `dockhand doctor` says whether this machine can run it.
+With the MoonBit toolchain pinned in [.moon-version](.moon-version), run `. scripts/moon-path && moon build --target native --release cmd/main`. Install the printed executable as `dockhand` on your PATH. The diagnostic checks look for Tailscale, Rex and optokens.
 
-An agent that works with the tool is sent to its help by [the skill](skills/dockhand/SKILL.md).
+Start with `dockhand --help` and `dockhand doctor`. The [agent skill](skills/dockhand/SKILL.md) points to the same manual.
 
 ## Develop
 
-`./gate.sh` is the definition of "may land": the same for a person and for factorium. How the tool is built is `tide-cli help all`.
+Run `./gate.sh` for the landing checks. Read `tide-cli help all` before changing the CLI or upgrading the generated runtime.

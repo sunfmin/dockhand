@@ -1,0 +1,72 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "dockhand/operators"
+
+import {
+  "dockhand/db",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub const PLAN_MS : Int64 = 600000
+
+pub fn audit(@db.Store, who~ : String, request~ : @json.Json, outcome~ : String, now? : Int64) -> Unit raise
+
+pub fn audited(@db.Store) -> Array[Audited] raise
+
+pub fn[T] confirmed(@db.Store, id~ : String, who~ : String, request~ : @json.Json, (@db.Tx) -> String raise, (@db.Tx) -> T raise, now? : Int64) -> T raise
+
+pub fn issue(@db.Tx, operator~ : String, role~ : String, contact~ : String, now? : Int64) -> (Credential, String) raise
+
+pub fn live(@db.Tx, operator? : String) -> Array[Credential] raise
+
+pub fn now() -> Int64
+
+pub fn plan(@db.Store, who~ : String, request~ : @json.Json, (@db.Tx) -> String raise, now? : Int64) -> Plan raise
+
+pub let prefix : String
+
+pub fn revoke(@db.Tx, Array[Credential], now? : Int64) -> Unit raise
+
+pub let tables : String
+
+pub fn verify(@db.Store, String) -> Credential raise
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror OperatorError {
+  Bad(String)
+  NoPlan(String)
+  PlanUsed
+  PlanExpired
+  PlanChanged(String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Audited {
+  at : Int64
+  who : String
+  request : String
+  outcome : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Credential {
+  id : String
+  operator : String
+  role : String
+  contact : String
+  issued : Int64
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Plan {
+  id : String
+  expires : Int64
+  plan : String
+}
+
+// Type aliases
+
+// Traits

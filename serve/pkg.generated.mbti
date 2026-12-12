@@ -1,0 +1,56 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "dockhand/serve"
+
+import {
+  "moonbitlang/core/async/io",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub const DRAIN : Int32 = 20000
+
+pub const ROOM : Int64 = 1048576
+
+pub fn api(String, Array[(String, String)], streams? : Array[String], open? : Array[String]) -> String
+
+pub async fn call(String, @json.Json, files? : Array[String], max_file~ : Int64, bearer? : String) -> @json.Json raise ServeError
+
+pub async fn call_stream(String, @json.Json, &@io.BinaryReader, &@io.BinaryWriter, bearer? : String) -> @json.Json? raise ServeError
+
+pub fn loopback(String) -> Bool
+
+pub fn path(@json.Json) -> String
+
+pub async fn say(@json.Json) -> Unit
+
+pub async fn serve(String, paths~ : Array[String], answer~ : async (@json.Json, Asked) -> (Int32, @json.Json), refused~ : (Refused) -> (Int32, @json.Json), listening~ : async (String) -> Unit, max_file~ : Int64, streams? : Array[String], streamed? : async (@json.Json, Asked, &@io.BinaryReader, &@io.BinaryWriter) -> Unit, drain? : Int32) -> Unit raise ServeError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror ServeError {
+  NotLoopback(String)
+  ListenFailed(listen~ : String, why~ : String)
+  NoServer(server~ : String, why~ : String)
+  TooLarge(file~ : String, limit~ : Int64)
+  NoFile(file~ : String, why~ : String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Asked {
+  path : String
+  bearer : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Refused {
+  UnknownPath(String)
+  BadRequest(String)
+  NotReady
+  TooLarge(limit~ : Int64)
+}
+
+// Type aliases
+
+// Traits

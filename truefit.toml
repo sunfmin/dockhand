@@ -6,3 +6,9 @@
 sources = ["docs/adr/*.md"]
 # moon test -v prints `[module] test <file>:<line> ("<name>") ok` for each test.
 tests = ". scripts/moon-path && moon test --target native -v 2>&1 | sed -n 's/.*(\"\\(.*\\)\") ok$/\\1/p'"
+
+[[promise]]
+name = "operator-access"
+says = "Every served command requires an operator credential and a role check on the decoded request."
+source = "docs/adr/0002-loopback-operators.md:3"
+check = ["test all served commands authenticate and enforce roles on decoded requests"]

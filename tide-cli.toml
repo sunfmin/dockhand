@@ -2,3 +2,4 @@
 # read it, and rewrite `skeleton` when they bring the tool to theirs.
 name = "dockhand"
 skeleton = 19
+capabilities = ["db", "stream", "jobs", "serve", "operators"]

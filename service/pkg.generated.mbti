@@ -3,10 +3,21 @@ package "dockhand/service"
 
 import {
   "dockhand/core",
+  "dockhand/stream",
 }
 
 // Values
-pub fn handle(@core.Request) -> @core.Answer
+pub async fn call(String, @core.Request) -> @core.Answer
+
+pub async fn call_stream(String, @core.Request) -> @core.Answer
+
+pub async fn handle(@core.Request, caller~ : @core.Caller, db~ : String, events? : @stream.Events) -> @core.Answer
+
+pub async fn read_request(String) -> Result[@core.Request, @core.Answer]
+
+pub async fn run(String?, db~ : String) -> @core.Answer?
+
+pub async fn serve(String, paths~ : Array[String], streams~ : Array[String], db~ : String) -> @core.Answer?
 
 // Errors
 
