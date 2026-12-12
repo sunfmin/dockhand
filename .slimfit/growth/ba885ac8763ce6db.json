@@ -1,0 +1,10 @@
+{
+  "tree": "2f991cdc4c9543b8a24ed07aea3279d758e1ce41+d1fba762150c532c",
+  "lines": 1003,
+  "serves": "Run autonomous user services with failure isolation and verifiable recovery",
+  "considered": "Reused the existing jobs lease, reviewed plans, network observers, audit and change stream. Kept the native managers behind a single transition and verification path.",
+  "reviewer": "agy:a6b91095-aaf6-42e5-bef2-2ada0361bdbd:default",
+  "author": "codex:4c6fd830-8537-59d4-b1ae-89995d051bc4:default",
+  "cut": "core/schedule.mbt & service/schedule.mbt: delete single-caller delay_ms and inline 60000L << n (n is 0..=2); core/schedule.mbt & service/lifecycle.mbt: simplify single-caller recovery by returning the undo verb or irreversible reason directly (or inlining it) instead of repeating undo/irreversible Json literals three times and unpacking a temporary Json object into fields; service/lifecycle.mbt: collapse the success/restored/outcome boolean cascade by nesting the rollback try/catch in the first catch to return verified, rolled_back, or incomplete directly.",
+  "answer": "Inlined the shifted delay, returned an undo line or reason from recovery, and made the nested transition and rollback return one outcome."
+}
