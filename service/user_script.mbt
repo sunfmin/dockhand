@@ -90,11 +90,12 @@ let account_script : String =
   #|fi
   #|work() {
   #|  ps -ax -o uid=,ruid= | awk -v u="$uid" '
-  #|    NF!=2 || $1!~/^[0-9]+$/ || $2!~/^[0-9]+$/ {bad=1}
+  #|    function valid(id) {return id ~ /^([0-9]+|-2)$/}
+  #|    NF!=2 || !valid($1) || !valid($2) {bad=1}
   #|    $1==u || $2==u {busy=1}
   #|    END {if (!NR || bad) exit 1; print busy?"busy":"idle"}'
   #|}
-  #|busy=$(work)
+  #|busy=$(work) || exit 1
   #|if [[ $state == absent ]]; then
   #|  if ! $present; then [[ $busy == idle ]] || exit 1; fi
   #|  netstat -an | awk -v b="$base" '
@@ -171,7 +172,9 @@ let account_script : String =
   #|      [[ $(stat_home "$home") == "Directory 0 700 $inode" ]] || exit 1
   #|      standard
   #|      grep -Fxq "UserShell: /usr/bin/false" <<<"$record"
-  #|      [[ $(work) == idle ]] || exit 1
+  #|      # A failed ps can still feed awk enough rows to print idle.
+  #|      busy=$(work) || exit 1
+  #|      [[ $busy == idle ]] || exit 1
   #|      dscl . -delete "$home" >/dev/null
   #|    fi ;;
   #|  *) exit 1 ;;
