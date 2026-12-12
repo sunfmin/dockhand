@@ -105,21 +105,23 @@ fn overlay_ip(ip : String) -> Bool {
       ip.iter().all(c => c is ('0'..<='9' | 'a'..<='f' | ':'))
   }
   guard ip.split(".").collect() is ["100", a, b, c] else { return false }
-  for part in [a, b, c] {
+  for i, part in [a, b, c] {
     let n = @string.parse_int(part, radix=10) catch { _ => return false }
-    if n < 0 || n > 255 || n.to_string() != part.to_owned() {
+    if (i == 0 && (n < 64 || n > 127)) ||
+      n < 0 ||
+      n > 255 ||
+      n.to_string() != part.to_owned() {
       return false
     }
   }
-  let subnet = @string.parse_int(a) catch { _ => return false }
-  subnet >= 64 && subnet <= 127
+  true
 }
 
 ///|
 /// One tailscale ping. Its via field describes this reply alone.
 pub fn probe(node : String, result : Result[String, String]) -> Measurement {
-  let base = { ..reading(node, "probe", "invalid"), path: "unknown", }
-  guard result is Ok(text) else { return { ..base, state: failure(result), } }
+  let base = { ..reading(node, "probe", failure(result)), path: "unknown", }
+  guard result is Ok(text) else { return base }
   for line in text.split("\n") {
     if line.has_prefix("ping ") && line.has_suffix(" timed out") {
       return { ..base, state: "lost", }

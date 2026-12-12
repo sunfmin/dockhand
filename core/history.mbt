@@ -32,15 +32,11 @@ fn History::valid(self : History) -> Bool {
   valid_range(self.from_ms, self.to_ms) &&
   aligned(self.from_ms) &&
   aligned(self.to_ms) &&
-  (
-    self.compare_ms is None ||
-    (
-      self.compare_ms is Some(c) &&
-      aligned(c) &&
-      c >= 0L &&
-      c <= 9007199254740991L - (self.to_ms - self.from_ms)
-    )
-  ) &&
+  self.compare_ms.map_or(true, c => {
+    aligned(c) &&
+    c >= 0L &&
+    c <= 9007199254740991L - (self.to_ms - self.from_ms)
+  }) &&
   (self.node is ("all" | "local") || valid_host(self.node)) &&
   self.path is ("all" | "direct" | "derp" | "relay" | "unknown" | "none") &&
   self.view is ("raw" | "hourly" | "events")

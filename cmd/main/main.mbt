@@ -698,85 +698,59 @@ async fn main {
     Run(Network, args) => {
       let target = value(args, "target")
       let verb = value(args, "verb")
-      if verb != "throughput" &&
-        (
-          flag(args, "dry-run") ||
-          given(args, "key") is Some(_) ||
-          given(args, "confirm") is Some(_)
-        ) {
-        return finish(
-          @core.Answer::usage(
-            "Use --key, --dry-run and --confirm with throughput.",
-          ),
-        )
-      }
-      if verb != "diagnose" &&
-        (given(args, "side") is Some(_) || given(args, "relay-port") is Some(_)) {
-        return finish(
-          @core.Answer::usage("Use --side and --relay-port with diagnose."),
-        )
-      }
-      if verb != "history" &&
-        ["from-ms", "to-ms", "compare-ms", "view", "path"].any(k => {
-          given(args, k) is Some(_)
-        }) {
-        return finish(
-          @core.Answer::usage("Use history filters with network history."),
-        )
-      }
-      if verb == "throughput" {
-        return finish(
-          carry(
-            Throughput(
-              node=target,
-              key=value(args, "key"),
-              confirm=given(args, "confirm"),
-              dry_run=flag(args, "dry-run"),
+      for
+        (owner, options) in [
+          ("throughput", ["dry-run", "key", "confirm"]),
+          ("diagnose", ["side", "relay-port"]),
+          ("history", ["from-ms", "to-ms", "compare-ms", "view", "path"]),
+        ] {
+        if verb != owner &&
+          options.any(k => flag(args, k) || given(args, k) is Some(_)) {
+          return finish(
+            @core.Answer::usage(
+              "Use --\{options.join(", --")} with network \{owner}.",
             ),
-            args,
-          ),
-        )
+          )
+        }
       }
-      if verb == "history" {
-        fn timestamp(s) {
-          @string.parse_int64(s, radix=10) catch {
-            _ => -1L
+      let request : @core.Request = match verb {
+        "throughput" =>
+          Throughput(
+            node=target,
+            key=value(args, "key"),
+            confirm=given(args, "confirm"),
+            dry_run=flag(args, "dry-run"),
+          )
+        "history" => {
+          fn timestamp(s : String) {
+            @string.parse_int64(s[:], radix=10) catch {
+              _ => -1L
+            }
           }
+          History({
+            node: target,
+            path: given(args, "path").unwrap_or("all"),
+            view: given(args, "view").unwrap_or("raw"),
+            from_ms: timestamp(value(args, "from-ms")),
+            to_ms: timestamp(value(args, "to-ms")),
+            compare_ms: given(args, "compare-ms").map(timestamp),
+          })
         }
-        return finish(
-          carry(
-            History({
-              node: target,
-              path: given(args, "path").unwrap_or("all"),
-              view: given(args, "view").unwrap_or("raw"),
-              from_ms: timestamp(value(args, "from-ms")[:]),
-              to_ms: timestamp(value(args, "to-ms")[:]),
-              compare_ms: given(args, "compare-ms").map(s => timestamp(s[:])),
+        "replay" =>
+          match @service.read_request(target, replay=true) {
+            Err(answer) => return finish(answer)
+            Ok(request) => request
+          }
+        _ =>
+          Diagnose(
+            peer=target,
+            side=given(args, "side").unwrap_or("a"),
+            relay_port=given(args, "relay-port").map(raw => {
+              whole(raw).unwrap_or(0)
             }),
-            args,
-          ),
-        )
+          )
       }
-      if verb == "replay" {
-        match @service.read_request(target, replay=true) {
-          Err(answer) => finish(answer)
-          Ok(request) => finish(carry(request, args))
-        }
-      } else {
-        let relay_port = given(args, "relay-port").map(raw => {
-          whole(raw).unwrap_or(0)
-        })
-        finish(
-          carry(
-            Diagnose(
-              peer=target,
-              side=given(args, "side").unwrap_or("a"),
-              relay_port~,
-            ),
-            args,
-          ),
-        )
-      }
+      finish(carry(request, args))
     }
     Run(Changes, args) => {
       let since = given(args, "since")

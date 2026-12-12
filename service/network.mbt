@@ -87,15 +87,6 @@ async fn rex_status() -> Result[String, String] {
 }
 
 ///|
-async fn observe(
-  peer : String,
-  side : String,
-  relay_port : Int32?,
-) -> @network.Host {
-  collect_host(peer, side, relay_port).0
-}
-
-///|
 /// Preserve the matching view for patrol without another status command.
 async fn collect_host(
   peer : String,

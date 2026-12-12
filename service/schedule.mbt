@@ -102,8 +102,11 @@ async fn sample(job : @jobs.Job, object : String) -> @core.Answer {
   if @jobs.events(job.store, job.id, 0L).0 is [event, ..] {
     return report(event)
   }
-  let batch = if object == "network" { Some(patrol(job.store)) } else { None }
-  let result = if batch is Some(_) { "sampled" } else { health(object) }
+  let (batch, result) = if object == "network" {
+    (Some(patrol(job.store)), "sampled")
+  } else {
+    (None, health(object))
+  }
   job.store.write(dry_run=false, tx => {
     let rows = tx.query(
       (
@@ -117,16 +120,14 @@ async fn sample(job : @jobs.Job, object : String) -> @core.Answer {
     }
     let action = row.text(2)
     let now = @jobs.clock(tx)
-    if batch is Some(b) {
-      save_patrol(tx, job.id, b)
-    }
     let n = @core.streak(row.int(0), result is ("running" | "sampled"))
-    let due = if batch is Some(b) {
-      b.at + 60000L
-    } else if n == 3 {
-      0L
-    } else {
-      now + (60000L << n)
+    let due = match batch {
+      Some(b) => {
+        save_patrol(tx, job.id, b)
+        b.at + 60000L
+      }
+      None if n == 3 => 0L
+      None => now + (60000L << n)
     }
     tx.execute("UPDATE schedule SET failures=?,result=?,due=? WHERE job=?", [
       Int(n),

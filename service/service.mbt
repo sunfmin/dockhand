@@ -76,7 +76,7 @@ async fn answered(
       }
       Doctor => return doctor()
       Diagnose(peer~, side~, relay_port~) =>
-        return @network.diagnose(observe(peer, side, relay_port))
+        return @network.diagnose(collect_host(peer, side, relay_port).0)
       Replay(observations~) => return @network.replay(observations)
       _ => ()
     }

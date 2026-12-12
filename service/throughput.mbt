@@ -66,12 +66,12 @@ async fn throughput(
           "Throughput budget spent. Retry at Unix ms \{last.int64(0)}.",
         )
       }
-      tx.execute("INSERT INTO transfers VALUES(?,?,?,'reserved')", [
-        Text(key),
-        Text(node),
-        Int64(now),
-      ])
-      guard existing(tx) == Some((node, "reserved")) else {
+      guard tx.query(
+          "INSERT INTO transfers VALUES(?,?,?,'reserved') RETURNING state",
+          [Text(key), Text(node), Int64(now)],
+        )
+        is [row] &&
+        row.text(0) == "reserved" else {
         fail("transfer reservation failed")
       }
       reserved = !dry_run
@@ -110,8 +110,7 @@ async fn throughput(
   let r = @network.transfer(node, result)
   store.write(dry_run=false, tx => {
     let now = @jobs.clock(tx)
-    tx.execute("DELETE FROM samples WHERE at_ms<?", [Int64(now - RAW_MS)])
-    save_sample(tx, "transfer/" + key, now, r)
+    save_samples(tx, "transfer/" + key, now, [r])
     tx.execute("UPDATE transfers SET state=? WHERE request_key=?", [
       Text(r.state),
       Text(key),

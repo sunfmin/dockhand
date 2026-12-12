@@ -119,49 +119,40 @@ async fn patrol(store : @db.Store) -> Patrol {
 /// The insert and its rollups share the job checkpoint transaction.
 /// The source key identifies a real observation, including a repair
 /// sampled within the same minute.
-fn save_sample(
+fn save_samples(
   tx : @db.Tx,
   source : String,
   at : Int64,
-  r : @network.Measurement,
+  rows : Array[@network.Measurement],
 ) -> Unit raise {
-  tx.execute(
-    (
-      #|INSERT INTO samples(at_ms,node,metric,path,state,sent,lost,rtt_ms,bytes,seconds,detail,source)
-      #|VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(source,node,metric) DO NOTHING
-    ),
-    [
-      Int64(at),
-      Text(r.node),
-      Text(r.metric),
-      Text(r.path),
-      Text(r.state),
-      Int(if r.rtt_ms is Some(_) || r.state == "lost" { 1 } else { 0 }),
-      Int(if r.state == "lost" { 1 } else { 0 }),
-      match r.rtt_ms {
-        Some(n) => Double(n)
-        None => Null
-      },
-      match r.bytes {
-        Some(n) => Int64(n.to_int64())
-        None => Null
-      },
-      match r.seconds {
-        Some(n) => Double(n)
-        None => Null
-      },
-      Text(r.detail),
-      Text(source),
-    ],
-  )
+  tx.execute("DELETE FROM samples WHERE at_ms<?", [Int64(at - RAW_MS)])
+  for r in rows {
+    tx.execute(
+      (
+        #|INSERT INTO samples(at_ms,node,metric,path,state,sent,lost,rtt_ms,bytes,seconds,detail,source)
+        #|VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(source,node,metric) DO NOTHING
+      ),
+      [
+        Int64(at),
+        Text(r.node),
+        Text(r.metric),
+        Text(r.path),
+        Text(r.state),
+        Int(if r.rtt_ms is Some(_) || r.state == "lost" { 1 } else { 0 }),
+        Int(if r.state == "lost" { 1 } else { 0 }),
+        r.rtt_ms.map_or(Null, n => Double(n)),
+        r.bytes.map_or(Null, n => Int64(n.to_int64())),
+        r.seconds.map_or(Null, n => Double(n)),
+        Text(r.detail),
+        Text(source),
+      ],
+    )
+  }
 }
 
 ///|
 fn save_patrol(tx : @db.Tx, id : String, b : Patrol) -> Unit raise {
-  for row in b.rows {
-    save_sample(tx, "job/" + id, b.at, row)
-  }
-  tx.execute("DELETE FROM samples WHERE at_ms<?", [Int64(b.at - RAW_MS)])
+  save_samples(tx, "job/" + id, b.at, b.rows)
   tx.execute(
     "UPDATE schedule SET probe_due=?,rotation=? WHERE object='network'",
     [Int64(b.next_probe), Int(b.rotation)],

@@ -324,5 +324,6 @@ async test "a stalled daemon times out without losing independent readings" {
       },
       ..
     },
+    msg=r.stdout_text(),
   )
 }
