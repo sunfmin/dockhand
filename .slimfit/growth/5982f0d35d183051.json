@@ -1,0 +1,10 @@
+{
+  "tree": "1c26e9fde781d7653067426500992207db443da2+d1fba762150c532c",
+  "lines": 412,
+  "serves": "Rehearse single-owner migration and identify remaining script dependencies",
+  "considered": "Reuse the lease review, account lock, scheduler, gateway and release path. Reuse relay inventory and local version checks. Keep the checklist in the binary.",
+  "reviewer": "agy:059ecb0d-1a4d-40a3-9d29-249aa656b959:default",
+  "author": "codex:71d44597-ea47-5980-a572-d8f74195e15d:default",
+  "cut": "core/legacy.mbt: replace the 29 multi-line item(...) calls, path variables, and excluded-item loop with a compact #| delimiter-separated table (one line per row, defaulting excluded fields for two-column rows) parsed in one loop; core/mapping.mbt: delete the single-use transferable wrapper and collapse can_handoff into one ready && live is { ... } && binding == { ... } expression; cmd/main/legacy.mbt & cmd/main/main.mbt: inline legacy_help() into Command::help like Report and delete cmd/main/legacy.mbt; service/mapping.mbt: bind manager(db) once instead of calling it in four branches.",
+  "answer": "Inlined legacy help and resolved the manager once. Kept typed item calls so a missing column fails compilation and no new parser or delimiter escaping is needed. Kept transferable because moon prove verifies the conjunction over booleans and cannot contract the Json match. Omitting vacancy failed that proof."
+}
