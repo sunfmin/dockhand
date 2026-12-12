@@ -295,7 +295,13 @@ async test "only an idle upgrade with rollback may replace a pinned service" {
     assert_true(field(blocked, "error").contains("rollback"))
     @fs.write_text(
       bin + "old",
-      "#!/bin/sh\necho dockhand old\n",
+      "#!/bin/sh\n[ \"$1\" = --version ] || exit 4\necho dockhand old\n",
+      permission=0o700,
+    )
+    cli(["upgrade", "--dry-run"], 18) |> ignore
+    @fs.write_text(
+      bin + "old",
+      "#!/bin/sh\nif [ \"$1\" = --version ]; then echo dockhand old; else echo '{\"service\":\"status\",\"build\":\"old\"}'; fi\n",
       permission=0o700,
     )
     let stale = cli(["upgrade"], 0)
@@ -415,5 +421,56 @@ async test "a process killed during a transient outage resumes its leased check 
       is Some({ "result": "running", "failures": 0, .. }),
     )
     assert_eq(@jobs.events(store, interrupted.id, 0L).0.length(), 1)
+  })
+}
+
+///|
+async test "an interrupted upgrade reserves the queue until the owner retries" {
+  service_fixture("Linux", (exe, root, env) => {
+    apply_service(exe, env, ["install"]) |> ignore
+    let store = jobs_store(root + "/.local/share/dockhand/dockhand.db")
+    defer store.close()
+    // Interrupt after activation and before recording verification.
+    store.write(dry_run=false, tx => {
+      tx.execute(
+        "UPDATE daemon SET pending='upgrade',candidate=build,revision=revision+1",
+        [],
+      )
+    })
+    |> ignore
+    let preflight = ["preflight", "during", "--dry-run"]
+    invoke(exe, env, preflight, code=18) |> ignore
+    assert_true(@jobs.list(store).is_empty())
+    assert_true(
+      invoke(exe, env, ["service", "status"]) is { "pending": "upgrade", .. },
+    )
+    assert_true(apply_service(exe, env, ["upgrade"]) is { "changed": True, .. })
+    assert_true(invoke(exe, env, preflight) is { "changed": True, .. })
+  })
+}
+
+///|
+async test "a transient API failure clears automatically without manager writes" {
+  service_fixture("Linux", (exe, root, env) => {
+    apply_service(exe, env, ["install"]) |> ignore
+    let writes = @fs.read_text(root + "/writes")
+    let store = jobs_store(root + "/.local/share/dockhand/dockhand.db")
+    defer store.close()
+    let tool = root + "/rex"
+    let good = @fs.read_text(tool)
+    @fs.write_text(tool, "#!/bin/sh\nexit 1\n")
+    boot(exe, env, store, 100L, 2)
+    assert_true(
+      invoke(exe, env, ["service", "status"])
+      is { "checks": [{ "failures": 1, .. }, { "failures": 0, .. }], .. },
+    )
+    @fs.write_text(tool, good)
+    boot(exe, env, store, 120100L, 4)
+    assert_true(
+      invoke(exe, env, ["service", "status"])
+      is { "checks": [{ "failures": 0, "due": 180100, .. }, _], .. },
+    )
+    assert_eq(writes, @fs.read_text(root + "/writes"))
+    assert_true(invoke(exe, env, ["incidents"]) is { "incidents": [], .. })
   })
 }

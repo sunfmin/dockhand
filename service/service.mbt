@@ -517,6 +517,11 @@ async fn queued(
       record(tx, caller, request, effect_of(key, job, job, "unchanged"))
       return Queued(job~, changed=false)
     }
+    if installed(tx).pending == "upgrade" {
+      return unavailable(
+        "Service upgrade in progress. Retry preflight after it completes.",
+      )
+    }
     let id = @jobs.enqueue(tx, ToJson::to_json(request))
     tx.execute("INSERT INTO preflight(request_key,job) VALUES (?,?)", [
       Text(key),

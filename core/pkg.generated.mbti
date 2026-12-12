@@ -18,8 +18,6 @@ pub let binary : String
 
 pub fn canonical(String) -> String
 
-pub fn delay_ms(Int32) -> Int64
-
 pub let here : Caller
 
 pub let migrations : Array[String]
@@ -28,7 +26,7 @@ pub fn[T : @json.FromJson] optional_from(@json.Json?, path? : @json.DecodeContex
 
 pub fn[T : @json.ToJson] optional_json(T?) -> @json.Json
 
-pub fn recovery(String, String, String) -> @json.Json
+pub fn recovery(String, String, String) -> Result[String, String]
 
 pub fn request(@json.Json) -> Result[Request, Answer]
 

@@ -124,8 +124,7 @@ async fn lifecycle(
   if upgrade &&
     (
       !store.read(idle) ||
-      (build_of(manager.binary(previous.build)) catch { _ => "" }) !=
-      previous.build
+      !(manager.compatible(previous.build) catch { _ => false })
     ) {
     return unavailable(
       "Upgrade needs idle jobs and a runnable previous build for rollback.",
@@ -149,9 +148,13 @@ async fn lifecycle(
     "revision": Json::number(previous.revision.to_double()),
     "policy": Json::string(if upgrade { "idle_rollback" } else { "approval" }),
   }
-  if changed && @core.recovery(verb, before, target) is Object(undo) {
-    for k, v in undo {
-      fields[k] = v
+  if changed {
+    match @core.recovery(verb, before, target) {
+      Ok(line) => fields["undo"] = [Json::string(line)]
+      Err(reason) => {
+        fields["undo"] = Json::null()
+        fields["irreversible"] = Json::string(reason)
+      }
     }
   }
   let effect = Json::object(fields)
@@ -185,7 +188,7 @@ async fn lifecycle(
     return answer
   }
   let mut started = false
-  let success = try {
+  let outcome = try {
     if build != "" && (before == "absent" || upgrade) {
       manager.stage(exe, build)
     }
@@ -194,39 +197,35 @@ async fn lifecycle(
     }
     started = true
     manager.apply(target, build)
-    true
+    "verified"
   } catch {
-    _ => false
-  }
-  let restored = if !success {
-    try {
-      if started {
-        manager.apply(before, previous.build)
+    _ =>
+      try {
+        if started {
+          manager.apply(before, previous.build)
+        }
+        "rolled_back"
+      } catch {
+        _ => "incomplete"
       }
-      true
-    } catch {
-      _ => false
-    }
-  } else {
-    false
   }
+  let success = outcome == "verified"
   let final_state = if success { target } else { before }
   let final_build = if success { build } else { previous.build }
-  let outcome = if success {
-    "verified"
-  } else if restored {
-    "rolled_back"
-  } else {
-    "incomplete"
-  }
   store.write(dry_run=false, tx => {
-    if success || restored {
+    if outcome != "incomplete" {
       tx.execute(
         "UPDATE daemon SET desired=?,build=?,pending='',candidate='',revision=revision+1",
         [Text(final_state), Text(final_build)],
       )
     }
-    let evidence = effect_of(LABEL, before, final_state, outcome)
+    let evidence : Json = {
+      "object": Json::string(LABEL),
+      "before": Json::string(before),
+      "after": Json::string(final_state),
+      "build": Json::string(final_build),
+      "verification": Json::string(outcome),
+    }
     tx.change(kind="service", id=LABEL, from=Some(effect), to=Some(evidence))
     record(tx, caller, request, evidence)
   })

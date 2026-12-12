@@ -2,8 +2,16 @@
 set -eu
 case "${0##*/}" in
   uname) cat "$HOME/os"; exit ;;
-  launchctl) ;;
-  systemctl) [ "$1" = --user ]; shift ;;
+  launchctl) [ "$(cat "$HOME/os")" = Darwin ] ;;
+  systemctl) [ "$(cat "$HOME/os")" = Linux ] && [ "$1" = --user ] || exit 64; shift ;;
+esac
+label=org.dockhand.scheduler
+case "$*" in
+  "show --property=LoadState,ActiveState,UnitFileState $label.service"|"daemon-reload") ;;
+  "print gui/"*"/$label"|"bootout gui/"*"/$label") ;;
+  "bootstrap gui/"*" $HOME/Library/LaunchAgents/$label.plist") [ -f "$3" ] ;;
+  "enable --now $label.service"|"disable --now $label.service") [ -f "$HOME/.config/systemd/user/$label.service" ] ;;
+  *) exit 64 ;;
 esac
 state=$HOME/active
 case "$1" in

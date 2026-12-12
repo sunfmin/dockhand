@@ -117,7 +117,7 @@ async fn sample(job : @jobs.Job, object : String) -> @core.Answer {
     let action = row.text(2)
     let now = @jobs.clock(tx)
     let n = @core.streak(row.int(0), result == "running")
-    let due = if n == 3 { 0L } else { now + @core.delay_ms(n) }
+    let due = if n == 3 { 0L } else { now + (60000L << n) }
     tx.execute("UPDATE schedule SET failures=?,result=?,due=? WHERE job=?", [
       Int(n),
       Text(result),

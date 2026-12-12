@@ -57,16 +57,6 @@ fn valid_service(verb : String, id : String?, review : Bool) -> Bool {
 }
 
 ///|
-/// A paused row is eligible once more only on an explicit recovery.
-pub fn delay_ms(failures : Int32) -> Int64 {
-  match failures {
-    0 => 60000L
-    1 => 120000L
-    _ => 240000L
-  }
-}
-
-///|
 /// Install converges on an installed service, preserving an explicit stop.
 pub fn target(verb : String, before : String) -> String? {
   match (verb, before) {
@@ -79,30 +69,24 @@ pub fn target(verb : String, before : String) -> String? {
 }
 
 ///|
-pub fn recovery(verb : String, before : String, target : String) -> Json {
+pub fn recovery(
+  verb : String,
+  before : String,
+  target : String,
+) -> Result[String, String] {
   match verb {
-    _ if before == target && verb != "upgrade" =>
-      {
-        "undo": null,
-        "irreversible": "Repair cannot recreate a failed manager state.",
-      }
-    "upgrade" =>
-      {
-        "undo": null,
-        "irreversible": "A successful upgrade retires the previous service build.",
-      }
+    "upgrade" => Err("A successful upgrade retires the previous service build.")
     "uninstall" =>
-      {
-        "undo": null,
-        "irreversible": "The installed service build is removed. History remains.",
-      }
+      Err("The installed service build is removed. History remains.")
+    _ if before == target =>
+      Err("Repair cannot recreate a failed manager state.")
     _ => {
       let undo = match before {
         "absent" => "uninstall"
         "running" => "start"
         _ => "stop"
       }
-      { "undo": [Json::string("\{binary} service \{undo}")] }
+      Ok("\{binary} service \{undo}")
     }
   }
 }

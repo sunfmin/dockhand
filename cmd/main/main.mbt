@@ -901,9 +901,9 @@ fn service_help() -> @help.CommandHelp {
       #|
       #|After installing a new CLI, run service upgrade on that machine. Policy idle_rollback requires no queued or running jobs and a runnable previous build. If activation fails Dockhand tries to restore that build. On job_failed check the user manager and service status. For a pending operation after interruption review the same command again.
       #|
-      #|Status answers {"service":"status","manager":"launchd","desired":"running","state":"running","build":"…","pending":"","checks":[{"object":"rex","action":"status","failures":0,"due":60000,"job":"1","result":"running","paused":false}],"cursor":"3"}. State unknown means the manager could not be read. Due is Unix ms. Use job follow with the job ID for lossless check results. Service check rex returns {"service":"rex","result":"running"} immediately.
+      #|Status answers {"service":"status","manager":"launchd","desired":"running","state":"running","build":"…","pending":"","checks":[{"object":"rex","action":"status","failures":0,"due":60000,"job":"1","result":"running","paused":false}],"cursor":"3"}. State unknown means the manager could not be read. Due is Unix ms. Scheduled checks run as jobs with policy lossless. Read job follow with the job ID for service, action, result, failures, due, policy and job. The local run verb waits for work and writes results to the store until stopped. Service check rex returns {"service":"rex","result":"running"} immediately.
       #|
-      #|Probes run every minute. Failures wait two then four minutes. A third consecutive failure pauses that check. After fixing the cause review service recover ID from incidents. It schedules one verification when running. The incident stays open until a successful probe. No notifications are sent.
+      #|Probes run every minute. Failures wait two then four minutes. A third consecutive failure pauses that check. After fixing the cause review service recover ID from incidents. It schedules one verification when running. A changed recovery includes incident, object, action and previous_job. The incident stays open until a successful probe. No notifications are sent.
     ),
     args=[
       @help.Arg::positional(

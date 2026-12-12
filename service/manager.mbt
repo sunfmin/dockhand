@@ -18,10 +18,15 @@ async fn command(
   program : String,
   args : Array[String],
 ) -> @process.ProcessResult {
+  let env = @env.get_env_vars()
+  env.remove("DOCKHAND_SERVER")
+  env.remove("DOCKHAND_OPERATOR_TOKEN")
   @async.with_timeout(READ_MS, () => {
     @process.run(
       program,
       args,
+      inherit_env=false,
+      extra_env=env,
       stdin=Empty,
       stdout=Collect,
       stderr=Discard,
@@ -176,6 +181,21 @@ async fn build_of(exe : String) -> String {
     fail("invalid build")
   }
   build.to_owned()
+}
+
+///|
+/// A valid version alone cannot prove that the old CLI still reads the
+/// current store after migrations.
+async fn Manager::compatible(self : Manager, build : String) -> Bool {
+  let exe = self.binary(build)
+  if build_of(exe) != build {
+    return false
+  }
+  let r = command(exe, ["service", "status", "--db", self.db])
+  r.exit_code == 0 &&
+  @json.parse(r.stdout_text())
+  is { "service": "status", "build": String(previous), .. } &&
+  previous == build
 }
 
 ///|
