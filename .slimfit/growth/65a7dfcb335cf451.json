@@ -1,0 +1,10 @@
+{
+  "tree": "3bd6b8d5dcd9eb14f06d4e28164fc7f37ed67404+d1fba762150c532c",
+  "lines": 846,
+  "serves": "Caller-carried encrypted Mac employee migration with verified cutover and retained source",
+  "considered": "Reuse standard account transitions, owner review, Fernet records, local package checks and the user lock. A raw home copy would also move device and login state.",
+  "reviewer": "agy:ad359b58-13c1-4c53-9b46-62759404285e:default",
+  "author": "codex:f6a16a1d-8a09-5620-9385-a39670cfec1a:default",
+  "cut": "core/migrate.mbt and service/parcel.mbt: delete single-use valid_frame_size and inline n > 0 && n <= 1500000 in parcel; service/home_script.mbt and service/migrate.mbt: emit shutil.disk_usage('.').free in walk's JSON and read it in Reservation::scan to delete the capacity op and second r.system call in destination; service/migrate.mbt: inline single-use open_parcel at its sole call site; core/json.mbt: factor a shared helper in payload for tagging ToJson objects with 'command' across Migrate and Dev; service/audit.mbt: merge Migrate, Dev, and Account into one or-pattern arm.",
+  "answer": "Removed the frame helper by calling the existing proved within_budget with the frame limit. Combined free space and file comparison in one walk, inlined the file open, shared command tagging and merged all three audit patterns."
+}
