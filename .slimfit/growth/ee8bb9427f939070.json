@@ -1,0 +1,10 @@
+{
+  "tree": "f7589f1551c3ac2233dc98c2bf6d0596fa602cdd+beb7dd072d175d09",
+  "lines": 264,
+  "serves": "Replay directional path evidence and correlate VPN traffic",
+  "considered": "Reuse the standard tuple sort and simplify the physical route verdict while preserving its proof.",
+  "reviewer": "agy:08ceae9a-5d88-4d1b-a17b-1a5ccf6f31c6:default",
+  "author": "codex:1482ae7d-a39a-5d90-835d-54d66112b1b0:default",
+  "cut": "network/evidence/replay.mbt: replace the 8-line manual tie-break in events.sort_by with tuple comparison via events.sort_by_key(e => (e.window, e.id)) (or Compare::compare on (window, id) tuples); network/evidence/vpn.mbt: simplify the 14-line nested if/else ladder in verdict to a 5-arm match (direct, first, second).",
+  "answer": "Used sort_by_key and flattened the verdict into five branches. The pinned moon prove rejected all five tuple patterns in the contracted body with error 4207."
+}
