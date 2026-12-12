@@ -44,7 +44,7 @@ async fn environment(store : @db.Store, user : String) -> @core.Answer {
     "dev": Json::boolean(dev),
     "rex": Json::boolean(rex),
   }
-  Management(report=report.stringify())
+  Report(report=report.stringify())
 }
 
 ///|
@@ -58,23 +58,34 @@ fn reviewed(
   line : String,
   decide : (@db.Tx) -> String raise,
   apply : (@db.Tx) -> @core.Answer raise,
+  dry_run~ : Bool,
+  direct~ : Bool = false,
 ) -> @core.Answer raise {
+  fn authorized(tx : @db.Tx) -> @core.Answer raise {
+    if !current(tx, caller) {
+      return denied(RoleNeeded, request)
+    }
+    apply(tx)
+  }
+  if dry_run || (direct && confirm is None) {
+    return store.write(dry_run~, authorized).0
+  }
   let who = match caller {
     Operator(credential~, ..) => caller.who() + "/" + credential
     Anyone => ""
   }
-  let request = ToJson::to_json(request)
-  let check = tx => {
-    if current(tx, caller) {
-      decide(tx)
-    } else {
-      "access revoked"
-    }
-  }
+  let wire = ToJson::to_json(request)
   if confirm is Some(id) {
-    return @operators.confirmed(store, id~, who~, request~, check, apply)
+    return @operators.confirmed(
+      store,
+      id~,
+      who~,
+      request=wire,
+      decide,
+      authorized,
+    )
   }
-  let plan = @operators.plan(store, who~, request~, check)
+  let plan = @operators.plan(store, who~, request=wire, decide)
   Planned(
     plan=plan.plan,
     plan_id=plan.id,
@@ -149,9 +160,6 @@ async fn manage(
   }
   let report = Json::object(fields)
   fn apply(tx : @db.Tx) -> @core.Answer raise {
-    if !current(tx, caller) {
-      return denied(RoleNeeded, request)
-    }
     if intent(tx, host).revision != previous.revision ||
       (
         changed &&
@@ -182,12 +190,7 @@ async fn manage(
       fail("verification failed")
     }
     record(tx, caller, request, report)
-    Management(report=report.stringify())
-  }
-  if change.dry_run ||
-    change.revision is Some(_) ||
-    (!changed && change.confirm is None) {
-    return store.write(dry_run=change.dry_run, apply).0
+    Report(report=report.stringify())
   }
   reviewed(
     store,
@@ -202,5 +205,25 @@ async fn manage(
       report.stringify()
     },
     apply,
+    dry_run=change.dry_run,
+    direct=change.revision is Some(_) || !changed,
+  )
+}
+
+///|
+/// A stream may outlive the credential that opened it.
+fn revoked(
+  store : @db.Store,
+  caller : @core.Caller,
+) -> @core.Answer? raise @db.StoreError {
+  if caller == @core.here || store.read(tx => current(tx, caller)) {
+    return None
+  }
+  Some(
+    @core.Answer::refuse(
+      BadCredential,
+      "Access was revoked.",
+      "Ask the owner for a new grant.",
+    ),
   )
 }

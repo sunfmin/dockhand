@@ -409,7 +409,7 @@ pub impl @json.FromJson for Fault with fn from_json(json, path) {
 /// An answer prints its fields alone, with no tag naming it.
 pub impl ToJson for Answer with fn to_json(self) {
   match self {
-    Management(report~) | Inventory(report~) => parsed(report)
+    Report(report~) => parsed(report)
     Doctor(findings~) => { "findings": ToJson::to_json(findings) }
     Serving(url~) => { "serving": ToJson::to_json(url) }
     Changes(changes~, cursor~) =>
@@ -487,10 +487,10 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
   guard json is Object(object) else {
     raise path.error("an answer is an object")
   }
-  if object.contains("management") || object.contains("environment") {
-    Management(report=json.stringify())
-  } else if object.get("nodes") is Some(Array(_)) {
-    Inventory(report=json.stringify())
+  if object.contains("management") ||
+    object.contains("environment") ||
+    object.get("nodes") is Some(Array(_)) {
+    Report(report=json.stringify())
   } else if object.get("findings") is Some(findings) {
     Doctor(findings=@json.from_json(findings, path~))
   } else if object.get("serving") is Some(String(url)) {

@@ -52,6 +52,34 @@ async test "a remote request needs the pinned socket peer and its own live beare
   )
   assert_eq(endpoint(url + "/net-a/peer"), None)
   assert_true(authenticated(body, peer, db, true) is Err(_))
+  let change : @core.Change = {
+    host: "net-a/self",
+    duties: "dev",
+    revision: Some("0"),
+    reason: "setup",
+    confirm: None,
+    dry_run: false,
+  }
+  assert_true(handle(Manage(change), caller=@core.here, db~) is Report(..))
   @fs.remove(executable)
+  guard handle(Inventory(host=None), caller=@core.here, db~) is Report(report~) else {
+    fail("no report")
+  }
+  assert_true(
+    @json.parse(report)
+    is {
+      "scope": "unavailable",
+      "nodes": [{ "managed": True, "presence": "unknown", .. }],
+      ..
+    },
+  )
+  assert_true(handle(Manage(change), caller=@core.here, db~) is Refused(..))
+  let remove = @core.Request::Manage({
+    ..change,
+    duties: "",
+    revision: Some("1"),
+    reason: "retire",
+  })
+  assert_true(handle(remove, caller=@core.here, db~) is Report(..))
   assert_eq(endpoint(url + "/net-a/peer"), None)
 }

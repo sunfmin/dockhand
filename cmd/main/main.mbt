@@ -44,7 +44,7 @@ impl @help.Command for Command with fn help(self) {
         },
         group=by_the_agent,
         text=(
-          #|Read the local or serving machine's Tailscale view and local management intent. These quick reads need viewer access. Try dockhand ls then dockhand inspect net-a/self using a host from nodes. A missing host gives usage.
+          #|Read the local or serving machine's Tailscale view and local management intent. Viewers can run both quick reads. Admins can inspect their granted host. Try dockhand ls then dockhand inspect net-a/self using a host from nodes. A missing host gives usage.
           #|
           #|Returns {"scope":"visible","nodes":[{"host":"net-a/self","self":true,"presence":"online","managed":false,"duties":"","revision":0,…}],"cursor":"0"}. A peer's management is unknown here. Names and candidate addresses confer no access. If scope is logged_out, denied, invalid or unavailable, check tailscale status --json on that machine. Retained intent without a sighting has unknown presence.
         ),
@@ -90,11 +90,11 @@ impl @help.Command for Command with fn help(self) {
         },
         group="Run by the operator",
         text=(
-          #|Replace or clear the local or serving machine's managed duties. An owner or an admin covering the host and the duties being changed can authorize this. Only local SQLite intent changes. There is no restart or shell command.
+          #|Replace or clear the local or serving machine's managed duties. An owner or an admin covering the host and the complete old and new duty sets can authorize this. Only local SQLite intent changes. There is no restart or shell command.
           #|
           #|Try dockhand enroll net-a/self --duties dev,rex --reason setup --dry-run or dockhand unenroll net-a/self --reason retire --dry-run. Remove --dry-run to get plan, plan_id, plan_expires (Unix ms) and confirm. Run the returned confirm line on the same store with the same credential within ten minutes. On plan_changed inspect again.
           #|
-          #|A preview or result gives {"management":"net-a/self","before":{…},"after":{…},"changed":true,"undo":["…"]}. Undo checks the resulting revision before restoring previous duties. An identical retry returns changed false. Keep the same --db or --server on returned lines.
+          #|A preview or result gives {"management":"net-a/self","before":{…},"after":{…},"changed":true,"undo":["…"]}. Undo checks the resulting revision before restoring previous duties. Repeat without --confirm for changed false. A confirmed plan is single-use. Keep the same --db or --server on returned lines.
         ),
         args=[
           ..args,
@@ -335,7 +335,7 @@ fn manual() -> @help.Help[Command] {
       #|
       #|{table:role}
       #|
-      #|Use nonsecret names, job keys and email contacts. Writes and contact reveals are audited, including refusals. Previews leave no audit row. Revocation and irreversible job changes require a confirmed plan. Plans expire after ten minutes. Repeat on the same store with the same credential.
+      #|Use nonsecret names, job keys and email contacts. Writes and contact reveals are audited, including refusals. Previews leave no audit row. Owners can inspect the append-only audit in db export under tables.audit. Revocation and irreversible job changes require a confirmed plan. Plans expire after ten minutes. Repeat on the same store with the same credential.
       #|
       #|Commands print one JSON object. Help and --version print text. Streams emit JSON events first. Serve prints its URL when ready. The internal job runner writes its result to SQLite. A refusal has error and faults, each with code, message and fix. The first code determines the nonzero exit.
       #|

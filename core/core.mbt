@@ -114,28 +114,14 @@ pub fn Role::admits(
     }
   },
 } {
-  match self {
-    Owner => true
-    Admin =>
-      match required {
-        Admin => true
-        _ => false
-      }
-    User =>
-      match required {
-        User => true
-        _ => false
-      }
-    Viewer =>
-      match required {
-        Viewer => true
-        _ => false
-      }
-    Editor =>
-      match required {
-        Viewer | Editor => true
-        _ => false
-      }
+  match (self, required) {
+    (Owner, _)
+    | (Admin, Admin)
+    | (User, User)
+    | (Editor, Editor)
+    | (Editor, Viewer)
+    | (Viewer, Viewer) => true
+    _ => false
   }
 }
 
@@ -254,25 +240,19 @@ pub fn Caller::who(self : Caller) -> String {
 /// Why `self` may not run `request`, or `None` when it may: an operator
 /// whose role admits the request's, as `Request::rule` declares it.
 pub fn Caller::refusal(self : Caller, request : Request) -> Refusal? {
-  match (self, request) {
-    (Anyone, _) => Some(NoCredential)
-    (
-      Operator(role=Admin, grant~, ..),
-      Inventory(host=Some(host))
-      | Manage({ host, .. }),
-    ) => if grant.host == host { None } else { Some(RoleNeeded) }
-    (Operator(role=User, name~, ..), Environment(user~)) =>
-      if name == user {
-        None
-      } else {
-        Some(RoleNeeded)
-      }
-    (Operator(role~, ..), _) =>
-      if role.admits(request.rule().0) {
-        None
-      } else {
-        Some(RoleNeeded)
-      }
+  guard self is Operator(name~, role~, grant~, ..) else {
+    return Some(NoCredential)
+  }
+  let allowed = match (role, request) {
+    (Admin, Inventory(host=Some(host)) | Manage({ host, .. })) =>
+      grant.host == host
+    (User, Environment(user~)) => name == user
+    _ => role.admits(request.rule().0)
+  }
+  if allowed {
+    None
+  } else {
+    Some(RoleNeeded)
   }
 }
 
@@ -503,8 +483,7 @@ pub(all) struct Fault {
 pub(all) enum Answer {
   /// `doctor`'s answer: each finding with its fix.
   Doctor(findings~ : FixedArray[Finding])
-  Inventory(report~ : String)
-  Management(report~ : String)
+  Report(report~ : String)
   /// `serve`'s first line, once it listens: its URL.
   Serving(url~ : String)
   /// `changes`' answer: each change after `--since`, and the store's cursor

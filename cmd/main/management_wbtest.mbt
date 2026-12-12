@@ -327,3 +327,54 @@ async test "identity headers cannot replace peer checks and requests cannot run 
     assert_false(dump.contains(token) || dump.contains("sensitive-sample"))
   })
 }
+
+///|
+async test "revoking a live credential closes its changes stream" {
+  with_served(s => {
+    let token = credential(s.here[1], "reader", "viewer")
+    let cmd = ["--server", s.url, "@credential", token, "changes", "--follow"]
+    let (code, _) = streamed(cmd, (feed, out) => {
+      feed.close()
+      let revoke = reviewed_command(
+        [..s.here, "operator", "revoke", "--operator", "reader"],
+      )
+      @async.with_timeout(5000, () => {
+        while !next_line(out).contains("\"operator\":\"reader\"") {
+          continue
+        }
+        answered(revoke) |> ignore
+        assert_eq(fault_code(@json.parse(next_line(out))), "bad_credential")
+      })
+      out.close()
+    })
+    assert_eq(code, 23)
+  })
+}
+
+///|
+async test "concurrent enrollment against one inspected revision allows one change" {
+  with_store(db => {
+    let exe = binary()
+    let codes = []
+    @async.with_task_group(group => {
+      for duty in ["dev", "rex"] {
+        group.spawn_bg(() => {
+          let (code, _, _) = run(
+            [
+              "--db", db, "enroll", "net-a/self", "--reason", "setup", "--duties",
+              duty, "--if-revision", "0",
+            ],
+            exe~,
+          )
+          codes.push(code)
+        })
+      }
+    })
+    codes.sort()
+    assert_eq(codes, [0, 32])
+    assert_true(
+      answered(["--db", db, "changes"])
+      is { "changes": [{ "kind": "management", .. }], "cursor": "1", .. },
+    )
+  })
+}

@@ -88,5 +88,5 @@ async fn inventory(store : @db.Store, host : String?) -> @core.Answer {
     "nodes": Json::array(nodes),
     "cursor": Json::string(cursor),
   }
-  Inventory(report=report.stringify())
+  Report(report=report.stringify())
 }

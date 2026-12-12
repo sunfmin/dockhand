@@ -287,7 +287,7 @@ test "inventory round trips" {
     ] {
     assert_eq(round_trip(request), request)
   }
-  let answer = @core.Answer::Inventory(report="{\"nodes\":[]}")
+  let answer = @core.Answer::Report(report="{\"nodes\":[]}")
   assert_eq(round_trip(answer), answer)
 }
 
@@ -319,7 +319,7 @@ test "management requests and answers round trip with scoped grants" {
     assert_eq(@core.validate(request), None)
   }
   for report in ["{\"management\":\"net-a/self\"}", "{\"environment\":\"ana\"}"] {
-    let answer = @core.Answer::Management(report~)
+    let answer = @core.Answer::Report(report~)
     assert_eq(round_trip(answer), answer)
   }
   for duties in ["rex,rex", "dev,", "any", "dev,proxy,restart"] {

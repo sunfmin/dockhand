@@ -38,8 +38,7 @@ pub fn validate(Request) -> Answer?
 #derive(Eq, @debug.Debug)
 pub(all) enum Answer {
   Doctor(findings~ : FixedArray[Finding])
-  Inventory(report~ : String)
-  Management(report~ : String)
+  Report(report~ : String)
   Serving(url~ : String)
   Changes(changes~ : FixedArray[String], cursor~ : String)
   Exported(store~ : String)

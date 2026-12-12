@@ -52,6 +52,17 @@ fn record(
   let fields = summary(request, None)
   fields["reason"] = Json::string(named(request))
   fields["verification"] = "read back"
+  if caller is Operator(role~, grant~, ..) {
+    fields["actor_role"] = ToJson::to_json(role)
+    if grant.peer != "" {
+      fields["peer"] = Json::string(grant.peer)
+    }
+  }
+  if request is Operator(Issue(role~, grant~, ..)) {
+    fields["assigned_role"] = ToJson::to_json(role)
+    fields["host"] = Json::string(grant.host)
+    fields["duties"] = Json::string(@core.canonical(grant.duties))
+  }
   if effect is Object(values) {
     for key, value in values {
       fields[key] = value

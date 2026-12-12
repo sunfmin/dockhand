@@ -34,6 +34,10 @@ pub fn state(@db.Store, String) -> State raise
 
 pub let tables : String
 
+pub fn transition(@db.Tx, State, Bool) -> State raise
+
+pub fn would_change(State, Bool) -> Bool
+
 // Errors
 #derive(Eq, @debug.Debug)
 pub(all) suberror JobError {

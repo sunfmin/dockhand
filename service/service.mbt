@@ -44,7 +44,7 @@ async fn answered(
       Environment(user~) => environment(store, user)
       Manage(change) => manage(store, caller, change)
       Changes(since~, follow=true, change_kind~, limit~) =>
-        follow(store, since, events, change_kind, limit)
+        follow(store, caller, since, events, change_kind, limit)
       Changes(since~, follow=false, change_kind~, limit~) => {
         let (changes, cursor) = page(store, since, change_kind, limit)
         Changes(
@@ -99,6 +99,7 @@ const POLL : Int32 = 20
 /// until the stream's reader is gone.
 async fn follow(
   store : @db.Store,
+  caller : @core.Caller,
   since : String?,
   events : @stream.Events,
   change_kind : String?,
@@ -107,6 +108,9 @@ async fn follow(
   let mut since = since
   for ;; {
     let (changes, cursor) = page(store, since, change_kind, limit)
+    if revoked(store, caller) is Some(answer) {
+      return answer
+    }
     for change in changes {
       events.emit(change) catch {
         Closed => return closed()
@@ -297,7 +301,8 @@ fn operator(
       @core.Answer::usage(
         "`--operator` names a person, and not `\{@core.here.who()}`, a local run's caller",
       )
-    Issue(operator~, role~, contact~, grant~, dry_run~) =>
+    Issue(operator~, role~, contact~, grant~, dry_run~) => {
+      let grant = { ..grant, duties: @core.canonical(grant.duties), }
       store.write(dry_run~, tx => {
         let request = @core.Request::Operator(verb)
         if !current(tx, caller) {
@@ -350,6 +355,7 @@ fn operator(
           token=if dry_run { None } else { Some(token) },
         )
       }).0
+    }
     List(reveal~) =>
       store.read(tx => {
         let listed : Array[@core.Listed] = []
@@ -372,10 +378,6 @@ fn operator(
         @core.Answer::Credentials(credentials=FixedArray::from_array(listed))
       })
     Revoke(operator~, credential~, confirm~, dry_run~) => {
-      if dry_run {
-        let count = store.read(tx => ending(tx, operator, credential).length())
-        return Revoked(changed=count > 0, credentials=count)
-      }
       let request = @core.Request::Operator(
         Revoke(operator~, credential~, confirm=None, dry_run=false),
       )
@@ -389,11 +391,9 @@ fn operator(
         request,
         confirm,
         "\{@core.binary} operator revoke --operator \{operator}\{one}",
+        dry_run~,
         tx => revoking(ending(tx, operator, credential), operator),
         tx => {
-          if !current(tx, caller) {
-            return denied(RoleNeeded, request)
-          }
           let held = ending(tx, operator, credential)
           @operators.revoke(tx, held)
           guard ending(tx, operator, credential).is_empty() else {
@@ -490,9 +490,6 @@ async fn queued(
     }
   }
   fn apply(tx : @db.Tx) -> @core.Answer raise {
-    if !current(tx, caller) {
-      return denied(RoleNeeded, request)
-    }
     if existing(tx) is Some(job) {
       record(tx, caller, request, effect_of(key, job, job, "unchanged"))
       return Queued(job~, changed=false)
@@ -521,25 +518,22 @@ async fn queued(
     )
     Queued(job~, changed=true)
   }
-  let answer = if dry_run ||
-    (confirm is None && store.read(existing) is Some(_)) {
-    store.write(dry_run~, apply).0
-  } else {
-    reviewed(
-      store,
-      caller,
-      request,
-      confirm,
-      "dockhand preflight \{key}",
-      tx => {
-        match existing(tx) {
-          Some(job) => "reuse job \{job}"
-          None => "queue checks for \{key}, retaining job history permanently"
-        }
-      },
-      apply,
-    )
-  }
+  let answer = reviewed(
+    store,
+    caller,
+    request,
+    confirm,
+    "dockhand preflight \{key}",
+    tx => {
+      match existing(tx) {
+        Some(job) => "reuse job \{job}"
+        None => "queue checks for \{key}, retaining job history permanently"
+      }
+    },
+    apply,
+    dry_run~,
+    direct=store.read(existing) is Some(_),
+  )
   if !dry_run &&
     answer is Queued(job~, changed~) &&
     (changed || @jobs.state(store, job).status is ("queued" | "lost")) {
@@ -576,8 +570,9 @@ async fn job(
       transition(store, caller, id, false, confirm, dry_run, db)
     Resume(id~, confirm~, dry_run~) =>
       transition(store, caller, id, true, confirm, dry_run, db)
-    Wait(id~, timeout~) => watch(store, id, @stream.Events::discard(), timeout)
-    Follow(id~) => watch(store, id, events, None)
+    Wait(id~, timeout~) =>
+      watch(store, caller, id, @stream.Events::discard(), timeout)
+    Follow(id~) => watch(store, caller, id, events, None)
   }
 }
 
@@ -607,44 +602,17 @@ async fn transition(
   } else {
     "Canceled work cannot resume."
   }
-  fn needed(status : String) -> Bool {
-    if restart {
-      status == "lost"
-    } else {
-      status is ("running" | "queued" | "lost")
-    }
-  }
   fn apply(tx : @db.Tx) -> @core.Answer raise {
-    if !current(tx, caller) {
-      return denied(RoleNeeded, request)
-    }
     let (state, _) = @jobs.snapshot(tx, id)
-    let changed = needed(state.status)
-    if changed {
-      if !dry_run && confirm is None {
-        return @core.Answer::refuse(
-          PlanChanged,
-          "Job state changed.",
-          "Review the job again.",
-        )
-      }
-      tx.execute(
-        "UPDATE jobs SET status=?, runner=CASE WHEN ?='queued' THEN NULL ELSE runner END WHERE id=?",
-        [Text(target), Text(target), Text(id)],
+    let changed = @jobs.would_change(state, restart)
+    if changed && !dry_run && confirm is None {
+      return @core.Answer::refuse(
+        PlanChanged,
+        "Job state changed.",
+        "Review the job again.",
       )
     }
-    let (after, _) = @jobs.snapshot(tx, id)
-    if changed && after.status != target {
-      fail("job transition failed")
-    }
-    if changed {
-      tx.change(
-        kind="job",
-        id~,
-        from=Some(Json::string(state.status)),
-        to=Some(Json::string(after.status)),
-      )
-    }
+    let after = @jobs.transition(tx, state, restart)
     record(
       tx,
       caller,
@@ -660,18 +628,13 @@ async fn transition(
         },
       ),
     )
-    let json = ToJson::to_json(after)
-    if json is Object(fields) {
-      fields["changed"] = Json::boolean(changed)
-      if changed {
-        fields["undo"] = Json::null()
-        fields["irreversible"] = Json::string(reason)
-      }
+    guard ToJson::to_json(after) is Object(fields) else { fail("job state") }
+    fields["changed"] = Json::boolean(changed)
+    if changed {
+      fields["undo"] = Json::null()
+      fields["irreversible"] = Json::string(reason)
     }
-    JobState(state=json.stringify())
-  }
-  if dry_run || (confirm is None && !needed(before.status)) {
-    return store.write(dry_run~, apply).0
+    JobState(state=Json::object(fields).stringify())
   }
   let result = reviewed(
     store,
@@ -684,8 +647,10 @@ async fn transition(
       "job \{id} from \{snapshot} to \{target}. \{reason}"
     },
     apply,
+    dry_run~,
+    direct=!@jobs.would_change(before, restart),
   )
-  if restart && result is JobState(..) {
+  if restart && !dry_run && confirm is Some(_) && result is JobState(..) {
     spawn(id, db)
   }
   result
@@ -731,6 +696,7 @@ fn ended(state : @jobs.State) -> @core.Answer? raise {
 /// it is lost; past `timeout` seconds, its state, `timed_out`.
 async fn watch(
   store : @db.Store,
+  caller : @core.Caller,
   id : String,
   events : @stream.Events,
   timeout : Int32?,
@@ -741,6 +707,9 @@ async fn watch(
     // Its state before its events: once it has ended, they are all kept.
     let state = @jobs.state(store, id)
     let (kept, last) = @jobs.events(store, id, after)
+    if revoked(store, caller) is Some(answer) {
+      return answer
+    }
     after = last
     for event in kept {
       events.emit(event) catch {
