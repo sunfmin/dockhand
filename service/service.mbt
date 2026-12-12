@@ -87,6 +87,8 @@ async fn answered(
     match request {
       Mac(..) | Verify(..) | Restore(..) | Doctor | Diagnose(..) | Replay(..) =>
         abort("handled before opening the store")
+      Relay(verb~, route~, confirm~, dry_run~) =>
+        relay(store, caller, db, verb, route, confirm, dry_run)
       Throughput(node~, key~, confirm~, dry_run~) =>
         throughput(store, caller, node, key, confirm, dry_run)
       History(q) => store.read(tx => measurements(tx, q))

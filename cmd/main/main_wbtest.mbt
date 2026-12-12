@@ -594,6 +594,14 @@ async test "all served commands authenticate and enforce roles on decoded reques
         p if p.has_prefix("/mapping/") => ["tailscale", "--dry-run"]
         "/rex/ls" | "/rex/inspect" => []
         p if p.has_prefix("/rex/") => ["--dry-run"]
+        "/relay/inspect" => ["derp"]
+        "/relay/deploy" =>
+          [
+            "41000", "--public", "11.0.0.1", "--to", "11.0.0.2:31000", "--dry-run",
+          ]
+        "/relay/report" => ["41000", "--to", "11.0.0.2:31000", "--dry-run"]
+        "/relay/uninstall" => ["41000", "--dry-run"]
+        "/relay/sync" => ["--dry-run"]
         "/service/recover" => ["1", "--dry-run"]
         "/service/check" => ["rex"]
         "/service/status" => []
@@ -616,6 +624,7 @@ async test "all served commands authenticate and enforce roles on decoded reques
       assert_true(
         code == 0 ||
         code == 15 ||
+        (path.has_prefix("/relay/") && (code == 18 || code == 28)) ||
         (code == 18 && path is ("/mac/check" | "/mac/profile" | "/mac/apply")) ||
         (
           code == 18 &&
@@ -673,6 +682,11 @@ async test "all served commands authenticate and enforce roles on decoded reques
         | "/verify"
         | "/restore"
         | "/db/export"
+        | "/relay/ls"
+        | "/relay/inspect"
+        | "/relay/deploy"
+        | "/relay/uninstall"
+        | "/relay/sync"
         | "/service/install"
         | "/service/start"
         | "/service/stop"
@@ -1159,7 +1173,7 @@ async test "concurrent first opens create one store and issue one credential" {
   assert_eq(field(first, "cursor"), "1")
   assert_false(first.stringify().contains("op_"))
   guard first is Object(fields) else { fail("no store") }
-  assert_eq(fields.get("version"), Some(8))
+  assert_eq(fields.get("version"), Some(9))
   let (code, answer) = ran(
     [..here, "operator", "issue", "--operator", "ops", "--role", "owner"],
   )

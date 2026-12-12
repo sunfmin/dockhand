@@ -67,3 +67,22 @@ async test "served mapping handoff binds the credential and revision" {
     )
   })
 }
+
+///|
+async test "adding leases to schema eight preserves pending relay recovery" {
+  with_store(db => {
+    let previous = @db.open(db, migrations=@core.migrations[:8].to_owned())
+    previous.write(dry_run=false, tx => {
+      tx.execute("UPDATE relay SET revision=4,pending='prior'", [])
+    })
+    |> ignore
+    previous.close()
+    let current = @db.open(db, migrations=@core.migrations)
+    defer current.close()
+    current.read(tx => {
+      let saved = tx.query("SELECT revision,pending FROM relay", [])[0]
+      assert_eq((saved.int(0), saved.text(1)), (4, "prior"))
+      assert_true(tx.query("SELECT 1 FROM udp_leases", []).is_empty())
+    })
+  })
+}

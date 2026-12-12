@@ -1,0 +1,10 @@
+{
+  "tree": "5b9bd434ed1045c110f958b1c2f07579334f0406+34ef6d77aa2caa72",
+  "lines": 1260,
+  "serves": "Manage and verify isolated Linux UDP listeners and DERP with local approval and rollback",
+  "considered": "Reused operator plans, audit, manager process calls and atomic unit writes. Kept system unit and nft ownership distinct from the per-user scheduler.",
+  "reviewer": "agy:fa02a5da-9689-420d-9346-fabad7b123be:default",
+  "author": "codex:94423fb4-83b1-5a5e-8238-a650d9a9f714:default",
+  "cut": "core/relay.mbt: in routes, fold the duplicate uninstall branch into the match arm and apply deploy/report updates at the matched index inside match verb so the following loop runs only for sync; service/relay.mbt: in Transition::apply, drop the t.after readback checks duplicated by the immediate plan(false) verification and check only removed t.before tables; service/relay_linux.mbt: delete the unreachable derp guard in batch (selected already excludes derp), and share one systemctl show helper between legacy in service/relay.mbt and unit_changes in service/relay_linux.mbt.",
+  "answer": "Applied each cut. Route updates use the matched index and only sync scans reporting entries. Removed the redundant DERP branch and limited extra readback to deletions. A shared systemctl query now supplies legacy and owned unit checks. Inventory reuses the ownership check to report drift."
+}
