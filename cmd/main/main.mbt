@@ -16,6 +16,7 @@ enum Command {
   User
   Rex
   Service
+  Relay
   Incidents
   Changes
   Db
@@ -196,6 +197,7 @@ impl @help.Command for Command with fn help(self) {
           #|Answers {"incidents":[{"id":"1","object":"rex","action":"status","opened":100,"resolved":null,"job":"3","reason":"timeout"}],"cursor":"4"}. Times are Unix ms. A null resolution means paused. Follow with changes --kind incident --since 4 --follow. After cursor_expired read incidents again.
         ),
       )
+    Relay => relay_help()
     Mac => mac_help()
     User => user_help()
     Rex => rex_help()
@@ -528,6 +530,7 @@ fn manual() -> @help.Help[Command] {
       User,
       Rex,
       Service,
+      Relay,
       Incidents,
       Changes,
       Db,
@@ -583,6 +586,8 @@ fn manual() -> @help.Help[Command] {
         $|
         $|
         $|Send Authorization with Bearer and the operator token on each POST. Include "kind":"dockhand.request","version":\{@core.VERSION} beside command. The verb, positional fields and named options use the names from command help with underscores replacing hyphens. Use JSON booleans for flags and integers for timeouts. Omit global transport options, wait and the preflight timeout.
+        $|
+        $|Relay requests group the listener fields in "route". For relay ls send "command":"relay","verb":"ls","route":{"id":"","public_ip":"","bind":"","to":"","reporter":"","node":"","system":"","access":"","pin":""}. Supply all nine strings, using empty strings for unused fields. The public option is public_ip. Keep confirm and dry_run at the top level.
         $|
         $|For example, POST /preflight with {"kind":"dockhand.request","version":\{@core.VERSION},"command":"preflight","key":"run-1","dry_run":true}.
       ),
@@ -664,6 +669,28 @@ async fn main {
             @core.Answer::usage("Use inspect HOST or inspect --incident ID."),
           )
       }
+    Run(Relay, args) =>
+      finish(
+        carry(
+          Relay(
+            verb=value(args, "verb"),
+            route={
+              id: value(args, "id"),
+              public_ip: value(args, "public"),
+              bind: value(args, "bind"),
+              to: value(args, "to"),
+              system: value(args, "system"),
+              node: value(args, "node"),
+              reporter: value(args, "reporter"),
+              access: value(args, "access"),
+              pin: value(args, "pin"),
+            },
+            confirm=given(args, "confirm"),
+            dry_run=flag(args, "dry-run"),
+          ),
+          args,
+        ),
+      )
     Run(Incidents, args) => finish(carry(Incidents(id=None), args))
     Run(Mac, args) =>
       finish(

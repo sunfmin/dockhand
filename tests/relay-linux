@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""Acceptance inside the disposable two-namespace VM described in the relay ADR."""
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess as sp
+import sys
+import time
+import tempfile
+
+if not Path("/root/disposable-relay-lab").is_file():
+    sys.exit("disposable lab required")
+ip = "11.0.0.1"
+deploy = "deploy {} --public " + ip
+pin = Path("/root/pin").read_text().strip()
+derp = deploy.format("derp") + " --access public --pin " + pin
+
+
+def run(*args):
+    return sp.check_output(args, text=True).strip()
+
+
+def relay(line, refused=False, token=None):
+    env = os.environ.copy()
+    if token:
+        env.update(DOCKHAND_SERVER=url, DOCKHAND_OPERATOR_TOKEN=token)
+    p = sp.run(["dockhand", "relay", *line.split()], env=env, capture_output=True, text=True)
+    j = json.loads(p.stdout)
+    assert (p.returncode != 0) == refused, (line, j)
+    if refused:
+        assert j["faults"][0]["fix"]
+    return j
+
+
+def commit(line):
+    plan = relay(line)
+    return relay(line + " --confirm " + plan["plan_id"]) if "plan_id" in plan else plan
+
+
+def view(host="11.0.0.2", port=31001, owner=1):
+    def peer(node, addr, user):
+        return dict(StableID=node, User=user, Online=True, Endpoints=[addr])
+    peers = [peer("other", host + ":31002", 1), peer("sys", host + ":31000", 1),
+             peer("rex", f"{host}:{port}", owner)]
+    Path("/root/lab-view").write_text(json.dumps(dict(SelfNode=dict(User=1), Peers=peers)))
+
+
+def observed(port):
+    return relay(f"inspect {port}")["entries"][0]["observed"]
+
+
+def transfer(port, target):
+    # Reuse one client socket address across changes, exposing stale NAT.
+    source = """
+import socket,sys
+s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
+s.settimeout(0.7)
+s.bind(('',30123))
+dest=('11.0.0.1',int(sys.argv[1]))
+s.sendto(b'hello',dest)
+try: data,addr=s.recvfrom(100)
+except TimeoutError: print('timeout')
+else:
+ assert addr==dest
+ print(data.decode())
+"""
+    result = run("ip", "netns", "exec", "lab1", "python3", "-c", source, str(port))
+    assert result == target, (result, target)
+
+
+def failure_and_recovery(fixed):
+    # Fail once after nft committed. A separate run kills only our CLI at
+    # that boundary, leaving the journal for the next process.
+    for interrupt in (False, True):
+        with tempfile.TemporaryDirectory() as td:
+            wrapper = Path(td, "conntrack")
+            marker = Path(td, "entered")
+            wrapper.write_text(f"""#!/bin/sh
+if [ "$1" = -D ] && [ ! -f {marker} ]; then
+  touch {marker}
+  sleep {int(interrupt)}
+  exit 2
+fi
+exec /usr/sbin/conntrack "$@"
+""")
+            wrapper.chmod(0o700)
+            plan = relay(fixed.replace(":31002", ":31003"))
+            proc = sp.Popen(plan["confirm"].split(), stdout=sp.PIPE,
+                            env=dict(os.environ, PATH=td + ":" + os.environ["PATH"]))
+            if interrupt:
+                for _ in range(120):
+                    if marker.exists():
+                        break
+                    time.sleep(0.02)
+                assert marker.exists()
+                proc.kill()
+                proc.wait()
+                relay("sync")
+            else:
+                msg = json.loads(proc.communicate(timeout=10)[0])
+                assert proc.returncode and "rolled_back" in msg["error"], msg
+            assert not relay("ls")["pending"]
+            transfer(41002, "11.0.0.2:31002")
+
+
+def setup():
+    assert not relay("ls")["entries"]
+    fixed = deploy.format(41002) + " --to 11.0.0.2:31002"
+    assert relay(fixed + " --dry-run")["changed"]
+    assert not relay("ls")["entries"]
+    plans = [relay(fixed)["confirm"].split() for _ in range(3)]
+    workers = [sp.Popen(line, stdout=sp.PIPE) for line in plans]
+    for worker in workers:
+        json.loads(worker.communicate(timeout=10)[0])
+    assert sorted(worker.returncode for worker in workers) == [0, 32, 32]
+    assert relay("ls")["manager"] == "matched"
+    transfer(41002, "11.0.0.2:31002")
+    failure_and_recovery(fixed)
+    unchanged = run("nft", "-a", "list", "table", "ip", "dockhand_41002")
+    assert relay("inspect 41111")["other_targets"] == {"41111": "11.0.0.2:31000"}
+    relay(deploy.format(41111) + " --to 11.0.0.2:31003", True)
+    relay(deploy.format(41003) + " --to 11.0.0.1:41002", True)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as busy:
+        busy.bind(("", 41003))
+        relay(deploy.format(41003) + " --to 11.0.0.2:31003", True)
+    view()
+    creds = [json.loads(run("dockhand", "operator", "issue", "--role", "viewer",
+                            "--operator", "lab" + str(time.time_ns()))) for _ in range(2)]
+    system = deploy.format(41000) + " --node sys --reporter " + creds[0]["credential"]
+    rex = deploy.format(41001) + " --node rex --system 41000"
+    commit(system)
+    commit(rex)
+    assert observed(41001) == "waiting"
+    report = "report 41000 --to "
+    relay(report + "11.0.0.2:31000", True, creds[1]["token"])
+    relay(report + "11.0.0.3:31000", True, creds[0]["token"])
+    relay(report + "11.0.0.2:31000", token=creds[0]["token"])
+    assert not commit(system)["changed"]
+    transfer(41000, "11.0.0.2:31000")
+    transfer(41001, "11.0.0.2:31001")
+    view(port=31003)
+    relay("sync")
+    transfer(41001, "11.0.0.2:31003")
+    assert not relay("sync")["changed"]
+    flows = run("conntrack", "-L", "-p", "udp")
+    assert "dport=41000 " in flows and "dport=41002 " in flows and "sport=31001 " not in flows
+    view("11.0.0.3")
+    relay("sync")
+    assert observed(41001) == "waiting"
+    relay(report + "11.0.0.3:31000", token=creds[0]["token"])
+    transfer(41000, "11.0.0.3:31000")
+    transfer(41001, "11.0.0.3:31001")
+    view("11.0.0.3", owner=2)
+    relay("sync")
+    transfer(41001, "timeout")
+    assert run("nft", "-a", "list", "table", "ip", "dockhand_41002") == unchanged
+    relay("uninstall 41000", True)
+    relay(derp.replace(pin, "0"*64), True)
+    commit(derp)
+    assert not commit(derp)["changed"]
+    assert observed("derp") == "tls_and_stun"
+    # UDP unavailable. Two TLS clients must exchange fresh payloads.
+    run("timeout", "8", "probe", "/root/CERT")
+    view("11.0.0.3")
+    relay("sync")
+    transfer(41001, "11.0.0.3:31001")
+
+
+def after_boot():
+    for _ in range(35):
+        if observed(41001) == "matched":
+            break
+        time.sleep(1)
+    assert relay("ls")["manager"] == "matched"
+    transfer(41001, "11.0.0.3:31001")
+    transfer(41000, "11.0.0.3:31000")
+    transfer(41002, "11.0.0.2:31002")
+    run("timeout", "8", "probe", "/root/CERT")
+    for obj in ["41001", "41000", "41002", "derp"]:
+        assert commit("uninstall " + obj)["changed"]
+        assert not commit("uninstall " + obj)["changed"]
+    assert not relay("ls")["entries"]
+    tables = run("nft", "list", "tables")
+    assert "other_lab" in tables and "dockhand_" not in tables
+    assert not list(Path("/etc/systemd/system").glob("dockhand-*.service"))
+    assert not Path("/etc/systemd/system/dockhand-relay.timer").exists()
+    assert not Path("/run/dockhand-derp-keys").exists()
+
+
+echo = """
+import socket,select
+socks={}
+for ip in ['11.0.0.2','11.0.0.3']:
+ for port in range(31000,31004):
+  s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
+  s.bind((ip,port))
+  socks[s]=f'{ip}:{port}'.encode()
+print('ready',flush=True)
+while True:
+ for s in select.select(list(socks),[],[])[0]:
+  msg,addr=s.recvfrom(100)
+  if msg==b'hello': s.sendto(socks[s],addr)
+"""
+server = sp.Popen(["dockhand", "serve", "--listen", "127.0.0.1:0"], stdout=sp.PIPE)
+backend = sp.Popen(["ip", "netns", "exec", "lab2", "python3", "-c", echo], stdout=sp.PIPE)
+try:
+    url = json.loads(server.stdout.readline())["serving"]
+    assert backend.stdout.readline().strip() == b"ready"
+    (after_boot if sys.argv[1:] == ["after-boot"] else setup)()
+finally:
+    for proc in [server, backend]:
+        proc.terminate()
+        proc.wait()

@@ -97,6 +97,13 @@ pub let migrations : Array[String] = [
     #|);
   ),
   (
+    #|CREATE TABLE relay (
+    #|  id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL,
+    #|  entries TEXT NOT NULL, pending TEXT NOT NULL
+    #|);
+    #|INSERT INTO relay VALUES(1,0,'[]','');
+  ),
+  (
     #|CREATE TABLE accounts (
     #|  name TEXT PRIMARY KEY, base INTEGER UNIQUE NOT NULL, guid TEXT UNIQUE NOT NULL,
     #|  home_id TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'absent',

@@ -395,3 +395,27 @@ async test "killed account confirmation is repaired once under competing retries
     )
   })
 }
+
+///|
+async test "adding accounts preserves pending relay recovery from schema eight" {
+  with_store(db => {
+    let previous = @db.open(db, migrations=@core.migrations[:8].to_owned())
+    previous.write(dry_run=false, tx => {
+      tx.execute("UPDATE relay SET revision=3,pending='reviewed'", [])
+    })
+    |> ignore
+    previous.close()
+    assert_true(
+      answered(["--db", db, "db", "export"])
+      is {
+        "version": 9,
+        "tables": {
+          "accounts": [],
+          "relay": [{ "revision": 3, "pending": "reviewed", .. }],
+          ..
+        },
+        ..
+      },
+    )
+  })
+}

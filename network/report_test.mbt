@@ -51,6 +51,8 @@ test "only timed out sends count as loss and a submillisecond reply still counts
     Ok("pong from a via peer-relay(test) in 0s"),
   )
   assert_eq((reply.path, reply.rtt_ms), ("relay", Some(0.0)))
+  let slow = @network.probe("net/n", Ok("pong from a via DERP(test) in 1.25s"))
+  assert_eq(slow.rtt_ms, Some(1250.0))
   for
     text in [
       (

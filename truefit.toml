@@ -248,13 +248,29 @@ source = "docs/adr/0012-rex.md:13"
 check = ["test Rex acceptance checks every session and the new process independently of identity", "test Rex rolls back a failed upgrade and leaves a socket winner untouched", "test Rex hands login to the owner and repairs disabled networking"]
 
 [[promise]]
+name = "relay-peer"
+says = "Rex needs a unique online stable identity and the system public IP."
+source = "docs/adr/0013-linux-relay.md:3"
+check = [
+  "test Rex needs a unique online stable identity and the system public IP",
+  "test relay reports need live authorization and reject loops",
+  "test listener bounds and public endpoints survive the relay wire format",
+]
+
+[[promise]]
+name = "relay-map"
+says = "The DERP map needs the reviewed pin and retained defaults."
+source = "docs/adr/0013-linux-relay.md:13"
+check = ["test the DERP map needs the reviewed pin and retained defaults"]
+
+[[promise]]
 name = "standard-user-authority"
 says = "Only the owner can review or change an account."
-source = "docs/adr/0013-standard-accounts.md:7"
+source = "docs/adr/0014-standard-accounts.md:7"
 check = ["test served account changes require the reviewing owner and a current reservation"]
 
 [[promise]]
 name = "account-retirement"
 says = "Require an idle UID before suspension or removal."
-source = "docs/adr/0013-standard-accounts.md:13"
+source = "docs/adr/0014-standard-accounts.md:13"
 check = ["test retirement rechecks the suspended identity work and home and repairs after deletion"]

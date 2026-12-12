@@ -22,6 +22,10 @@ pub let binary : String
 
 pub fn canonical(String) -> String
 
+pub fn derp_map(Route, @json.Json) -> String
+
+pub fn endpoint(String) -> String?
+
 pub let here : Caller
 
 pub fn may_stop(Bool, Bool, Bool) -> Bool
@@ -32,7 +36,11 @@ pub fn[T : @json.FromJson] optional_from(@json.Json?, path? : @json.DecodeContex
 
 pub fn[T : @json.ToJson] optional_json(T?) -> @json.Json
 
+pub fn peer_target(@json.Json, String, String) -> String?
+
 pub fn recovery(String, String, String) -> Result[String, String]
+
+pub let relay_verbs : ReadOnlyArray[(String, String)]
 
 pub fn request(@json.Json) -> Result[Request, Answer]
 
@@ -41,6 +49,8 @@ pub fn rex_ids(@json.Json, Int32) -> FixedArray[String] raise
 pub fn rex_programs(String, Int32) -> FixedArray[RexProgram] raise
 
 pub let rex_verbs : ReadOnlyArray[(String, String)]
+
+pub fn routes(Array[Route], String, Route, @json.Json, Array[String], Array[String]) -> Result[Array[Route], String]
 
 pub fn sealed_token(@json.Json) -> Result[String, Answer]
 
@@ -255,6 +265,7 @@ pub(all) enum Request {
   Account(AccountCommand)
   Manage(Change)
   Incidents(id~ : String?)
+  Relay(verb~ : String, route~ : Route, confirm~ : String?, dry_run~ : Bool)
   Mac(verb~ : String, name~ : String?, confirm~ : String?, dry_run~ : Bool)
   Rex(verb~ : String, force~ : Bool, confirm~ : String?, dry_run~ : Bool)
   Service(verb~ : String, id~ : String?, confirm~ : String?, dry_run~ : Bool)
@@ -318,6 +329,22 @@ pub fn Role::parse(String) -> Self?
 pub impl @help.Table for Role
 pub impl @json.FromJson for Role
 pub impl @json.ToJson for Role
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Route {
+  id : String
+  public_ip : String
+  bind : String
+  to : String
+  reporter : String
+  node : String
+  system : String
+  access : String
+  pin : String
+}
+pub fn Route::line(Self, String) -> String
+pub fn Route::listen(Self) -> String
+pub fn Route::rules(Self) -> String
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Snapshot {

@@ -52,6 +52,14 @@ fn payload(self : Request) -> Map[String, Json] {
     Incidents(id=None) => { "command": "incidents" }
     Incidents(id=Some(id)) =>
       { "command": "inspect", "incident": Json::string(id) }
+    Relay(verb~, route~, confirm~, dry_run~) =>
+      {
+        "command": "relay",
+        "verb": Json::string(verb),
+        "route": ToJson::to_json(route),
+        "confirm": optional_json(confirm),
+        "dry_run": Json::boolean(dry_run),
+      }
     Mac(verb~, name~, confirm~, dry_run~) =>
       {
         "command": "mac",
@@ -284,6 +292,14 @@ fn decode(object : Map[String, Json]) -> Request raise {
     "incidents" => Incidents(id=None)
     "inspect" if object.get("incident") is Some(String(id)) =>
       Incidents(id=Some(id))
+    "relay" if object.get("verb") is Some(String(verb)) &&
+      object.get("route") is Some(data) =>
+      Relay(
+        verb~,
+        route=@json.from_json(data),
+        confirm=optional_from(object.get("confirm")),
+        dry_run=object.get("dry_run") is Some(True),
+      )
     "mac" if object.get("verb") is Some(String(verb)) =>
       Mac(
         verb~,
@@ -658,6 +674,7 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
   if object.get("kind") is Some(String("dockhand.backup")) ||
     object.contains("verified") ||
     object.contains("incidents") ||
+    object.contains("relay") ||
     object.contains("mac") ||
     (object.contains("rows") && object.contains("summary")) ||
     (
