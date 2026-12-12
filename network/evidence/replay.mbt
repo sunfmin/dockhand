@@ -80,14 +80,7 @@ pub fn replay(
       basis: FixedArray::makei(rows.length(), i => rows[i]),
     })
   }
-  events.sort_by((a, b) => {
-    let order = Compare::compare(a.window, b.window)
-    if order == 0 {
-      a.id.compare(b.id)
-    } else {
-      order
-    }
-  })
+  events.sort_by_key(event => (event.window, event.id))
   {
     flow,
     window,

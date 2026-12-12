@@ -16,12 +16,10 @@ fn verdict(
     }
   },
 } {
-  if direct {
-    if first || second {
-      Conflicting
-    } else {
-      Bypass
-    }
+  if direct && (first || second) {
+    Conflicting
+  } else if direct {
+    Bypass
   } else if first && second {
     Detour
   } else if first || second {
