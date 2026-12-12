@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Rollback removes only listeners created by this operation, newest first.",
+  "source": "docs/adr/0015-relay-selection.md:15"
+}

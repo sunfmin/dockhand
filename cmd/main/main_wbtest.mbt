@@ -565,6 +565,8 @@ async test "all served commands authenticate and enforce roles on decoded reques
         #|{"kind":"dockhand.observations","version":1,"start_ms":1,"end_ms":2,"hosts":[],"samples":[]}
       ),
     )
+    let plan = replay + ".paths"
+    @fs.write_text(plan, plan_input)
     let archive = replay + ".backup"
     @fs.write_text(archive, answered([..served.here, "backup"]).stringify())
     let commands = paths(manual())
@@ -586,6 +588,7 @@ async test "all served commands authenticate and enforce roles on decoded reques
         "/network/throughput" => ["net-a/peer", "--key", "preview", "--dry-run"]
         "/network/diagnose" => ["desk"]
         "/network/replay" => [replay]
+        "/network/plan" => [plan]
         "/network/history" => ["all", "--from-ms", "0", "--to-ms", "60000"]
         "/verify" => [archive]
         "/restore" => [archive, "--host", "net-a/self", "--dry-run"]

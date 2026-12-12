@@ -133,6 +133,8 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Diagnose a peer on the local or serving machine, or replay authorized observations offline. These and history are quick viewer reads.
           #|
+          #|Run dockhand network plan - with a dockhand.paths object on stdin, or give a file as for replay. This quick viewer read ranks incoming relays, compares actual traffic in both directions and returns one next action. The caller supplies all evidence and runs approved steps on each machine. See dockhand help paths for input, output and recovery.
+          #|
           #|Owners can run a quick active upload from this machine to an authorized online peer already running iperf3 on its default port. Run dockhand network throughput net-a/peer --key trial --dry-run. Omit --dry-run to review the plan and run its confirm line. Only this command runs iperf3. The store reserves one attempt per hour, including failures, with {const:TRANSFER_BYTES} payload bytes and {const:READ_MS} ms for iperf3. Check ls and iperf3 on both machines if no measurement returns.
           #|
           #|A new reservation returns changed true, node, key, max_bytes, undo null and irreversible because sent traffic cannot be recalled. A confirmed result adds state and bytes_per_second (null on failure). Retry with the same key without confirmation for changed false and state. Reserved means running or interrupted. Use a new key after the cooldown to retry a failed attempt.
@@ -154,11 +156,14 @@ impl @help.Command for Command with fn help(self) {
             ("throughput", "Upload a bounded test payload after review."),
             ("history", "Read retained samples, hourly totals or events."),
             ("diagnose", "Sample local status."),
+            (
+              "plan", "Rank relay entries and plan the next safe step. See dockhand help paths.",
+            ),
             ("replay", "Analyze one observations object."),
           ]),
           @help.Arg::positional(
             "target",
-            help="Stable node for throughput, node, local or all for history, peer for diagnose, observations file or - for replay. API fields are node for throughput and history, peer for diagnose and observations for replay.",
+            help="Stable node for throughput, node, local or all for history, peer for diagnose, observations file or - for replay, paths file or - for plan (API field paths). API fields are node for throughput and history, peer for diagnose and observations for replay.",
           ),
           @help.Arg::option("key", help="Unique throughput attempt ID."),
           @help.Arg::option("confirm", help="Reviewed throughput plan ID."),
@@ -548,6 +553,8 @@ fn manual() -> @help.Help[Command] {
   manual
   .table("refusal", @core.Refusal::all())
   .table("role", @core.Role::all())
+  .constant("FRESH_MS", @core.FRESH_MS)
+  .constant("QUALITY_MS", @core.QUALITY_MS)
   .constant("TRANSFER_BYTES", @core.TRANSFER_BYTES)
   .constant("READ_MS", @service.READ_MS)
   .constant("PROBE_MS", @service.PROBE_MS)
@@ -556,6 +563,7 @@ fn manual() -> @help.Help[Command] {
   .constant("BACKUP_VERSION", @core.BACKUP_VERSION)
   .constant("VERSION", @core.VERSION)
   .constant("TIMEOUT", @core.Answer::TimedOut(state="").exit_code().get())
+  .topic(paths_topic())
   .topic(
     @help.Topic::new(
       "observations",
@@ -810,6 +818,11 @@ async fn main {
             compare_ms: given(args, "compare-ms").map(timestamp),
           })
         }
+        "plan" =>
+          match @service.read_input(target) {
+            Err(answer) => return finish(answer)
+            Ok(data) => Plan(paths=data.stringify())
+          }
         "replay" =>
           match @service.read_request(target, replay=true) {
             Err(answer) => return finish(answer)

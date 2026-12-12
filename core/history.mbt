@@ -45,3 +45,11 @@ fn History::valid(self : History) -> Bool {
 ///|
 /// Fixed TCP payload budget per reviewed attempt, excluding protocol overhead.
 pub const TRANSFER_BYTES : Int32 = 1048576
+
+///|
+/// Maximum age of an entry check or a directional baseline in a plan.
+pub const FRESH_MS : Int32 = 300000
+
+///|
+/// Window for attributed RTT and loss when ordering relay entries.
+pub const QUALITY_MS : Int32 = 1800000

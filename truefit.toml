@@ -280,3 +280,21 @@ name = "udp-evidence"
 says = "A confirmed mapping never establishes reachability."
 source = "docs/adr/0014-udp-leases.md:15"
 check = ["test two schedulers follow managed UDP listeners and verify finite router leases"]
+
+[[promise]]
+name = "offline-planning"
+says = "The planner never writes to a service."
+source = "docs/adr/0015-relay-selection.md:3"
+check = ["test permission gaps and active Rex work prevent a disruptive plan", "test plan prefers measured Tokyo and keeps live alternatives"]
+
+[[promise]]
+name = "entry-before-advertisement"
+says = "Publish only after fresh inbound verification and a bidirectional payload baseline."
+source = "docs/adr/0015-relay-selection.md:9"
+check = ["test publication requires inbound evidence and a two way baseline", "test a partial publication or late verification cannot pass as switched"]
+
+[[promise]]
+name = "listener-compensation"
+says = "Rollback removes only listeners created by this operation, newest first."
+source = "docs/adr/0015-relay-selection.md:15"
+check = ["test rollback restores publication before removing new listeners in reverse order", "test a failed request after publication triggers rollback without touching existing services"]

@@ -10,9 +10,13 @@ import {
 // Values
 pub const BACKUP_VERSION : Int32 = 1
 
+pub const FRESH_MS : Int32 = 300000
+
 pub const MAX_FILE : Int64 = 65536
 
 pub const PAGE_SIZE : Int32 = 100
+
+pub const QUALITY_MS : Int32 = 1800000
 
 pub const TRANSFER_BYTES : Int32 = 1048576
 
@@ -260,6 +264,7 @@ pub(all) enum Request {
   Throughput(node~ : String, key~ : String, confirm~ : String?, dry_run~ : Bool)
   Diagnose(peer~ : String, side~ : String, relay_port~ : Int32?)
   Replay(observations~ : String)
+  Plan(paths~ : String)
   Changes(since~ : String?, follow~ : Bool, change_kind~ : String?, limit~ : Int32)
   Db(DbVerb)
   Backup(host~ : String?, rollback~ : String?)
