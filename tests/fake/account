@@ -8,7 +8,41 @@ case "$tool" in
   uuidgen) printf '00000000-0000-4000-8000-%06d%06d\n' "$RANDOM" "$RANDOM" ;;
   who) if [[ -f login ]]; then cat login; fi ;;
   ioreg) printf '"IOPlatformUUID" = "00000000-0000-4000-8000-%012d"\n' "$(cksum <<<"$HOME" | cut -d' ' -f1)" ;;
-  uname) echo Darwin ;;
+  uname) if [[ ${1-} == -m ]]; then echo arm64; else echo Darwin; fi ;;
+  ls)
+    [[ $1 == -ldnef ]] || exit 1
+    shift
+    for path in "$@"; do
+      mode=drwxr-xr-x owner=0
+      case $path in
+        /usr/local/bin/rex)
+          [[ ! -f missing ]] || exit 1
+          mode=lrwxr-xr-x ;;
+        /usr/local/libexec/'Rex Server.app'/Contents/MacOS/rex)
+          mode=-rwxr-xr-x@
+          if [[ -f file-mode ]]; then mode=$(cat file-mode); fi
+          if [[ -f foreign ]]; then owner=501; fi ;;
+        /opt/homebrew/bin/rex)
+          [[ -f private ]] || exit 1
+          mode=lrwxr-xr-x ;;
+        /Users/admin) mode=drwx------ ;;
+        /Users/admin/rex) mode=-rwxr-xr-x ;;
+        */rex) exit 1 ;;
+        /usr/local/libexec)
+          if [[ -f dir-mode ]]; then mode=$(cat dir-mode); fi ;;
+      esac
+      echo "$mode  1 $owner  0  123 $path"
+    done ;;
+  readlink)
+    case $1 in
+      /opt/homebrew/bin/rex) echo /Users/admin/rex ;;
+      /usr/local/bin/rex) echo '/usr/local/libexec/Rex Server.app/Contents/MacOS/rex' ;;
+      *) exit 1 ;;
+    esac ;;
+  codesign)
+    [[ $1 == --verify && $2 == --strict && $3 == -a && $4 == arm64 &&
+       $5 == *com.superlogical.rex.server*AG92C3PT77 && ! -f unsigned ]] || exit 1
+    echo "$6" >>verified ;;
   id)
     if [[ $# == 1 ]]; then echo 0
     elif [[ -f "$2/UniqueID" ]]; then
@@ -70,7 +104,10 @@ case "$tool" in
   chown)
     echo "${1%:*}" >".$2/owner"
     if [[ -f fail-ps-after-chown ]]; then touch unknown; fi ;;
-  plutil) cat ;;
+  plutil)
+    [[ $* == '-extract endpoint raw -o - -' ]] || exit 1
+    if [[ -f bad-socket ]]; then cat >/dev/null; echo wrong
+    else sed -n 's|^{"endpoint":"unix://.*/Users/|unix:///Users/|p' | sed 's/"}$//'; fi ;;
   sudo)
     if [[ $2 == -l ]]; then
       if [[ -f sudoers ]]; then exit 0; fi
@@ -81,6 +118,11 @@ case "$tool" in
     target=${6#HOME=}
     [[ $3 == "#$(cat ".$target/owner")" && $7 == "USER=${target##*/}" ]] || exit 1
     [[ ${10} == DEV_PORT_BASE=* && ${11} == DEV_PORT_END=* ]] || exit 1
+    [[ ${12} == PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin ]] || exit 1
+    if [[ ${13} == /bin/test ]]; then
+      [[ ${14} == -x && ${15} == "$(tail -1 verified)" && ! -f denied ]] || exit 1
+      exit
+    fi
     if [[ ${13} == python3 ]]; then
       [[ ${14} == -I && ${15} == -S && ${16} == -c ]] || exit 1
       # No real loopback probes. A file stands in for the account's listener.
@@ -105,12 +147,10 @@ if sys.argv[1]=="receive" and os.path.isfile(os.environ["HOME"]+"/interrupt"):
       exec /usr/bin/env -i HOME="$HOME$target" PATH="$HOME$target/bin:/usr/bin:/bin" "$7" "$8" "$9" "${10}" "${11}" python3 -I -S -c "$script${17}" "${@:18}"
     fi
     [[ ${13} == /bin/bash && ${14} == -c ]] || exit 1
-    [[ ${15} == *'rex server start --socket-mode 0600 --json'* ]] || exit 1
+    [[ ${18} == '/usr/local/libexec/Rex Server.app/Contents/MacOS/rex' &&
+       ${18} == "$(tail -1 verified)" ]] || exit 1
     /bin/mkdir -p ".$target/bin"
-    printf '%s\n' '#!/bin/sh' 'test -z "$REX_SERVER" || exit 1' 'echo "$DEV_PORT_BASE $DEV_PORT_END" > rex-started' > ".$target/bin/rex"
-    chmod +x ".$target/bin/rex"
-    /usr/bin/env -i HOME="$HOME$target" PATH="$HOME$target/bin:/usr/bin:/bin" "${7}" "${8}" "${9}" "${10}" "${11}" "${13}" "${14}" "${15}" "${16}" "${17}"
-    if [[ -f bad-socket ]]; then echo wrong
-    else echo "unix://$target/Library/Application%20Support/rex/server.sock"; fi ;;
+    echo "${18}" >>starts
+    exec /usr/bin/env -i HOME="$HOME$target" PATH=/usr/bin:/bin "${@:7:5}" "${@:13:5}" "$HOME/shared/rex" ;;
   *) exit 1 ;;
 esac

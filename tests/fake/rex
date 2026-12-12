@@ -14,6 +14,9 @@ if [ -f network ]; then read -r network <network; fi
 count=0
 if [ -f work ]; then count=1; fi
 case "${0##*/} $*" in
+  'rex server start --socket-mode 0600 --json')
+    echo "$DEV_PORT_BASE $DEV_PORT_END" > rex-started
+    printf '{"endpoint":"unix://%s/Library/Application%%20Support/rex/server.sock"}\n' "$HOME" ;;
   'rex --autostart=false --timeout 1s server status --json')
     [ "$pid" != 0 ] || { echo "Error: rex server is not running" >&2; exit 1; }
     printf '{"endpoint":"unix://%s/Library/Application%%20Support/rex/server.sock","pid":%s,"instance_id":"i%s","host_id":"host","rex_version":"%s","session_count":%s,"tailscale":{"state":"%s","dns_name":"%s","account":"private","auth_url":"private","https":{"state":"available","url":"private"}}}\n' "$HOME" "$pid" "$pid" "$version" "$count" "$network" "$dns" ;;

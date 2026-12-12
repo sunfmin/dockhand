@@ -3,6 +3,9 @@
 import json
 import os
 from pathlib import Path
+import shutil
+import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -25,6 +28,33 @@ with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
     if case == "missing":
         r = read("server", "status")
         print(r.returncode != 0 and b"rex server is not running" in r.stderr)
+        sys.exit()
+
+    if case == "private-start":
+        # Match the clean account invocation, even when Rex lives outside PATH.
+        program = Path(shutil.which(exe)).resolve()
+        env.update(PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin",
+                   DEV_PORT_BASE="30000", DEV_PORT_END="30099", SHELL="/bin/zsh",
+                   USER="sample", LOGNAME="sample")
+        sock = home / "Library/Application Support/rex/server.sock"
+        answer = subprocess.check_output(
+            [program, "server", "start", "--socket-mode", "0600", "--json"],
+            env=env, cwd=tmp, timeout=10)
+        result = json.loads(answer)
+        assert result["endpoint"] == "unix://" + str(sock).replace(" ", "%20")
+        if real:
+            pid = result["pid"]
+            assert pid > 1 and sock.is_socket()
+            try:
+                assert stat.S_IMODE(sock.stat().st_mode) == 0o600
+            finally:
+                os.kill(pid, signal.SIGTERM)
+                for _ in range(100):
+                    if not sock.exists():
+                        break
+                    time.sleep(.05)
+                assert not sock.exists()
+        print("private home endpoint")
         sys.exit()
 
     previous = None

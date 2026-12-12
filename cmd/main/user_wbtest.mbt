@@ -10,11 +10,17 @@ async test "account removal always requires explicit home retention" {
 
 ///|
 async fn account_tools(root : String) -> Unit {
+  @fs.mkdir(root + "/shared")
+  @fs.write_text(
+    root + "/shared/rex",
+    @fs.read_text("tests/fake/rex"),
+    permission=0o700,
+  )
   let fake = @fs.read_text("tests/fake/account")
   for
     name in [
       "uname", "id", "dscl", "ps", "netstat", "stat", "mkdir", "mv", "chown", "plutil",
-      "sudo", "uuidgen", "ioreg", "who",
+      "sudo", "uuidgen", "ioreg", "who", "ls", "readlink", "codesign",
     ] {
     @fs.write_text(root + "/" + name, fake, permission=0o700)
   }
@@ -257,6 +263,10 @@ async test "interrupted provisioning keeps the allocation and resumes only its o
     let seen = invoke(exe, env, ["user", "inspect", "sample"])
     assert_true(seen is { "pending": "add", "state": "absent", "uid": 790, .. })
     @fs.remove(root + "/fail")
+    @fs.write_text(root + "/missing", "")
+    invoke(exe, env, ["user", ..add], code=18) |> ignore
+    assert_eq(invoke(exe, env, ["user", "inspect", "sample"]), seen)
+    @fs.remove(root + "/missing")
     let guid = root + "/sample/GeneratedUID"
     @fs.write_text(guid, "foreign")
     invoke(exe, env, ["user", ..add], code=18) |> ignore
@@ -499,5 +509,95 @@ async test "adding accounts preserves relay recovery and UDP leases from schema 
         ..
       },
     )
+  })
+}
+
+///|
+async test "activation requires trusted shared Rex before reserving a UID or creating a home" {
+  user_fixture((exe, root, env) => {
+    let add = ["user", "add", "sample"]
+    let dry = [..add, "--dry-run"]
+    let confirm = args_of(field(invoke(exe, env, add), "confirm"))
+    @fs.remove(root + "/verified")
+    @fs.write_text(root + "/missing", "")
+    @fs.write_text(root + "/rex", "#!/bin/sh\ntouch \"$HOME/executed\"\n")
+    @fs.write_text(root + "/private", "")
+    for args in [dry, add, confirm] {
+      let refusal = invoke(exe, env, args, code=18)
+      assert_true(refusal.stringify().contains("/usr/local/bin/rex"))
+    }
+    assert_false(@fs.exists(root + "/verified"))
+    assert_false(@fs.exists(root + "/executed"))
+    @fs.remove(root + "/private")
+    @fs.remove(root + "/rex")
+    for args in [dry, add, confirm] {
+      invoke(exe, env, args, code=18) |> ignore
+    }
+    @fs.remove(root + "/missing")
+    for
+      (file, mode) in [
+        ("file-mode", "-rw-r--r--"),
+        ("file-mode", "-rwx------"),
+        ("file-mode", "-rwxrwxr-x"),
+        ("file-mode", "drwxr-xr-x"),
+        ("dir-mode", "drwxr-x---"),
+        ("dir-mode", "drwxrwxr-x"),
+        ("dir-mode", "drwxr-xr-x+"),
+        ("dir-mode", "lrwxr-xr-x"),
+        ("foreign", ""),
+        ("unsigned", ""),
+      ] {
+      @fs.write_text(root + "/" + file, mode)
+      invoke(exe, env, confirm, code=18) |> ignore
+      @fs.remove(root + "/" + file)
+    }
+    assert_true(
+      invoke(exe, env, ["db", "export"])
+      is { "tables": { "accounts": [], .. }, .. },
+    )
+    assert_false(@fs.exists(root + "/sample"))
+    assert_false(@fs.exists(root + "/Users"))
+    assert_false(@fs.exists(root + "/starts"))
+    assert_false(@fs.read_text(root + "/calls").contains("uuidgen"))
+    @fs.write_text(root + "/private", "")
+    assert_true(
+      invoke(exe, env, confirm) is { "uid": 600, "state": "active", .. },
+    )
+  })
+}
+
+///|
+async test "missing Rex blocks resume but leaves inspection retirement and completed verbs available" {
+  user_fixture((exe, root, env) => {
+    apply_user(exe, env, ["add", "sample"]) |> ignore
+    let starts = @fs.read_text(root + "/starts")
+    @fs.write_text(root + "/missing", "")
+    for verb in ["add", "resume"] {
+      assert_true(
+        invoke(exe, env, ["user", verb, "sample"]) is { "changed": False, .. },
+      )
+    }
+    apply_user(exe, env, ["suspend", "sample"]) |> ignore
+    let inspect = ["user", "inspect", "sample"]
+    let before = invoke(exe, env, inspect)
+    let reopen = ["user", "resume", "sample"]
+    invoke(exe, env, [..reopen, "--dry-run"], code=18) |> ignore
+    invoke(exe, env, reopen, code=18) |> ignore
+    @fs.remove(root + "/missing")
+    let confirm = args_of(field(invoke(exe, env, reopen), "confirm"))
+    @fs.write_text(root + "/denied", "")
+    invoke(exe, env, confirm, code=18) |> ignore
+    @fs.remove(root + "/denied")
+    @fs.write_text(root + "/missing", "")
+    invoke(exe, env, confirm, code=18) |> ignore
+    let after = invoke(exe, env, inspect)
+    assert_eq(field(after, "identity"), field(before, "identity"))
+    assert_true(
+      after is { "pending": "", "state": "suspended", "revision": "4", .. },
+      msg=after.stringify(),
+    )
+    assert_eq(@fs.read_text(root + "/sample/UserShell"), "/usr/bin/false\n")
+    assert_eq(@fs.read_text(root + "/starts"), starts)
+    apply_user(exe, env, ["remove", "sample", "--keep-home"]) |> ignore
   })
 }

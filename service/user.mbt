@@ -162,7 +162,16 @@ async fn account(
       return account_error("Name reserved for another account or transfer.")
     }
   }
-  let work = r.system(c.name, "probe")
+  let transition = c.target(r.state, r.pending)
+  let activating = transition == Some("active") && r.state != "active"
+  let work = r.system(c.name, if activating { "activate" } else { "probe" })
+  if work == "no-rex" {
+    return @core.Answer::refuse(
+      JobFailed,
+      "No trusted Rex executable is available to the standard account.",
+      "Install the signed Rex Server bundle under /usr/local/libexec and link /usr/local/bin/rex directly to its Contents/MacOS/rex with an absolute path. Use root ownership, mode 755 and no ACLs on the executable and directories. Retry the dry run and review again.",
+    )
+  }
   guard work is ("idle" | "busy") else {
     return account_error(
       "Cannot verify the Mac identity, private home, privileges, ports or work.",
@@ -194,7 +203,7 @@ async fn account(
     fields["cursor"] = Json::string(cursor)
     return report(Json::object(fields))
   }
-  guard c.target(r.state, r.pending) is Some(target) else {
+  guard transition is Some(target) else {
     return account_error(
       "Invalid transition. Complete pending changes and suspend before removal.",
     )

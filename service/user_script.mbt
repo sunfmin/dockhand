@@ -107,9 +107,48 @@ let account_script : String =
   #|    END {exit !header || bad}'
   #|fi
   #|if [[ $mode == probe ]]; then echo "$busy"; exit; fi
+  #|user_path=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin
   #|as_user() {
-  #|  sudo -n -u "#$uid" /usr/bin/env -i HOME="$home" USER="$name" LOGNAME="$name" SHELL=/bin/zsh DEV_PORT_BASE="$base" DEV_PORT_END="$((base+99))" PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin "$@"
+  #|  sudo -n -u "#$uid" /usr/bin/env -i HOME="$home" USER="$name" LOGNAME="$name" SHELL=/bin/zsh DEV_PORT_BASE="$base" DEV_PORT_END="$((base+99))" PATH="$user_path" "$@"
   #|}
+  #|# A new UID cannot yet use sudo. Require access for every class and
+  #|# reject ACLs, writable ancestors and indirect directory links.
+  #|protected_kind() {
+  #|  local path=$1 rows
+  #|  while [[ -n $path ]]; do
+  #|    path=${path%/*}
+  #|    set -- "$@" "${path:-/}"
+  #|  done
+  #|  rows=$(ls -ldnef "$@") || return 1
+  #|  awk -v count="$#" '
+  #|    NR==1 {kind=substr($1,1,1)}
+  #|    $3!="0" || (NR==1 ? $1!~/^(-r[-w]xr-xr-x|lrwxr[-w]xr[-w]x)@?$/ : $1!~/^dr[-w]xr-xr-x@?$/) {bad=1}
+  #|    END {if (bad || NR!=count) exit 1; print kind}' <<<"$rows"
+  #|}
+  #|trusted_rex() {
+  #|  local file=$1 kind
+  #|  kind=$(protected_kind "$file") || return 1
+  #|  if [[ $kind == l ]]; then
+  #|    file=$(readlink "$file") || return 1
+  #|    [[ $file == /* && $file != */../* && $file == */rex ]] || return 1
+  #|    kind=$(protected_kind "$file") || return 1
+  #|  fi
+  #|  [[ $kind == - ]] || return 1
+  #|  codesign --verify --strict -a "$(uname -m)" -R='identifier "com.superlogical.rex.server" and anchor apple generic and certificate leaf[subject.OU] = AG92C3PT77' "$file" >/dev/null || return 1
+  #|  if [[ $state == suspended ]]; then as_user /bin/test -x "$file" || return 1; fi
+  #|  echo "$file"
+  #|}
+  #|find_rex() {
+  #|  local dir
+  #|  for dir in ${user_path//:/ }; do
+  #|    trusted_rex "$dir/rex" 2>/dev/null && return
+  #|  done
+  #|  return 1
+  #|}
+  #|if [[ $mode == activate ]]; then
+  #|  if find_rex >/dev/null; then echo "$busy"; else echo no-rex; fi
+  #|  exit
+  #|fi
   #|if [[ $mode == machine ]]; then
   #|  ioreg -rd1 -c IOPlatformExpertDevice | awk -F'"' '/"IOPlatformUUID"/ {print $4}'
   #|  exit
@@ -127,6 +166,7 @@ let account_script : String =
   #|set_field() { dscl . -create "$home" "$1" "$2" >/dev/null; }
   #|case $pending in
   #|  add|resume)
+  #|    rex=$(find_rex) || exit 1
   #|    if [[ $pending == add ]]; then
   #|      if ! $present; then set_field GeneratedUID "$guid"; fi
   #|      read_record
@@ -157,8 +197,8 @@ let account_script : String =
   #|          rm "$tmp"
   #|        fi
   #|      fi
-  #|      exec rex server start --socket-mode 0600 --json
-  #|    ' dockhand "$pending" | plutil -extract endpoint raw -o - -)
+  #|      exec "$2" server start --socket-mode 0600 --json
+  #|    ' dockhand "$pending" "$rex" | plutil -extract endpoint raw -o - -)
   #|    [[ $endpoint == "unix://$home/Library/Application%20Support/rex/server.sock" ]] || exit 1
   #|    standard
   #|    set_field UserShell /bin/zsh ;;
