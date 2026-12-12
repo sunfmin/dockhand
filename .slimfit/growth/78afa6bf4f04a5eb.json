@@ -1,0 +1,10 @@
+{
+  "tree": "09d4ab23d5a4fbb01e0ecb3fba6fb297da0ac18c+d1fba762150c532c",
+  "lines": 946,
+  "serves": "Compose versioned development tools and private proxy use per standard account",
+  "considered": "Reuse account identity checks, the clean sudo environment, existing probe transport, SQLite review and audit, and one command formatter.",
+  "reviewer": "agy:060f5e9c-6850-4f7d-9a34-e577d2b8b9e9:default",
+  "author": "codex:679a5ff7-b539-5cb3-8f2b-290a8ec53d4d:default",
+  "cut": "Share UID switching and process setup. Avoid repeating executable paths and version probes. Use arrays, one apply formatter, shared numeric and account checks, a name lookup and one observation count check.",
+  "answer": "Shared the account runner and probes, lookup and validators. Removed array conversions, duplicate parsing and count checks. Kept the final version probe because an executable can fail after relocation. The location-error fixture demonstrates this and checks the prior selection survives."
+}
