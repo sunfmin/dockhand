@@ -372,7 +372,7 @@ async test "preflight preview, retry and follow preserve a single intent and job
     assert_eq(answered(["job", "list", "--db", db]), { "jobs": [] })
     let launch = @process.run(
       exe,
-      args,
+      reviewed_command(args),
       inherit_env=false,
       extra_env=env,
       stdout=Collect,
@@ -755,7 +755,14 @@ async test "through --server a job is queued, run by the runner the server spawn
   with_served(served => {
     let via = ["--server", served.url, ..served.access]
     assert_eq(
-      answered([..via, "preflight", "check", "--wait", "--timeout", "10"]),
+      answered(
+        [
+          ..reviewed_command([..via, "preflight", "check"]),
+          "--wait",
+          "--timeout",
+          "10",
+        ],
+      ),
       { "findings": [] },
     )
   })
@@ -990,7 +997,9 @@ async test "interruption between enqueue and commit rolls back intent and cursor
     })
     |> ignore
     store.close()
-    let (code, result) = ran(["preflight", "first", "--db", db])
+    let (code, result) = ran(
+      reviewed_command(["preflight", "first", "--db", db]),
+    )
     assert_eq((code, fault_code(result)), (3, "bad_store"))
     let snapshot = answered(["db", "export", "--db", db])
     guard snapshot is Object(fields) &&
@@ -1188,7 +1197,9 @@ async test "a killed runner resumes after its last checkpoint" {
     defer store.close()
     let id = @jobs.queue(
       store,
-      ToJson::to_json(@core.Request::Preflight(key="resume", dry_run=false)),
+      ToJson::to_json(
+        @core.Request::Preflight(key="resume", confirm=None, dry_run=false),
+      ),
     )
     let here = ["--db", db, "job"]
     assert_eq(run([..here, "wait", id, "--timeout", "0"]).0, 19)
@@ -1230,7 +1241,7 @@ async test "a killed runner resumes after its last checkpoint" {
     fixture(root, []) |> ignore
     @process.run(
       exe,
-      [..here, "resume", id],
+      reviewed_command([..here, "resume", id]),
       inherit_env=false,
       extra_env=env,
       stdout=Discard,
@@ -1249,13 +1260,21 @@ async test "cancel a queued check once and refuse its wait" {
     let store = jobs_store(db)
     let id = @jobs.queue(
       store,
-      ToJson::to_json(@core.Request::Preflight(key="cancel", dry_run=false)),
+      ToJson::to_json(
+        @core.Request::Preflight(key="cancel", confirm=None, dry_run=false),
+      ),
     )
     store.close()
     let cmd = ["job", "cancel", id, "--db", db]
     let preview = answered([..cmd, "--dry-run"])
     assert_true(field(preview, "irreversible") != "")
-    assert_eq(answered(cmd), preview)
+    let planned = reviewed_command(cmd)
+    let stale = reviewed_command(cmd)
+    assert_eq(status(db, id), "queued")
+    assert_eq(ran([..planned, "--dry-run"]).0, 2)
+    assert_eq(answered(planned), preview)
+    assert_eq(ran(planned).0, 30)
+    assert_eq(ran(stale).0, 32)
     let retry = answered(cmd)
     assert_true(retry.stringify().contains("\"changed\":false"))
     assert_eq(run(["job", "wait", id, "--db", db]).0, 17)

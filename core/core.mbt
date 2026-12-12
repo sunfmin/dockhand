@@ -22,7 +22,7 @@ pub(all) enum Request {
   /// `dockhand db <verb>`.
   Db(DbVerb)
   /// Run dependency checks once for this local request key.
-  Preflight(key~ : String, dry_run~ : Bool)
+  Preflight(key~ : String, confirm~ : String?, dry_run~ : Bool)
   /// `dockhand job <verb> [<id>]`: the jobs, each by its id.
   Job(JobVerb)
   /// `dockhand operator <verb>`: the operators' credentials.
@@ -43,9 +43,9 @@ pub(all) enum JobVerb {
   /// `job follow <id>`: a stream, its events then its answer.
   Follow(id~ : String)
   /// `job cancel <id>`.
-  Cancel(id~ : String, dry_run~ : Bool)
+  Cancel(id~ : String, confirm~ : String?, dry_run~ : Bool)
   /// `job resume <id>`: a lost job queued again.
-  Resume(id~ : String, dry_run~ : Bool)
+  Resume(id~ : String, confirm~ : String?, dry_run~ : Bool)
 }
 
 ///|
@@ -740,7 +740,12 @@ pub fn validate(request : Request) -> Answer? {
       ) => Some(Answer::usage("Use a short alphanumeric operator name."))
     Operator(Revoke(credential=Some(id), ..)) if !identifier(id) =>
       Some(Answer::usage("Use the credential ID from operator list."))
-    Operator(Revoke(confirm=Some(_), dry_run=true, ..)) =>
+    Preflight(confirm=Some(_), dry_run=true, ..)
+    | Job(
+      Cancel(confirm=Some(_), dry_run=true, ..)
+      | Resume(confirm=Some(_), dry_run=true, ..),
+    )
+    | Operator(Revoke(confirm=Some(_), dry_run=true, ..)) =>
       Some(Answer::usage("Remove --confirm for a dry run."))
     Job(Wait(timeout=Some(t), ..)) if t < 0 || t > 2147483 =>
       Some(Answer::usage("Use a nonnegative timeout in seconds up to 2147483."))

@@ -123,8 +123,8 @@ pub(all) enum JobVerb {
   Show(id~ : String)
   Wait(id~ : String, timeout~ : Int32?)
   Follow(id~ : String)
-  Cancel(id~ : String, dry_run~ : Bool)
-  Resume(id~ : String, dry_run~ : Bool)
+  Cancel(id~ : String, confirm~ : String?, dry_run~ : Bool)
+  Resume(id~ : String, confirm~ : String?, dry_run~ : Bool)
 }
 
 #derive(Eq, @debug.Debug)
@@ -202,7 +202,7 @@ pub(all) enum Request {
   Manage(Change)
   Changes(since~ : String?, follow~ : Bool, change_kind~ : String?, limit~ : Int32)
   Db(DbVerb)
-  Preflight(key~ : String, dry_run~ : Bool)
+  Preflight(key~ : String, confirm~ : String?, dry_run~ : Bool)
   Job(JobVerb)
   Operator(OperatorVerb)
 }

@@ -108,18 +108,20 @@ test "the store's requests and answers read back" {
 test "the jobs' requests and answers read back; a timed-out wait exits 19" {
   for
     request in [
-      @core.Request::Preflight(key="check", dry_run=false),
+      @core.Request::Preflight(key="check", confirm=None, dry_run=false),
       Job(List),
       Job(Show(id="1")),
       Job(Wait(id="1", timeout=Some(5))),
       Job(Wait(id="1", timeout=None)),
       Job(Follow(id="1")),
-      Job(Cancel(id="1", dry_run=true)),
-      Job(Resume(id="1", dry_run=false)),
+      Job(Cancel(id="1", confirm=None, dry_run=true)),
+      Job(Resume(id="1", confirm=None, dry_run=false)),
     ] {
     assert_eq(round_trip(request), request)
   }
-  assert_true(@core.Request::Preflight(key="check", dry_run=false).job())
+  assert_true(
+    @core.Request::Preflight(key="check", confirm=None, dry_run=false).job(),
+  )
   assert_true(!@core.Request::Job(List).job())
   let queued = @core.Answer::Queued(job="1", changed=true)
   let state = "{\"job\":\"1\",\"status\":\"running\",\"command\":{}}"

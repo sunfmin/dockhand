@@ -52,10 +52,11 @@ fn payload(self : Request) -> Map[String, Json] {
         "follow": Json::boolean(follow),
       }
     Db(Export) => { "command": "db", "verb": "export" }
-    Preflight(key~, dry_run~) =>
+    Preflight(key~, confirm~, dry_run~) =>
       {
         "command": "preflight",
         "key": Json::string(key),
+        "confirm": optional_json(confirm),
         "dry_run": Json::boolean(dry_run),
       }
     Job(List) => { "command": "job", "verb": "list" }
@@ -70,18 +71,20 @@ fn payload(self : Request) -> Map[String, Json] {
         "id": Json::string(id),
         "timeout": optional_json(timeout),
       }
-    Job(Cancel(id~, dry_run~)) =>
+    Job(Cancel(id~, confirm~, dry_run~)) =>
       {
         "command": "job",
         "verb": "cancel",
         "id": Json::string(id),
+        "confirm": optional_json(confirm),
         "dry_run": Json::boolean(dry_run),
       }
-    Job(Resume(id~, dry_run~)) =>
+    Job(Resume(id~, confirm~, dry_run~)) =>
       {
         "command": "job",
         "verb": "resume",
         "id": Json::string(id),
+        "confirm": optional_json(confirm),
         "dry_run": Json::boolean(dry_run),
       }
     Operator(Issue(operator~, role~, contact~, grant~, dry_run~)) =>
@@ -194,7 +197,11 @@ fn decode(object : Map[String, Json]) -> Request raise {
       )
     "db" if object.get("verb") is Some(String("export")) => Db(Export)
     "preflight" if object.get("key") is Some(String(key)) =>
-      Preflight(key~, dry_run=object.get("dry_run") is Some(True))
+      Preflight(
+        key~,
+        confirm=optional_from(object.get("confirm")),
+        dry_run=object.get("dry_run") is Some(True),
+      )
     "job" if object.get("verb") is Some(String(verb)) =>
       Job(job_verb(verb, object))
     "operator" if object.get("verb") is Some(String(verb)) =>
@@ -216,8 +223,18 @@ fn job_verb(verb : String, object : Map[String, Json]) -> JobVerb raise {
     "show" => Show(id~)
     "wait" => Wait(id~, timeout=optional_from(object.get("timeout")))
     "follow" => Follow(id~)
-    "cancel" => Cancel(id~, dry_run=object.get("dry_run") is Some(True))
-    "resume" => Resume(id~, dry_run=object.get("dry_run") is Some(True))
+    "cancel" =>
+      Cancel(
+        id~,
+        confirm=optional_from(object.get("confirm")),
+        dry_run=object.get("dry_run") is Some(True),
+      )
+    "resume" =>
+      Resume(
+        id~,
+        confirm=optional_from(object.get("confirm")),
+        dry_run=object.get("dry_run") is Some(True),
+      )
     _ => fail("no verb `job \{verb}`")
   }
 }

@@ -176,7 +176,7 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Queue a job on the local or serving machine to check whether tailscale, rex and optokens answer --help within three seconds each. Requires editor.
           #|
-          #|Run dockhand preflight run-1 --wait for doctor findings. Without --wait the answer is {"job":"1","status":"queued","changed":true,"undo":null,"irreversible":"…"}. The checks may run immediately and job history is retained. Retry with the same key to recover {"job":"1","changed":false}. Use a new key for a fresh check.
+          #|Run dockhand preflight run-1 to review its plan. Run the returned confirm line with --wait for doctor findings. Without --wait the answer is {"job":"1","status":"queued","changed":true,"undo":null,"irreversible":"…"}. The checks may run immediately and job history is retained. Retry with the same key to recover {"job":"1","changed":false}. Use a new key for a fresh check.
           #|
           #|Follow progress with job follow. Each event has dependency and ok fields. A timed out wait returns the job state with timed_out set to true and exits {const:TIMEOUT}.
         ),
@@ -189,6 +189,7 @@ impl @help.Command for Command with fn help(self) {
             "dry-run",
             help="Preview without recording or starting a job.",
           ),
+          @help.Arg::option("confirm", help="Reviewed preflight plan ID."),
           @help.Arg::flag("wait", help="Wait for the final findings."),
           @help.Arg::option(
             "timeout",
@@ -206,7 +207,7 @@ impl @help.Command for Command with fn help(self) {
           #|
           #|List returns {"jobs":[{"job":"1","status":"queued","command":{…}}]}. Show returns one state with answer when done or why on failure. Wait returns the answer or lost state. A timeout adds timed_out and exits {const:TIMEOUT}. Follow streams {"event":{…}} before the answer.
           #|
-          #|Cancel stops work at a checkpoint. Resume requeues a lost job after its runner lease expires. Both return state and changed, with undo set to null and an irreversible reason on change because work can start or stop immediately. Use --dry-run to preview. Missing IDs give no_job. Run is the internal local runner and prints nothing.
+          #|Cancel stops work at a checkpoint. Resume requeues a lost job after its runner lease expires. Both return state and changed, with undo set to null and an irreversible reason on change because work can start or stop immediately. Run the returned confirm line to authorize a change. Use --dry-run to preview. Missing IDs give no_job. Run is the internal local runner and prints nothing.
         ),
         args=[
           @help.Arg::positional("verb", help="Job operation.", values=[
@@ -227,6 +228,10 @@ impl @help.Command for Command with fn help(self) {
             "timeout",
             help="Bound wait in seconds.",
             value_name="SECONDS",
+          ),
+          @help.Arg::option(
+            "confirm",
+            help="Reviewed cancel or resume plan ID.",
           ),
           @help.Arg::flag("dry-run", help="Preview cancel or resume."),
         ],
@@ -330,7 +335,7 @@ fn manual() -> @help.Help[Command] {
       #|
       #|{table:role}
       #|
-      #|Use nonsecret names, job keys and email contacts. Writes and contact reveals are audited, including refusals. Previews leave no audit row. Revocation needs a confirmed plan.
+      #|Use nonsecret names, job keys and email contacts. Writes and contact reveals are audited, including refusals. Previews leave no audit row. Revocation and irreversible job changes require a confirmed plan. Plans expire after ten minutes. Repeat on the same store with the same credential.
       #|
       #|Commands print one JSON object. Help and --version print text. Streams emit JSON events first. Serve prints its URL when ready. The internal job runner writes its result to SQLite. A refusal has error and faults, each with code, message and fix. The first code determines the nonzero exit.
       #|
@@ -601,7 +606,15 @@ async fn preflight(args : @argparse.Matches) -> Unit {
       @core.Answer::usage("`--timeout` is a whole number of seconds"),
     )
   }
-  match carry(Preflight(key=value(args, "key"), dry_run~), args) {
+  match
+    carry(
+      Preflight(
+        key=value(args, "key"),
+        confirm=given(args, "confirm"),
+        dry_run~,
+      ),
+      args,
+    ) {
     Queued(job~, ..) if wait => stream(Job(Wait(id=job, timeout~)), args)
     answer => finish(answer)
   }
@@ -614,7 +627,8 @@ async fn job(args : @argparse.Matches) -> Unit {
   let dry_run = flag(args, "dry-run")
   let id = value(args, "id")
   let verb = value(args, "verb")
-  if (dry_run && !(verb is ("cancel" | "resume"))) ||
+  let confirm = given(args, "confirm")
+  if ((dry_run || confirm is Some(_)) && !(verb is ("cancel" | "resume"))) ||
     (verb != "wait" && value(args, "timeout") != "") ||
     (verb == "list" && id != "") ||
     (verb == "run" && value(args, "server") != "") {
@@ -644,8 +658,8 @@ async fn job(args : @argparse.Matches) -> Unit {
     "show" => Show(id~)
     "wait" => Wait(id~, timeout~)
     "follow" => Follow(id~)
-    "cancel" => Cancel(id~, dry_run~)
-    _ => Resume(id~, dry_run~)
+    "cancel" => Cancel(id~, confirm~, dry_run~)
+    _ => Resume(id~, confirm~, dry_run~)
   }
   stream(Job(verb), args)
 }

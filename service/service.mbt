@@ -55,8 +55,9 @@ async fn answered(
         )
       }
       Db(Export) => snapshot(store)
-      Preflight(key~, dry_run~) => queued(store, key, dry_run, db)
-      Job(verb) => job(store, verb, events, db)
+      Preflight(key~, confirm~, dry_run~) =>
+        queued(store, caller, key, confirm, dry_run, db)
+      Job(verb) => job(store, caller, verb, events, db)
       Operator(verb) => operator(store, verb, caller)
     }
   } catch {
@@ -129,7 +130,7 @@ pub async fn handle(
   events~ : @stream.Events = @stream.Events::discard(),
 ) -> @core.Answer {
   let answer = answered(request, caller~, db~, events~)
-  if !(answer is (Management(..) | Issued(..) | Revoked(..) | Existing(..))) {
+  if answer is (Refused(..) | Planned(..) | Credentials(..)) {
     audit(db, caller, request, answer)
   }
   answer
@@ -470,25 +471,34 @@ fn snapshot(store : @db.Store) -> @core.Answer raise {
 }
 
 ///|
-/// Reserve the key and job together. The runtime's queue opens a transaction
-/// of its own, so use its row format here inside the intent transaction.
-/// Retrying after a crash between commit and spawn also wakes the queue.
+/// Reserve a new key, queue row and audit entry together. Retrying a
+/// committed key can wake a runner lost between commit and spawn.
 async fn queued(
   store : @db.Store,
+  caller : @core.Caller,
   key : String,
+  confirm : String?,
   dry_run : Bool,
   db : String,
 ) -> @core.Answer {
-  let (job, changed) = store.write(dry_run~, tx => {
-    let rows = tx.query("SELECT job FROM preflight WHERE request_key=?", [
-      Text(key),
-    ])
-    if rows.get(0) is Some(row) {
-      return row.int64(0).to_string()
+  let request = @core.Request::Preflight(key~, confirm=None, dry_run=false)
+  fn existing(tx : @db.Tx) -> String? raise {
+    match
+      tx.query("SELECT job FROM preflight WHERE request_key=?", [Text(key)]) {
+      [row] => Some(row.int64(0).to_string())
+      _ => None
     }
-    let command = ToJson::to_json(@core.Request::Preflight(key~, dry_run=false))
+  }
+  fn apply(tx : @db.Tx) -> @core.Answer raise {
+    if !current(tx, caller) {
+      return denied(RoleNeeded, request)
+    }
+    if existing(tx) is Some(job) {
+      record(tx, caller, request, effect_of(key, job, job, "unchanged"))
+      return Queued(job~, changed=false)
+    }
     tx.execute("INSERT INTO jobs(command,status) VALUES (?, 'queued')", [
-      Text(command.stringify()),
+      Text(ToJson::to_json(request).stringify()),
     ])
     let id = tx.query("SELECT last_insert_rowid()", [])[0].int64(0)
     tx.execute("INSERT INTO preflight(request_key,job) VALUES (?,?)", [
@@ -502,13 +512,40 @@ async fn queued(
       from=None,
       to=Some({ "job": Json::string(job) }),
     )
-    job
-  })
+    guard existing(tx) == Some(job) else { fail("job verification failed") }
+    record(
+      tx,
+      caller,
+      request,
+      effect_of(key, "", job, "irreversible, history retained"),
+    )
+    Queued(job~, changed=true)
+  }
+  let answer = if dry_run ||
+    (confirm is None && store.read(existing) is Some(_)) {
+    store.write(dry_run~, apply).0
+  } else {
+    reviewed(
+      store,
+      caller,
+      request,
+      confirm,
+      "dockhand preflight \{key}",
+      tx => {
+        match existing(tx) {
+          Some(job) => "reuse job \{job}"
+          None => "queue checks for \{key}, retaining job history permanently"
+        }
+      },
+      apply,
+    )
+  }
   if !dry_run &&
+    answer is Queued(job~, changed~) &&
     (changed || @jobs.state(store, job).status is ("queued" | "lost")) {
     spawn(job, db)
   }
-  Queued(job~, changed~)
+  answer
 }
 
 ///|
@@ -522,6 +559,7 @@ async fn spawn(id : String, db : String) -> Unit {
 /// Answers `job <verb>`.
 async fn job(
   store : @db.Store,
+  caller : @core.Caller,
   verb : @core.JobVerb,
   events : @stream.Events,
   db : String,
@@ -534,8 +572,10 @@ async fn job(
         ),
       )
     Show(id~) => stated(@jobs.state(store, id))
-    Cancel(id~, dry_run~) => transition(store, id, false, dry_run, db)
-    Resume(id~, dry_run~) => transition(store, id, true, dry_run, db)
+    Cancel(id~, confirm~, dry_run~) =>
+      transition(store, caller, id, false, confirm, dry_run, db)
+    Resume(id~, confirm~, dry_run~) =>
+      transition(store, caller, id, true, confirm, dry_run, db)
     Wait(id~, timeout~) => watch(store, id, @stream.Events::discard(), timeout)
     Follow(id~) => watch(store, id, events, None)
   }
@@ -546,42 +586,109 @@ async fn job(
 /// after the target state was reached has no work left.
 async fn transition(
   store : @db.Store,
+  caller : @core.Caller,
   id : String,
   restart : Bool,
+  confirm : String?,
   dry_run : Bool,
   db : String,
 ) -> @core.Answer {
   let before = @jobs.state(store, id)
-  let changed = if restart {
-    before.status == "lost"
+  let request = @core.Request::Job(
+    if restart {
+      Resume(id~, confirm=None, dry_run=false)
+    } else {
+      Cancel(id~, confirm=None, dry_run=false)
+    },
+  )
+  let target = if restart { "queued" } else { "canceled" }
+  let reason = if restart {
+    "The runner can start immediately."
   } else {
-    before.status is ("running" | "queued" | "lost")
+    "Canceled work cannot resume."
   }
-  let state = if !changed || dry_run {
-    before
-  } else if restart {
-    let result = @jobs.requeue(store, id)
-    spawn(id, db)
-    result
-  } else {
-    @jobs.cancel(store, id)
-  }
-  let json = ToJson::to_json(state)
-  if json is Object(fields) {
-    fields["changed"] = Json::boolean(changed)
-    if changed {
-      if dry_run {
-        fields["status"] = if restart { "queued" } else { "canceled" }
-      }
-      fields["undo"] = Json::null()
-      fields["irreversible"] = if restart {
-        "The runner can start immediately."
-      } else {
-        "Canceled work cannot resume."
-      }
+  fn needed(status : String) -> Bool {
+    if restart {
+      status == "lost"
+    } else {
+      status is ("running" | "queued" | "lost")
     }
   }
-  JobState(state=json.stringify())
+  fn apply(tx : @db.Tx) -> @core.Answer raise {
+    if !current(tx, caller) {
+      return denied(RoleNeeded, request)
+    }
+    let (state, _) = @jobs.snapshot(tx, id)
+    let changed = needed(state.status)
+    if changed {
+      if !dry_run && confirm is None {
+        return @core.Answer::refuse(
+          PlanChanged,
+          "Job state changed.",
+          "Review the job again.",
+        )
+      }
+      tx.execute(
+        "UPDATE jobs SET status=?, runner=CASE WHEN ?='queued' THEN NULL ELSE runner END WHERE id=?",
+        [Text(target), Text(target), Text(id)],
+      )
+    }
+    let (after, _) = @jobs.snapshot(tx, id)
+    if changed && after.status != target {
+      fail("job transition failed")
+    }
+    if changed {
+      tx.change(
+        kind="job",
+        id~,
+        from=Some(Json::string(state.status)),
+        to=Some(Json::string(after.status)),
+      )
+    }
+    record(
+      tx,
+      caller,
+      request,
+      effect_of(
+        id,
+        state.status,
+        after.status,
+        if changed {
+          reason
+        } else {
+          "unchanged"
+        },
+      ),
+    )
+    let json = ToJson::to_json(after)
+    if json is Object(fields) {
+      fields["changed"] = Json::boolean(changed)
+      if changed {
+        fields["undo"] = Json::null()
+        fields["irreversible"] = Json::string(reason)
+      }
+    }
+    JobState(state=json.stringify())
+  }
+  if dry_run || (confirm is None && !needed(before.status)) {
+    return store.write(dry_run~, apply).0
+  }
+  let result = reviewed(
+    store,
+    caller,
+    request,
+    confirm,
+    "dockhand \{named(request)} \{id}",
+    tx => {
+      let (_, snapshot) = @jobs.snapshot(tx, id)
+      "job \{id} from \{snapshot} to \{target}. \{reason}"
+    },
+    apply,
+  )
+  if restart && result is JobState(..) {
+    spawn(id, db)
+  }
+  result
 }
 
 ///|
