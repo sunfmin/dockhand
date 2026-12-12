@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Exercise the installed CLI on a private Unix socket, without a tailnet."""
+import hashlib
 import json
+import plistlib
 import os
 from pathlib import Path
 import shutil
@@ -30,9 +32,77 @@ with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
         r = read("server", "status")
         report(r.returncode != 0 and b"rex server is not running" in r.stderr, True)
 
-    if case == "private-start":
-        # Match the clean account invocation, even when Rex lives outside PATH.
+    if case in ("private-start", "signed-pin"):
         program = Path(shutil.which(exe)).resolve()
+        if case == "signed-pin":
+            source = home / "Rex Server.rex"
+            entry = Path("Contents/MacOS/rex")
+            env["PATH"] = tmp + ":/usr/bin:/bin"
+            if real:
+                assert program.relative_to(program.parents[2]) == entry
+                shutil.copytree(program.parents[2], source, symlinks=True)
+            else:
+                (source / entry.parent).mkdir(parents=True)
+                shutil.copy(program, source / entry)
+                (source / "Contents/Info.plist").write_text("sealed")
+                (home / "codesign").symlink_to(program)
+            link = home / "rex"
+            link.symlink_to(source / entry)
+            def verify(path):
+                return subprocess.run(["codesign", "--verify", "--strict", "-a", os.uname().machine,
+                    '-R=identifier "com.superlogical.rex.server" and anchor apple generic and certificate leaf[subject.OU] = AG92C3PT77',
+                    path], env=env, capture_output=True, timeout=5)
+            def version(path):
+                return subprocess.run([path, "version", "--json"], env=env, capture_output=True, timeout=5)
+            assert verify(link.resolve()).returncode == 0
+            want = json.loads(version(link).stdout)["rex_version"]
+            digest = hashlib.sha256(link.read_bytes()).hexdigest()
+            flat = home / ".local/share/dockhand/bin" / ("rex-" + digest)
+            flat.parent.mkdir(parents=True)
+            flat.write_bytes(link.read_bytes())
+            flat.chmod(0o700)
+            failed = verify(flat)
+            assert failed.returncode and b"invalid Info.plist" in failed.stderr
+            assert version(flat).returncode != 0
+            if real:
+                repo = Path(__file__).resolve().parents[1]
+                subprocess.run(["sh", "-ec", ". scripts/moon-path; moon build --target native cmd/main"],
+                               cwd=repo, check=True, capture_output=True)
+                dockhand = repo / "_build/native/debug/build/cmd/main/main.exe"
+                # Capture the actual unit and refuse bootstrap. Never contact launchd.
+                ctl = home / "launchctl"
+                ctl.write_text("""#!/bin/sh
+[ "$1" != list ] || exit 0
+[ "$1" != bootstrap ] || cp "$3" "$HOME/unit"
+exit 1
+""")
+                ctl.chmod(0o700)
+                def install(*args):
+                    r = subprocess.run([dockhand, "rex", "install", *args], cwd=tmp, env=env,
+                                       capture_output=True, timeout=30)
+                    assert r.returncode == (18 if args else 0), r.stdout
+                    return json.loads(r.stdout)
+                plan = install()["plan_id"]
+                info = source / "Contents/Info.plist"
+                sealed = info.read_bytes()
+                info.write_bytes(sealed + b" ")
+                refused = install("--confirm", plan)
+                assert "codesign" in refused["error"] and tmp not in str(refused)
+                assert not (home / "unit").exists()
+                info.write_bytes(sealed)
+                result = install("--confirm", install()["plan_id"])
+                assert "rolled_back" in result["error"]
+                program = Path(plistlib.loads((home / "unit").read_bytes())["ProgramArguments"][0])
+                assert program == flat.with_suffix(".rex") / entry
+            else:
+                shutil.copytree(source, flat.with_suffix(".rex"))
+                program = flat.with_suffix(".rex") / entry
+            shutil.rmtree(source)
+            assert hashlib.sha256(program.read_bytes()).hexdigest() == digest
+            assert verify(program).returncode == 0
+            assert json.loads(version(program).stdout)["rex_version"] == want
+
+        # Match the clean account invocation, even when Rex lives outside PATH.
         env.update(PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin",
                    DEV_PORT_BASE="30000", DEV_PORT_END="30099", SHELL="/bin/zsh",
                    USER="sample", LOGNAME="sample")
@@ -54,6 +124,8 @@ with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
                         break
                     time.sleep(.05)
                 assert not sock.exists()
+        if case == "signed-pin":
+            report("sealed pin starts without source", "sealed pin starts without source")
         report("private home endpoint", "private home endpoint")
 
     previous = None

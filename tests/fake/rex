@@ -2,6 +2,18 @@
 set -eu
 [ -z "${REX_SERVER-}${DOCKHAND_OPERATOR_TOKEN-}" ] || exit 67
 build=1.0
+if [ "${0##*/}" = codesign ]; then
+    case "$1 $2 $3 $5" in
+      "--verify --strict -a "*com.superlogical.rex.server*AG92C3PT77) ;;
+      *) exit 64 ;;
+    esac
+    if [ "$(cat "${6%/MacOS/rex}/Info.plist" 2>/dev/null)" != sealed ]; then
+        echo 'invalid Info.plist: private' >&2
+        exit 1
+    fi
+    exit 0
+fi
+case "${0##*/}" in rex-*) [ "$(cat "$HOME/os" 2>/dev/null)" = Linux ] || exit 1 ;; esac
 if [ "$*" = "version --json" ]; then printf '{"rex_version":"%s"}\n' "$build"; exit; fi
 cd "$HOME"
 socket="$HOME/Library/Application Support/rex/server.sock"

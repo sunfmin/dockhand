@@ -230,6 +230,7 @@ run = ["tests/rex-contract", "tests/fake/rex"]
 real = ["tests/rex-contract", "rex"]
 needs = "Rex on PATH and an isolated temporary home with Unix sockets"
 version = ["rex", "version"]
+inputs = ["service/rex*.mbt", "service/manager.mbt", "service/user_script.mbt", "service/mac.mbt", "tests/contract_result.py"]
 faults = ["missing"]
 
 [[standin.case]]
@@ -243,9 +244,26 @@ ready = ["/bin/sh", "-c", 'test "$(uname -s)" = Darwin']
 needs = "macOS for the standard account socket path"
 
 [[standin.case]]
+name = "regression-signed-pin"
+args = ["signed-pin"]
+ready = ["/bin/sh", "-c", 'test "$(uname -s)" = Darwin']
+needs = "Signed Rex Server bundle on macOS and the repository MoonBit toolchain"
+
+[[standin.case]]
 name = "no-autostart"
 args = ["missing"]
 fault = "missing"
+
+[[promise]]
+name = "rex-signed-pin"
+says = "Pin the entire signed Rex Server bundle on macOS."
+source = "docs/adr/0012-rex.md:17"
+check = [
+  "contract rex",
+  "test Rex bypasses a broken flat copy and migrates only its exact legacy unit",
+  "test Rex refuses broken seals escaping links and changed pins before stopping",
+  "test Rex rolls back a failed upgrade and leaves a socket winner untouched",
+]
 
 [[promise]]
 name = "rex-interruption"

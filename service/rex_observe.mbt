@@ -32,9 +32,12 @@ async fn rex_read(program : String, args : Array[String]) -> String {
 }
 
 ///|
-async fn rex_json(args : Array[String]) -> Json {
+async fn Manager::rex_json(self : Manager, args : Array[String]) -> Json {
   @json.parse(
-    rex_read("rex", ["--autostart=false", "--timeout", "1s", ..args, "--json"]),
+    rex_read(
+      self.rex_cli,
+      ["--autostart=false", "--timeout", "1s", ..args, "--json"],
+    ),
   )
 }
 
@@ -99,7 +102,8 @@ async fn Manager::observe_rex(
 ) -> @core.RexView {
   let status = match initial {
     Some(result) => result
-    None => inspect_local("rex", rex_status_args, distinguish_absence=true)
+    None =>
+      inspect_local(self.rex_cli, rex_status_args, distinguish_absence=true)
   }
   let (_, process) = @network.rex_status(status)
   let pid = process.unwrap_or(0)
@@ -197,8 +201,8 @@ async fn Manager::observe_rex(
     },
   }
   try {
-    let sessions = @core.rex_ids(rex_json(["ls"]), count.to_int())
-    guard rex_json(["client", "ls"]) is { "clients": Array(clients), .. } else {
+    let sessions = @core.rex_ids(self.rex_json(["ls"]), count.to_int())
+    guard self.rex_json(["client", "ls"]) is { "clients": Array(clients), .. } else {
       return server
     }
     let cli = clients.any(c => c is { "info": { "kind": "cli", .. }, .. })
@@ -207,7 +211,7 @@ async fn Manager::observe_rex(
       rex_read("ps", ["-ax", "-o", "pid=,ppid=,comm="]),
       pid,
     )
-    guard rex_json(["server", "status"])
+    guard self.rex_json(["server", "status"])
       is { "instance_id": String(same), "session_count": Number(n, ..), .. } &&
       same == instance &&
       n == count else {
@@ -239,7 +243,9 @@ async fn Manager::rex_logs(self : Manager, v : @core.RexView) -> Json {
     if @fs.exists(path) && @fs.kind(path, follow_symlink=false) == Regular {
       inspect_local("tail", ["-n", "40", path])
     } else {
-      inspect_local("rex", ["--autostart=false", "server", "logs", "-n", "40"])
+      inspect_local(self.rex_cli, [
+        "--autostart=false", "server", "logs", "-n", "40",
+      ])
     }
   }
   guard result is Ok(text) else { return Json::null() }

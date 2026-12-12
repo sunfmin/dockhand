@@ -39,6 +39,17 @@ fn rex_failed(reason : String) -> @core.Answer {
 }
 
 ///|
+fn rex_build_error(error : Error, role : String) -> @core.Answer {
+  rex_failed(
+    if error is BadSignature {
+      "Rex \{role} failed codesign --verify --strict. Check the signed Info.plist, resources, native architecture and Rex Server team AG92C3PT77."
+    } else {
+      "Rex \{role} unavailable or changed. Check the digest and restore the matching build on PATH. On macOS keep the complete signed bundle."
+    },
+  )
+}
+
+///|
 async fn rex(
   store : @db.Store,
   caller : @core.Caller,
@@ -54,11 +65,22 @@ async fn rex(
   let lock = if confirm is Some(_) { Some(account_lock(m.home)) } else { None }
   defer (if lock is Some(f) { f.close() })
   let (old, cursor) = store.read(tx => (rex_intent(tx), tx.cursor()))
+  let reading = verb is ("ls" | "inspect")
+  let recovering = old.pending != ""
+  let current = if old.pin != "" { old.pin } else { old.pending }
+  let prior = if m.mac || !reading {
+    let role = if old.pin == "" { "candidate" } else { "rollback pin" }
+    Some(m.rex_build(current, pending=old.pin == "")) catch {
+      e => return rex_build_error(e, role)
+    }
+  } else {
+    None
+  }
+  let mut m = if m.mac { { ..m, rex_cli: prior.unwrap().path, } } else { m }
   let mut v = m.observe_rex() catch {
     _ => return rex_failed("Malformed Rex observation.")
   }
   let unit = @fs.exists(m.path)
-  let reading = verb is ("ls" | "inspect")
   if reading {
     let info : Map[String, Json] = {
       "rex": Json::string(verb),
@@ -85,7 +107,11 @@ async fn rex(
         Json::boolean(v.busy())
       }
       info["log_levels"] = m.rex_logs(v)
-      info["cli_version"] = Json::string(rex_version("rex") catch { _ => "" })
+      info["cli_version"] = Json::string(
+        rex_version(m.rex_cli) catch {
+          _ => ""
+        },
+      )
     }
     return report(Json::object(info))
   }
@@ -115,7 +141,11 @@ async fn rex(
     ""
   }
   let owned = old.pin != "" && file == m.rex_unit(old.pin)
-  if (unit && !owned && !(old.pending != "" && file == m.rex_unit(old.pending))) ||
+  let known = [old.pin, old.pending].any(h => {
+    h != "" &&
+    (file == m.rex_unit(h) || (m.mac && file == m.rex_unit(h, legacy=true)))
+  })
+  if (unit && !known) ||
     (v.manager == REX_LABEL && old.pin == "" && old.pending == "") ||
     (v.host != "" && old.host != "" && old.host != v.host) ||
     (v.node != "" && old.node != "" && old.node != v.node) {
@@ -140,26 +170,25 @@ async fn rex(
       "The account holder must complete Rex network login or approval.",
     )
   }
-  let recovering = old.pending != ""
-  let source = if (recovering && !@fs.exists(m.pin(old.pending))) ||
-    (!recovering && (verb == "upgrade" || old.pin == "")) {
-    executable("rex").unwrap_or("")
+  let wanted = if recovering {
+    old.pending
+  } else if verb == "upgrade" {
+    ""
   } else {
-    m.pin(if recovering { old.pending } else { old.pin })
+    current
   }
-  let (hash, version) = try {
-    if old.pin != "" {
-      m.check_pin(old.pin) |> ignore
+  let previous = prior.unwrap()
+  let build = if wanted == current {
+    previous
+  } else {
+    m.rex_build(wanted, pending=recovering) catch {
+      e => return rex_build_error(e, "candidate")
     }
-    (digest(@fs.read_binary(source)), rex_version(source))
-  } catch {
-    _ => return rex_failed("Candidate or rollback executable unavailable.")
   }
-  if recovering && hash != old.pending {
-    return rex_failed("Restore the previously reviewed candidate on PATH.")
-  }
+  let { hash, version, .. } = build
   let changed = verb == "restart" ||
     !owned ||
+    (m.mac && previous.path != m.pin(hash)) ||
     old.pending != "" ||
     old.pin != hash ||
     v.manager != REX_LABEL ||
@@ -240,11 +269,19 @@ async fn rex(
   guard !dry_run && changed && answer is Report(..) && confirm is Some(ticket) else {
     return answer
   }
+  let mut staging = true
   let mut stopped = false
   let mut backup = ""
   let mut after = v
   let outcome = try {
-    m.stage_rex(hash, source, version)
+    m.stage_rex(build, ticket)
+    if old.pin != "" && hash != old.pin {
+      m.stage_rex(previous, ticket)
+    }
+    if m.mac {
+      m = { ..m, rex_cli: m.pin(previous.hash), }
+    }
+    staging = false
     if recovering &&
       file == m.rex_unit(hash) &&
       v.replaces(expected, REX_LABEL, version) {
@@ -298,6 +335,11 @@ async fn rex(
   })
   |> ignore
   if !success {
+    if staging && m.mac {
+      return rex_failed(
+        "Rex pin verification failed (\{outcome}). Check codesign --verify --strict, bundle resources and SHA-256 before retrying.",
+      )
+    }
     return rex_failed("Rex transition failed (\{outcome}).")
   }
   fields["result"] = Json::string(outcome)
