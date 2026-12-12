@@ -15,6 +15,7 @@ enum Command {
   Network
   Rex
   Service
+  RelayHost
   Relay
   Incidents
   Changes
@@ -196,6 +197,7 @@ impl @help.Command for Command with fn help(self) {
           #|Answers {"incidents":[{"id":"1","object":"rex","action":"status","opened":100,"resolved":null,"job":"3","reason":"timeout"}],"cursor":"4"}. Times are Unix ms. A null resolution means paused. Follow with changes --kind incident --since 4 --follow. After cursor_expired read incidents again.
         ),
       )
+    RelayHost => host_help()
     Relay => relay_help()
     Mac => mac_help()
     Rex => rex_help()
@@ -527,6 +529,7 @@ fn manual() -> @help.Help[Command] {
       Network,
       Rex,
       Service,
+      RelayHost,
       Relay,
       Incidents,
       Changes,
@@ -666,6 +669,36 @@ async fn main {
             @core.Answer::usage("Use inspect HOST or inspect --incident ID."),
           )
       }
+    Run(RelayHost, args) => {
+      let evidence = match given(args, "evidence") {
+        None => None
+        Some(file) =>
+          match @service.read_input(file) {
+            Err(answer) => return finish(answer)
+            Ok(data) => Some(data.stringify())
+          }
+      }
+      finish(
+        carry(
+          RelayHost({
+            verb: value(args, "verb"),
+            site: {
+              provider: value(args, "provider"),
+              public_ip: value(args, "public"),
+              peer: value(args, "peer"),
+              region: value(args, "region"),
+              instance: value(args, "instance"),
+            },
+            port: value(args, "port"),
+            source: value(args, "source"),
+            evidence,
+            confirm: given(args, "confirm"),
+            dry_run: flag(args, "dry-run"),
+          }),
+          args,
+        ),
+      )
+    }
     Run(Relay, args) =>
       finish(
         carry(

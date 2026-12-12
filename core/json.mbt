@@ -42,6 +42,21 @@ fn payload(self : Request) -> Map[String, Json] {
     Incidents(id=None) => { "command": "incidents" }
     Incidents(id=Some(id)) =>
       { "command": "inspect", "incident": Json::string(id) }
+    RelayHost(h) =>
+      {
+        "command": "relay-host",
+        "verb": Json::string(h.verb),
+        "provider": Json::string(h.site.provider),
+        "public": Json::string(h.site.public_ip),
+        "peer": Json::string(h.site.peer),
+        "region": Json::string(h.site.region),
+        "instance": Json::string(h.site.instance),
+        "source": Json::string(h.source),
+        "port": Json::string(h.port),
+        "evidence": h.evidence.map(parsed).unwrap_or(Json::null()),
+        "confirm": optional_json(h.confirm),
+        "dry_run": Json::boolean(h.dry_run),
+      }
     Relay(verb~, route~, confirm~, dry_run~) =>
       {
         "command": "relay",
@@ -271,6 +286,29 @@ fn decode(object : Map[String, Json]) -> Request raise {
     "incidents" => Incidents(id=None)
     "inspect" if object.get("incident") is Some(String(id)) =>
       Incidents(id=Some(id))
+    "relay-host" if object.get("verb") is Some(String(verb)) => {
+      fn arg(key) -> String raise {
+        optional_from(object.get(key)).unwrap_or("")
+      }
+      RelayHost({
+        verb,
+        site: {
+          provider: arg("provider"),
+          public_ip: arg("public"),
+          peer: arg("peer"),
+          region: arg("region"),
+          instance: arg("instance"),
+        },
+        port: arg("port"),
+        source: arg("source"),
+        evidence: match object.get("evidence") {
+          None | Some(Null) => None
+          Some(data) => Some(data.stringify())
+        },
+        confirm: optional_from(object.get("confirm")),
+        dry_run: object.get("dry_run") is Some(True),
+      })
+    }
     "relay" if object.get("verb") is Some(String(verb)) &&
       object.get("route") is Some(data) =>
       Relay(
@@ -653,6 +691,7 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
   if object.get("kind") is Some(String("dockhand.backup")) ||
     object.contains("verified") ||
     object.contains("incidents") ||
+    object.contains("relay_host") ||
     object.contains("relay") ||
     object.contains("mac") ||
     (object.contains("rows") && object.contains("summary")) ||

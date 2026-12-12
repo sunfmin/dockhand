@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+if [ "$1" = get ]; then
+  [ "$*" = 'get tencentcloud --json' ] || exit 64
+  echo '{"fields":{"TENCENTCLOUD_SECRET_ID":"test","TENCENTCLOUD_SECRET_KEY":"private"}}'
+  exit
+fi
+[ "$HOME" != "$PWD" ] && [ "$TENCENTCLOUD_SECRET_ID" = test ] && [ "$TENCENTCLOUD_SECRET_KEY" = private ] && [ -z "${TENCENTCLOUD_TOKEN:-}" ] || exit 64
+echo "$*" >> calls
+[ "$1 $3 $4" = "lighthouse --region ap-test" ] || exit 64
+case "$2" in
+  DescribeInstances)
+    [ "$5 $6" = '--InstanceIds ["lhins-test"]' ] || exit 64
+    echo '{"InstanceSet":[{"InstanceId":"lhins-test","PublicAddresses":["11.0.0.1"],"PrivateAddresses":["10.0.0.1"],"InternetAccessible":{"InternetMaxBandwidthOut":30},"ExpiredTime":"2030-01-01T00:00:00Z","Private":"private"}]}' ;;
+  DescribeInstancesTrafficPackages)
+    [ ! -f offline ] || exit 1
+    echo '{"InstanceTrafficPackageSet":[{"InstanceId":"lhins-test","TrafficPackageSet":[{"TrafficUsed":7,"TrafficPackageRemaining":0,"Private":"private"}]}]}' ;;
+  DescribeFirewallRules)
+    [ "$5 $6 $7 $8" = '--InstanceId lhins-test --Limit 100' ] || exit 64
+    version=7
+    [ ! -f drift ] || version=8
+    row='{"Protocol":"TCP","Port":"22,8443","CidrBlock":"0.0.0.0/0","Action":"ACCEPT"}'
+    count=1
+    if [ -f added ]; then row="$row,$(/bin/cat added)"; count=2; version=8; fi
+    if [ -f deny ]; then row=$row',{"Protocol":"ALL","Port":"ALL","CidrBlock":"0.0.0.0/0","Action":"DROP"}'; count=3; fi
+    printf '{"FirewallRuleSet":[%s],"TotalCount":%s,"FirewallVersion":%s}\n' "$row" "$count" "$version" ;;
+  CreateFirewallRules)
+    [ ! -f failed ] || exit 1
+    [ "$5 $6 $7 $8 $9" = '--InstanceId lhins-test --FirewallVersion 7 --FirewallRules' ] || exit 64
+    [ "${10}" = '[{"Protocol":"UDP","Port":"41000","CidrBlock":"11.0.0.3/32","Action":"ACCEPT"}]' ] || exit 64
+    echo '{"Protocol":"UDP","Port":"41000","CidrBlock":"11.0.0.3/32","Action":"ACCEPT"}' > added
+    exit 1 ;;
+  *) exit 64 ;;
+esac

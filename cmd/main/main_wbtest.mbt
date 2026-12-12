@@ -592,6 +592,14 @@ async test "all served commands authenticate and enforce roles on decoded reques
         "/preflight" => ["preview", "--dry-run"]
         "/rex/ls" | "/rex/inspect" => []
         p if p.has_prefix("/rex/") => ["--dry-run"]
+        "/relay-host/init" =>
+          [
+            "--provider", "manual", "--peer", "other", "--public", "11.0.0.1", "--dry-run",
+          ]
+        "/relay-host/retire" => ["--dry-run"]
+        "/relay-host/firewall" =>
+          ["41000", "--source", "11.0.0.3/32", "--dry-run"]
+        "/relay-host/replace" => ["41000", "--evidence", replay]
         "/relay/inspect" => ["derp"]
         "/relay/deploy" =>
           [
@@ -622,6 +630,12 @@ async test "all served commands authenticate and enforce roles on decoded reques
       assert_true(
         code == 0 ||
         code == 15 ||
+        (
+          path.has_prefix("/relay-host/") &&
+          code == 18 &&
+          field(@json.parse(out), "error") ==
+          "Run dockhand relay-host init first."
+        ) ||
         (path.has_prefix("/relay/") && (code == 18 || code == 28)) ||
         (code == 18 && path is ("/mac/check" | "/mac/profile" | "/mac/apply")) ||
         (
@@ -666,7 +680,8 @@ async test "all served commands authenticate and enforce roles on decoded reques
           msg=path,
         )
       }
-      if path.has_prefix("/mac/") ||
+      if path.has_prefix("/relay-host/") ||
+        path.has_prefix("/mac/") ||
         path.has_prefix("/rex/") ||
         path
         is ("/operator/issue"
@@ -1170,7 +1185,7 @@ async test "concurrent first opens create one store and issue one credential" {
   assert_eq(field(first, "cursor"), "1")
   assert_false(first.stringify().contains("op_"))
   guard first is Object(fields) else { fail("no store") }
-  assert_eq(fields.get("version"), Some(8))
+  assert_eq(fields.get("version"), Some(9))
   let (code, answer) = ran(
     [..here, "operator", "issue", "--operator", "ops", "--role", "owner"],
   )

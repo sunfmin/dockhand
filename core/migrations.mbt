@@ -103,4 +103,5 @@ pub let migrations : Array[String] = [
     #|);
     #|INSERT INTO relay VALUES(1,0,'[]','');
   ),
+  "ALTER TABLE relay ADD COLUMN site TEXT NOT NULL DEFAULT '';",
 ]
