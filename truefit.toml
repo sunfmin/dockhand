@@ -189,3 +189,15 @@ name = "local-authority"
 says = "The store owns the schedule and every approval."
 source = "docs/adr/0009-local-scheduler.md:3"
 check = ["test served service plans reject another credential and stale approval", "test concurrent boots isolate a third failure and reverify only an approved recovery"]
+
+[[promise]]
+name = "mac-preserve-access"
+says = "Setup never stops a daemon or takes over a remote session."
+source = "docs/adr/0010-mac-acceptance.md:7"
+check = ["test Hexnode bootstrap resumes without taking over remote access"]
+
+[[promise]]
+name = "mac-live-grant"
+says = "Only a matching live grant satisfies Full Disk Access."
+source = "docs/adr/0010-mac-acceptance.md:13"
+check = ["test Mac acceptance requires live screen grants and the current daemon requirement"]

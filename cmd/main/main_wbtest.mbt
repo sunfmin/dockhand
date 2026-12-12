@@ -574,6 +574,8 @@ async test "all served commands authenticate and enforce roles on decoded reques
         "/unenroll" => ["net-a/self", "--reason", "retire", "--dry-run"]
         "/environment" => ["ana"]
         "/inspect" => ["net-a/self"]
+        "/mac/bootstrap" | "/mac/check" => ["desk"]
+        "/mac/apply" => ["desk", "--dry-run"]
         "/network/diagnose" => ["desk"]
         "/network/replay" => [replay]
         "/verify" => [archive]
@@ -601,6 +603,7 @@ async test "all served commands authenticate and enforce roles on decoded reques
       assert_true(
         code == 0 ||
         code == 15 ||
+        (code == 18 && path is ("/mac/check" | "/mac/profile" | "/mac/apply")) ||
         (
           code == 2 &&
           path
@@ -638,7 +641,8 @@ async test "all served commands authenticate and enforce roles on decoded reques
           msg=path,
         )
       }
-      if path
+      if path.has_prefix("/mac/") ||
+        path
         is ("/operator/issue"
         | "/operator/revoke"
         | "/enroll"

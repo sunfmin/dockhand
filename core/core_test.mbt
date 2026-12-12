@@ -420,3 +420,27 @@ test "only owners review service writes and typed reports survive transport" {
     assert_eq(@core.streak(previous, true), 0)
   }
 }
+
+///|
+test "Mac requests share strict labels and owner review across transports" {
+  for verb in ["bootstrap", "check", "profile", "apply"] {
+    let dry_run = verb == "apply"
+    let name = if verb == "profile" { None } else { Some("desk-2") }
+    let request = @core.Request::Mac(verb~, name~, confirm=None, dry_run~)
+    assert_eq(round_trip(request), request)
+    assert_eq(@core.validate(request), None)
+    assert_eq(request.rule(), (Owner, dry_run))
+    assert_eq(request.preview(), dry_run)
+  }
+  for
+    name in [
+      "", "-a", "b-", "UP", "a b", "$(id)", "x\ny", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    ] {
+    assert_true(
+      @core.validate(
+        Mac(verb="bootstrap", name=Some(name), confirm=None, dry_run=false),
+      )
+      is Some(_),
+    )
+  }
+}

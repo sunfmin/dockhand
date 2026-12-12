@@ -1,0 +1,65 @@
+#!/bin/bash
+# State belongs to the private test home. Reject every unmodeled call.
+set -eu
+cd "$HOME"
+tool=${0##*/}
+echo "$tool $*" >> calls
+[[ -z ${DOCKHAND_OPERATOR_TOKEN:-} ]] || exit 65
+write() { echo "$tool $*" >> writes; }
+case "$tool $*" in
+  'uname -s') echo Darwin ;;
+  'stat /Applications/Tailscale.app') [[ -f desktop ]] ;;
+  'id -Gn') echo staff ;;
+  'id -u') if [[ -f user ]]; then echo 501; else echo 0; fi ;;
+  'scutil --get '*) cat "$2" ;;
+  'scutil --set '*)
+    write "$@"; echo "$3" > "$2"
+    if [[ -f interrupt ]]; then sleep 1; fi ;;
+  'defaults read '*) cat "$3" ;;
+  'defaults write '*) write "$@"; if [[ $5 == true ]]; then echo 1; else echo 0; fi > "$3" ;;
+  'pmset -g') cat power ;;
+  'pmset -a '*)
+    write "$@"
+    [[ ! -f fail ]] || exit 1
+    shift
+    while (( $# )); do echo "$1 $2"; shift 2; done > power ;;
+  'launchctl print system/com.tailscale.tailscaled')
+    [[ -f boot ]] || exit 113
+    echo ' state = running'
+    echo ' program = /usr/local/bin/tailscaled' ;;
+  'launchctl print system/com.apple.screensharing') [[ -f screen ]] || exit 113 ;;
+  'launchctl print gui/'*'/org.dockhand.scheduler') [[ -f agent ]] && echo ' state = running' ;;
+  'launchctl enable system/com.tailscale.tailscaled'|'launchctl enable system/com.apple.screensharing') write "$@" ;;
+  'launchctl bootstrap system /Library/LaunchDaemons/com.tailscale.tailscaled.plist') write "$@"; touch boot ;;
+  'launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist') write "$@"; touch screen ;;
+  'plutil -extract Label raw -o - /Library/LaunchDaemons/com.tailscale.tailscaled.plist') [[ -f staged ]] && echo com.tailscale.tailscaled ;;
+  'plutil -extract RunAtLoad raw -o - /Library/LaunchDaemons/com.tailscale.tailscaled.plist') echo true ;;
+  'plutil -extract BackendState raw -o - -') grep -q '"BackendState":"Running"' && echo Running ;;
+  'plutil -extract RunSSH raw -o - -') grep -q '"RunSSH":true' && echo true ;;
+  'tailscale status --json')
+    if [[ -f login ]]; then
+      echo '{"BackendState":"Running","CurrentTailnet":{"StableID":"net-a"},"Self":{"ID":"self","HostName":"desk","Online":true},"Peer":{}}'
+    else
+      echo '{"BackendState":"NeedsLogin","Self":null,"Peer":null}'
+    fi ;;
+  'tailscale debug prefs') [[ -f ssh_enabled ]] && echo '{"RunSSH":true,"private":"do-not-emit"}' ;;
+  'socketfilterfw --getglobalstate') [[ -f firewall ]] && echo 'Firewall is enabled. (State = 1)' ;;
+  'socketfilterfw --getstealthmode') echo 'Firewall stealth mode is enabled' ;;
+  'socketfilterfw --listapps') [[ -f allow ]] && printf '1 : /usr/local/bin/tailscaled\n (Allow incoming connections)\n' ;;
+  'socketfilterfw --add /usr/local/bin/tailscaled') write "$@" ;;
+  'socketfilterfw --unblockapp /usr/local/bin/tailscaled') write "$@"; touch allow ;;
+  'profiles status -type enrollment') [[ -f mdm ]] && echo 'MDM enrollment: Yes (User Approved)' ;;
+  'codesign --verify /usr/local/bin/tailscaled') [[ ! -f invalid ]] ;;
+  'codesign -dr - /usr/local/bin/tailscaled') echo "# designated => $(cat signature)" ;;
+  'csreq -r- -b /dev/stdout')
+    if [[ $(cat) == 'identifier "test" and anchor apple' ]]; then printf '\372\336\014\000\001'; else printf '\372\336\014\000\002'; fi ;;
+  'sqlite3 -readonly -init /dev/null /Library/Application Support/com.apple.TCC/TCC.db SELECT count(*) FROM access WHERE auth_value=2 AND '*)
+    [[ ! -f denied ]] || exit 1
+    case "$5" in
+      *SystemPolicyAllFiles*"/usr/local/bin/tailscaled"*"X'fade0c00"*) grep -q "$(cat grant)" <<<"$5" && echo 1 ;;
+      *ScreenCapture*com.apple.screensharing.agent*) [[ -f recording ]] && echo 1 ;;
+      *PostEvent*com.apple.screensharing.agent*) [[ -f control ]] && echo 1 ;;
+      *) exit 64 ;;
+    esac ;;
+  *) echo "$tool $*" >> unexpected; exit 64 ;;
+esac

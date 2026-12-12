@@ -12,6 +12,7 @@ pub(all) enum Request {
   Environment(user~ : String)
   Manage(Change)
   Incidents(id~ : String?)
+  Mac(verb~ : String, name~ : String?, confirm~ : String?, dry_run~ : Bool)
   Service(verb~ : String, id~ : String?, confirm~ : String?, dry_run~ : Bool)
   Diagnose(peer~ : String, side~ : String, relay_port~ : Int32?)
   Replay(observations~ : String)
@@ -176,7 +177,8 @@ pub fn Request::rule(self : Request) -> (Role, Bool) {
     Doctor | Diagnose(..) | Replay(..) | Inventory(..) | Changes(..) =>
       (Viewer, false)
     Incidents(..) | Service(verb="status" | "check", ..) => (Viewer, false)
-    Service(..) => (Owner, true)
+    Mac(verb="apply", ..) | Service(..) => (Owner, true)
+    Mac(..) => (Owner, false)
     Manage(_) => (Admin, true)
     Environment(..) => (User, false)
     Db(Export) | Backup(..) | Verify(..) => (Owner, false)
@@ -696,6 +698,7 @@ pub fn Answer::exit_code(
 pub fn Request::preview(self : Request) -> Bool {
   match self {
     Restore(dry_run~, ..)
+    | Mac(dry_run~, ..)
     | Service(dry_run~, ..)
     | Manage({ dry_run, .. })
     | Preflight(dry_run~, ..)
@@ -732,6 +735,31 @@ pub fn validate(request : Request) -> Answer? {
     Restore(confirm=Some(id), ..) | Backup(rollback=Some(id), ..) if !identifier(
         id,
       ) => Some(Answer::usage("Use the ID from the restore answer."))
+    Mac(verb~, name~, confirm~, dry_run~) => {
+      let valid = match (verb, name) {
+        ("profile", None) => true
+        ("bootstrap" | "apply" | "check", Some(label)) =>
+          label != "" &&
+          label.length() <= 63 &&
+          !label.has_prefix("-") &&
+          !label.has_suffix("-") &&
+          label.iter().all(c => c is ('a'..<='z' | '0'..<='9' | '-'))
+        _ => false
+      }
+      if valid &&
+        (verb == "apply" || (!dry_run && confirm is None)) &&
+        (confirm is None || (!dry_run && identifier(confirm.unwrap()))) {
+        None
+      } else {
+        Some(
+          Answer::refuse(
+            Usage,
+            "Invalid Mac operation, name or review options.",
+            "Run dockhand mac --help. Try dockhand mac check desk or dockhand mac profile.",
+          ),
+        )
+      }
+    }
     Manage(change) => change.invalid()
     Incidents(id=Some(id)) if !incident_id(id) =>
       Some(Answer::usage("Use an ID from dockhand incidents."))
