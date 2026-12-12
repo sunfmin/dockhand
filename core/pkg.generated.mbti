@@ -175,7 +175,7 @@ pub(all) struct HostOp {
   confirm : String?
   dry_run : Bool
 }
-pub fn HostOp::firewall(Self, @json.Json) -> (String, Int32)
+pub fn HostOp::firewall(Self, @json.Json, exact? : Bool) -> (String, Int32)
 
 #derive(Eq, @debug.Debug)
 pub(all) enum JobVerb {

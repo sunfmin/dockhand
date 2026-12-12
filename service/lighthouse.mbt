@@ -77,8 +77,15 @@ async fn capacity(site : @core.RelaySite, cursor : String) -> @core.Answer {
 }
 
 ///|
-async fn policy(site : @core.RelaySite, h : @core.HostOp) -> (String, Int32) {
-  h.firewall(lighthouse(site, "DescribeFirewallRules", ["--Limit", "100"]))
+async fn policy(
+  site : @core.RelaySite,
+  h : @core.HostOp,
+  exact~ : Bool = false,
+) -> (String, Int32) {
+  h.firewall(
+    lighthouse(site, "DescribeFirewallRules", ["--Limit", "100"]),
+    exact~,
+  )
 }
 
 ///|
@@ -139,33 +146,18 @@ async fn firewall(
     fields["undo"] = Json::null()
     fields["irreversible"] = "Exposure cannot be undone. Rule removal needs separate owner authorization."
   }
-  let effect = Json::object(fields)
-  let request = @core.Request::RelayHost({ ..h, confirm: None, dry_run: false, })
-  let answer = reviewed(
+  let answer = review_host(
     store,
     caller,
-    request,
-    h.confirm,
+    h,
+    revision,
     "dockhand relay-host firewall \{h.port} --source \{h.source}",
-    tx => {
-      if relays(tx).revision == revision {
-        effect.stringify()
-      } else {
-        "changed"
-      }
+    changed,
+    Json::object(fields),
+    _ => {
+      "object": Json::string(h.port),
+      "verification": Json::string(status),
     },
-    tx => {
-      if relays(tx).revision != revision {
-        return host_error("Listener changed.")
-      }
-      record(tx, caller, request, {
-        "object": Json::string(h.port),
-        "verification": Json::string(status),
-      })
-      report(effect)
-    },
-    dry_run=h.dry_run,
-    direct=!changed,
   )
   if h.confirm is None || !changed || !(answer is Report(..)) {
     return answer
@@ -178,11 +170,11 @@ async fn firewall(
     Json::array([rule]).stringify(),
   ])
   |> ignore
-  let (observed, now) = policy(site, h)
+  let (observed, now) = policy(site, h, exact=true)
   let verified = observed == "present" && now == version + 1
   fields["status"] = if verified { "verified" } else { "unverified" }
   store.write(dry_run=false, tx => {
-    record(tx, caller, request, Json::object(fields))
+    record(tx, caller, RelayHost(h), Json::object(fields))
   })
   |> ignore
   if verified {

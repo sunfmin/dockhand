@@ -286,3 +286,9 @@ name = "relay-replacement"
 says = "Keep the old relay available until both directions carry payload through the candidate."
 source = "docs/adr/0014-relay-host.md:13"
 check = ["test a failed candidate trial preserves the old relay and requires both payload directions"]
+
+[[promise]]
+name = "relay-retirement"
+says = "Retirement detaches onboarding intent only."
+source = "docs/adr/0014-relay-host.md:13"
+check = ["test migration and retirement preserve system Rex and DERP listener intent"]

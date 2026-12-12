@@ -41,6 +41,13 @@ test "firewall range, source and snapshot validation fail closed" {
       }).0,
       want,
     )
+    assert_true(
+      op.firewall(
+        { "TotalCount": 1, "FirewallVersion": 9, "FirewallRuleSet": [rule] },
+        exact=true,
+      ).0 !=
+      "present",
+    )
     assert_eq(
       op.firewall({
         "TotalCount": 2,

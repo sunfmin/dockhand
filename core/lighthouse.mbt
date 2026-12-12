@@ -24,6 +24,15 @@ fn reading(item : Json, key : String) -> Json {
 }
 
 ///|
+fn label_of(item : Json, key : String) -> Json {
+  if item is Object(fields) && fields.get(key) is Some(String(s)) && s != "" {
+    Json::string(s)
+  } else {
+    "unknown"
+  }
+}
+
+///|
 pub fn RelaySite::capacity(
   s : RelaySite,
   info : Json,
@@ -46,16 +55,8 @@ pub fn RelaySite::capacity(
           "total_bytes": reading(row, "TrafficPackageTotal"),
           "remaining_bytes": reading(row, "TrafficPackageRemaining"),
           "overflow_bytes": reading(row, "TrafficOverflow"),
-          "start": if row is { "StartTime": String(t), .. } {
-            Json::string(t)
-          } else {
-            "unknown"
-          },
-          "end": if row is { "EndTime": String(t), .. } {
-            Json::string(t)
-          } else {
-            "unknown"
-          },
+          "start": label_of(row, "StartTime"),
+          "end": label_of(row, "EndTime"),
         }
         data
       }),
@@ -67,16 +68,8 @@ pub fn RelaySite::capacity(
     "relay_host": "capacity",
     "provider": Json::string(s.provider),
     "traffic": packages,
-    "expires": if info is { "ExpiredTime": String(t), .. } && t != "" {
-      Json::string(t)
-    } else {
-      "unknown"
-    },
-    "renewal": if info is { "RenewFlag": String(flag), .. } {
-      Json::string(flag)
-    } else {
-      "unknown"
-    },
+    "expires": label_of(info, "ExpiredTime"),
+    "renewal": label_of(info, "RenewFlag"),
     "bandwidth_mbps": if info is { "InternetAccessible": net, .. } {
       reading(net, "InternetMaxBandwidthOut")
     } else {
@@ -126,7 +119,11 @@ fn includes_port(ports : String, port : Int32) -> Bool? {
 ///|
 /// Require the entire snapshot. Never widen a narrower source, rely on
 /// rule order, or overlook a deny after an apparent match.
-pub fn HostOp::firewall(h : HostOp, data : Json) -> (String, Int32) {
+pub fn HostOp::firewall(
+  h : HostOp,
+  data : Json,
+  exact~ : Bool = false,
+) -> (String, Int32) {
   let unknown = ("unknown", 0)
   guard data
     is {
@@ -168,7 +165,9 @@ pub fn HostOp::firewall(h : HostOp, data : Json) -> (String, Int32) {
     if action != "ACCEPT" || (source != h.source && source != "0.0.0.0/0") {
       return ("conflict", v.to_int())
     }
-    result = "present"
+    if !exact || (proto == "UDP" && ports == h.port && source == h.source) {
+      result = "present"
+    }
   }
   (result, v.to_int())
 }

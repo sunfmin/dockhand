@@ -46,11 +46,7 @@ fn payload(self : Request) -> Map[String, Json] {
       {
         "command": "relay-host",
         "verb": Json::string(h.verb),
-        "provider": Json::string(h.site.provider),
-        "public": Json::string(h.site.public_ip),
-        "peer": Json::string(h.site.peer),
-        "region": Json::string(h.site.region),
-        "instance": Json::string(h.site.instance),
+        "site": ToJson::to_json(h.site),
         "source": Json::string(h.source),
         "port": Json::string(h.port),
         "evidence": h.evidence.map(parsed).unwrap_or(Json::null()),
@@ -292,13 +288,13 @@ fn decode(object : Map[String, Json]) -> Request raise {
       }
       RelayHost({
         verb,
-        site: {
-          provider: arg("provider"),
-          public_ip: arg("public"),
-          peer: arg("peer"),
-          region: arg("region"),
-          instance: arg("instance"),
-        },
+        site: optional_from(object.get("site")).unwrap_or({
+          provider: "",
+          public_ip: "",
+          peer: "",
+          region: "",
+          instance: "",
+        }),
         port: arg("port"),
         source: arg("source"),
         evidence: match object.get("evidence") {

@@ -157,10 +157,7 @@ async test "Lighthouse capacity isolates optokens and preserves unknown readings
       invoke(exe, env, ["relay-host", "capacity"])
     }
     assert_true(read() is { "expires": "unknown", "traffic": "unknown", .. })
-    let fake = @fs.read_text("tests/fake/lighthouse")
-    for tool in ["optokens", "tccli"] {
-      @fs.write_text(root + "/" + tool, fake, permission=0o700)
-    }
+    cloud_tools(root)
     let got = read()
     assert_true(
       got
@@ -179,8 +176,8 @@ async test "Lighthouse capacity isolates optokens and preserves unknown readings
 }
 
 ///|
-async fn candidate(root : String, ip~ : String = "11.0.0.1") -> Unit {
-  let route : @core.Route = {
+fn test_route(ip : String) -> @core.Route {
+  {
     id: "41000",
     public_ip: ip,
     bind: "10.0.0.1",
@@ -191,6 +188,11 @@ async fn candidate(root : String, ip~ : String = "11.0.0.1") -> Unit {
     access: "",
     pin: "",
   }
+}
+
+///|
+async fn candidate(root : String, ip~ : String = "11.0.0.1") -> Unit {
+  let route = test_route(ip)
   let store = @db.open(root + "/store", migrations=@core.migrations)
   defer store.close()
   store.write(dry_run=false, tx => {
@@ -221,10 +223,7 @@ async test "firewall adds only a reviewed live UDP port and reconciles a lost an
     assert_true(
       invoke(exe, env, args) is { "status": "unknown", "changed": False, .. },
     )
-    let fake = @fs.read_text("tests/fake/lighthouse")
-    for tool in ["optokens", "tccli"] {
-      @fs.write_text(root + "/" + tool, fake, permission=0o700)
-    }
+    cloud_tools(root)
     @fs.write_text(root + "/busy", "")
     invoke(exe, env, args, code=18) |> ignore
     assert_false(@fs.exists(root + "/calls"))
@@ -303,5 +302,102 @@ async test "a failed candidate trial preserves the old relay and requires both p
       assert_false(@fs.exists(root + "/unexpected"))
       assert_eq(invoke(exe, prior, inspect), before)
     })
+  })
+}
+
+///|
+async test "migration and retirement preserve system Rex and DERP listener intent" {
+  with_store(db => {
+    let system = test_route("11.0.0.1")
+    let entries = ToJson::to_json([
+      system,
+      { ..system, id: "derp", to: "", access: "verified", pin: "a".repeat(64), },
+      {
+        ..system,
+        id: "41001",
+        system: "41000",
+        node: "rex",
+        to: "11.0.0.2:5001",
+      },
+    ]).stringify()
+    let old = @db.open(db, migrations=@core.migrations[:8].to_owned())
+    old.write(dry_run=false, tx => {
+      tx.execute("UPDATE relay SET entries=?,revision=3", [Text(entries)])
+    })
+    |> ignore
+    old.close()
+    let init = ["--db", db, ..init_host]
+    let plan = answered(init)
+    assert_true(
+      @json.parse(field(plan, "plan"))
+      is {
+        "drain_order": ["41001", "41000"],
+        "preserved": ["41000", "derp", "41001"],
+        ..
+      },
+    )
+    answered([..init, "--confirm", field(plan, "plan_id")]) |> ignore
+    let retire = ["--db", db, "relay-host", "retire"]
+    let result = answered(
+      [..retire, "--confirm", field(answered(retire), "plan_id")],
+    )
+    assert_true(result is { "after": Null, "changed": True, .. })
+    let current = @db.open(db, migrations=@core.migrations)
+    defer current.close()
+    current.read(tx => {
+      let row = tx.query("SELECT entries,revision,site FROM relay", [])[0]
+      assert_eq((row.text(0), row.int(1), row.text(2)), (entries, 5, ""))
+    })
+  })
+}
+
+///|
+async fn cloud_tools(root : String) -> Unit {
+  let fake = @fs.read_text("tests/fake/lighthouse")
+  for tool in ["optokens", "tccli"] {
+    @fs.write_text(root + "/" + tool, fake, permission=0o700)
+  }
+}
+
+///|
+async test "interrupted firewall confirmation leaves concurrent reviewers one rule" {
+  cloud_fixture((exe, root, env) => {
+    cloud_tools(root)
+    candidate(root)
+    let args = ["relay-host", "firewall", "41000", "--source", "11.0.0.3/32"]
+    async fn plan() {
+      [..args, "--confirm", field(invoke(exe, env, args), "plan_id")]
+    }
+    let first = plan()
+    let second = plan()
+    @fs.write_text(root + "/pause", "")
+    @async.with_task_group(group => {
+      let runner = @process.spawn(
+        group,
+        exe,
+        first,
+        inherit_env=false,
+        extra_env=env,
+        stdout=Discard,
+        stderr=Discard,
+        accepted_exit_code=_ => true,
+      )
+      @async.with_timeout(5000, () => {
+        while !@fs.exists(root + "/added") {
+          @async.sleep(10)
+        }
+      })
+      group.spawn_bg(() => invoke(exe, env, second, code=32) |> ignore)
+      @process.run("kill", ["-KILL", runner.pid.to_string()]) |> ignore
+      runner.wait() |> ignore
+      @fs.remove(root + "/pause")
+    })
+    assert_true(
+      invoke(exe, env, args) is { "status": "present", "changed": False, .. },
+    )
+    assert_eq(
+      @fs.read_text(root + "/calls").split("CreateFirewallRules").count(),
+      2,
+    )
   })
 }

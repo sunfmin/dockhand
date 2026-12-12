@@ -587,6 +587,8 @@ fn manual() -> @help.Help[Command] {
         $|
         $|Send Authorization with Bearer and the operator token on each POST. Include "kind":"dockhand.request","version":\{@core.VERSION} beside command. The verb, positional fields and named options use the names from command help with underscores replacing hyphens. Use JSON booleans for flags and integers for timeouts. Omit global transport options, wait and the preflight timeout.
         $|
+        $|Relay-host init sends provider, public_ip, peer, region and instance in "site". Use empty strings for unused fields. Other relay-host verbs can omit site. Send port as a string and evidence as the trial object.
+        $|
         $|Relay requests group the listener fields in "route". For relay ls send "command":"relay","verb":"ls","route":{"id":"","public_ip":"","bind":"","to":"","reporter":"","node":"","system":"","access":"","pin":""}. Supply all nine strings, using empty strings for unused fields. The public option is public_ip. Keep confirm and dry_run at the top level.
         $|
         $|For example, POST /preflight with {"kind":"dockhand.request","version":\{@core.VERSION},"command":"preflight","key":"run-1","dry_run":true}.

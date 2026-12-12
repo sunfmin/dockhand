@@ -66,29 +66,15 @@ async fn relay_host(
         Json::string(site.map(s => s.init_line()).unwrap_or(retire)),
       ]
     }
-    let effect = Json::object(fields)
-    let request = @core.Request::RelayHost({
-      ..h,
-      confirm: None,
-      dry_run: false,
-    })
-    return reviewed(
+    return review_host(
       store,
       caller,
-      request,
-      h.confirm,
+      h,
+      state.revision,
       after.map(s => s.init_line()).unwrap_or(retire),
+      changed,
+      Json::object(fields),
       tx => {
-        if relays(tx).revision == state.revision {
-          effect.stringify()
-        } else {
-          "changed"
-        }
-      },
-      tx => {
-        if relays(tx).revision != state.revision {
-          return host_error("Relay changed or pending. Check relay sync first.")
-        }
         if changed {
           tx.execute("UPDATE relay SET revision=revision+1,site=?", [
             Text(after.map(s => ToJson::to_json(s).stringify()).unwrap_or("")),
@@ -100,11 +86,8 @@ async fn relay_host(
             to=after.map(s => Json::string(s.provider)),
           )
         }
-        record(tx, caller, request, { "changed": Json::boolean(changed) })
-        report(effect)
+        { "changed": Json::boolean(changed) }
       },
-      dry_run=h.dry_run,
-      direct=!changed,
     )
   }
   guard site is Some(site) else {
@@ -153,8 +136,8 @@ async fn relay_host(
   if h.verb == "firewall" {
     return firewall(store, caller, h, site, r, state.revision)
   }
-  guard h.evidence is Some(text) &&
-    @network.trial(r, text, @env.now().to_double()) &&
+  guard h.evidence is Some(input) &&
+    @network.trial(r, input, @env.now().to_double()) &&
     store.read(relays).revision == state.revision else {
     return host_error(
       "No matching recent two-way trial. Keep the old listener advertised.",
@@ -272,4 +255,41 @@ async fn host_check(
     "legacy": Json::object(legacy()),
     "cursor": Json::string(cursor),
   }
+}
+
+///|
+fn review_host(
+  store : @db.Store,
+  caller : @core.Caller,
+  h : @core.HostOp,
+  revision : Int64,
+  line : String,
+  changed : Bool,
+  effect : Json,
+  apply : (@db.Tx) -> Json raise,
+) -> @core.Answer raise {
+  let request = @core.Request::RelayHost({ ..h, confirm: None, dry_run: false, })
+  reviewed(
+    store,
+    caller,
+    request,
+    h.confirm,
+    line,
+    tx => {
+      if relays(tx).revision == revision {
+        effect.stringify()
+      } else {
+        "changed"
+      }
+    },
+    tx => {
+      if relays(tx).revision != revision {
+        return host_error("Relay changed. Review again.")
+      }
+      record(tx, caller, request, apply(tx))
+      report(effect)
+    },
+    dry_run=h.dry_run,
+    direct=!changed,
+  )
 }
