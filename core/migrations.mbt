@@ -96,4 +96,11 @@ pub let migrations : Array[String] = [
     #|  revision INTEGER NOT NULL DEFAULT 0
     #|);
   ),
+  (
+    #|CREATE TABLE accounts (
+    #|  name TEXT PRIMARY KEY, base INTEGER UNIQUE NOT NULL, guid TEXT UNIQUE NOT NULL,
+    #|  home_id TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'absent',
+    #|  pending TEXT NOT NULL, revision INTEGER NOT NULL
+    #|);
+  ),
 ]

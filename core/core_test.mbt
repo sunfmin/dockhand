@@ -533,3 +533,34 @@ test "Rex acceptance checks every session and the new process independently of i
     assert_false(bad.replaces(old, "agent", "2"))
   }
 }
+
+///|
+test "account verbs round trip and refuse other roles and unsafe names" {
+  for (verb, _) in @core.user_verbs {
+    let c : @core.AccountCommand = {
+      verb,
+      name: "sample",
+      keep_home: verb == "remove",
+      confirm: None,
+      port_base: if verb == "add" {
+        Some(49000)
+      } else {
+        None
+      },
+      dry_run: false,
+    }
+    let request = @core.Request::Account(c)
+    assert_eq(round_trip(request), request)
+    assert_eq(@core.validate(request), None)
+    assert_eq(request.rule(), (Owner, verb != "inspect"))
+    for
+      name in [
+        "", "x", "Sample", "test/id", "root", "-rf", "op_secret", "test;id",
+      ] {
+      assert_true(@core.validate(Account({ ..c, name, })) is Some(_))
+    }
+  }
+  for base in [29900, 30001, 49001, 49100] {
+    assert_false(@core.valid_base(base))
+  }
+}

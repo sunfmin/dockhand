@@ -1,0 +1,252 @@
+///|
+#derive(Eq)
+priv struct Reservation {
+  base : Int32
+  guid : String
+  home_id : String
+  state : String
+  pending : String
+  revision : Int64
+}
+
+///|
+fn reservation(tx : @db.Tx, c : @core.AccountCommand) -> Reservation? raise {
+  if tx.query(
+      "SELECT base,guid,home_id,state,pending,revision FROM accounts WHERE name=?",
+      [Text(c.name)],
+    )
+    is [r] {
+    let base = r.int(0)
+    guard @core.valid_base(base) && c.port_base.unwrap_or(base) == base else {
+      return None
+    }
+    return Some({
+      base,
+      guid: r.text(1),
+      home_id: r.text(2),
+      state: r.text(3),
+      pending: r.text(4),
+      revision: r.int64(5),
+    })
+  }
+  guard c.verb == "add" else { return None }
+  let used = tx.query("SELECT base FROM accounts", []).map(row => row.int(0))
+  let mut base = c.port_base.unwrap_or(30000)
+  while c.port_base is None && used.contains(base) {
+    base += 100
+  }
+  guard @core.valid_base(base) && !used.contains(base) else { return None }
+  Some({
+    base,
+    guid: "",
+    home_id: "",
+    state: "absent",
+    pending: "",
+    revision: 0L,
+  })
+}
+
+///|
+fn account_error(reason : String) -> @core.Answer {
+  @core.Answer::refuse(
+    JobFailed,
+    reason,
+    "Run dockhand user inspect NAME as owner on a Mac with a protected root store. Check identity, sudo policy, port range and Rex. Drain work, suspend before removal and review any pending verb again.",
+  )
+}
+
+///|
+async fn Reservation::system(
+  r : Reservation,
+  name : String,
+  mode : String,
+) -> String {
+  guard mac_probe(account_script, [
+      mode,
+      name,
+      r.base.to_string(),
+      r.guid,
+      r.home_id,
+      r.state,
+      r.pending,
+    ])
+    is Some(output) else {
+    return "unknown"
+  }
+  output
+}
+
+///|
+async fn account(
+  store : @db.Store,
+  caller : @core.Caller,
+  db : String,
+  c : @core.AccountCommand,
+) -> @core.Answer {
+  let lock = if c.confirm is Some(_) {
+    let f = @fs.open(
+      @fs.realpath(db) + ".users.lock",
+      mode=ReadWrite,
+      create_mode=OpenOrCreate,
+      permission=0o600,
+    )
+    f.lock(Exclusive)
+    Some(f)
+  } else {
+    None
+  }
+  defer (if lock is Some(f) { f.close() })
+  let (prior, cursor) = store.read(tx => (reservation(tx, c), tx.cursor()))
+  guard prior is Some(r) else {
+    return account_error(
+      "Unknown account or conflicting UID and port reservation.",
+    )
+  }
+  let work = r.system(c.name, "probe")
+  guard work is ("idle" | "busy") else {
+    return account_error(
+      "Cannot verify the Mac identity, private home, privileges, ports or work.",
+    )
+  }
+  let home = "/Users/" + c.name
+  let fields : Map[String, Json] = {
+    "user": Json::string(c.verb),
+    "name": Json::string(c.name),
+    "uid": ToJson::to_json(300 + r.base / 100),
+    "home": Json::string(home),
+    "port_base": ToJson::to_json(r.base),
+    "port_end": ToJson::to_json(r.base + 99),
+    "rex_socket": Json::string(
+      home + "/Library/Application Support/rex/server.sock",
+    ),
+    "state": Json::string(r.state),
+    "pending": Json::string(r.pending),
+    "revision": ToJson::to_json(r.revision),
+    "busy": Json::boolean(work == "busy"),
+    "identity": Json::string(r.guid),
+    "home_id": Json::string(r.home_id),
+  }
+  if c.verb == "inspect" {
+    fields["cursor"] = Json::string(cursor)
+    return report(Json::object(fields))
+  }
+  guard c.target(r.state, r.pending) is Some(target) else {
+    return account_error(
+      "Invalid transition. Complete pending changes and suspend before removal.",
+    )
+  }
+  let changed = target != r.state
+  if changed && work == "busy" && target != "active" {
+    return account_error("Active work blocks suspension and removal.")
+  }
+  fields["changed"] = Json::boolean(changed)
+  fields["target"] = Json::string(target)
+  if changed {
+    c.recovery(fields)
+  }
+  let effect = Json::object(fields)
+  if c.dry_run {
+    return report(effect)
+  }
+  let request = @core.Request::Account({ ..c, confirm: None, })
+  let mut next = { ..r, pending: c.verb, revision: r.revision + 1L, }
+  if r.guid == "" && c.confirm is Some(_) {
+    guard mac_probe("uuidgen", []) is Some(guid) else {
+      return account_error("Could not allocate an identity.")
+    }
+    next = { ..next, guid, }
+  }
+  let answer = reviewed(
+    store,
+    caller,
+    request,
+    c.confirm,
+    c.line(),
+    tx => {
+      if reservation(tx, c) == prior {
+        effect.stringify()
+      } else {
+        "reservation changed"
+      }
+    },
+    tx => {
+      if changed {
+        tx.execute(
+          "INSERT INTO accounts(name,base,guid,pending,revision) VALUES(?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET pending=excluded.pending,revision=excluded.revision",
+          [
+            Text(c.name),
+            Int64(r.base.to_int64()),
+            Text(next.guid),
+            Text(c.verb),
+            Int64(next.revision),
+          ],
+        )
+        tx.change(
+          kind="account_plan",
+          id=c.name,
+          from=None,
+          to=Some(Json::string(c.verb)),
+        )
+      }
+      record(tx, caller, request, effect)
+      report(effect)
+    },
+    dry_run=false,
+    direct=!changed,
+  )
+  guard changed && answer is Report(..) && c.confirm is Some(_) else {
+    return answer
+  }
+  // Bind the staged inode before it can be moved into the login path.
+  if next.home_id == "" {
+    let home_id = next.system(c.name, "stage")
+    guard home_id.contains(":") &&
+      home_id.iter().all(ch => ch is ('0'..<='9' | ':')) else {
+      return account_error("Could not stage a new private home.")
+    }
+    store.write(dry_run=false, tx => {
+      tx.execute("UPDATE accounts SET home_id=? WHERE name=?", [
+        Text(home_id),
+        Text(c.name),
+      ])
+      tx.change(
+        kind="account_home",
+        id=c.name,
+        from=None,
+        to=Some(Json::string(home_id)),
+      )
+    })
+    |> ignore
+    next = { ..next, home_id, }
+  }
+  let after = {
+    ..next,
+    state: target,
+    pending: "",
+    revision: next.revision + 1L,
+  }
+  guard next.system(c.name, "apply") == "applied" &&
+    after.system(c.name, "probe") is ("idle" | "busy") else {
+    return account_error(
+      "Incomplete account change. The reservation and home are protected.",
+    )
+  }
+  store.write(dry_run=false, tx => {
+    tx.execute(
+      "UPDATE accounts SET state=?,pending='',revision=revision+1 WHERE name=?",
+      [Text(target), Text(c.name)],
+    )
+    guard reservation(tx, c) == Some(after) else { fail("account changed") }
+    tx.change(
+      kind="account",
+      id=c.name,
+      from=Some(Json::string(r.state)),
+      to=Some(Json::string(target)),
+    )
+    fields["identity"] = Json::string(after.guid)
+    fields["home_id"] = Json::string(after.home_id)
+    record(tx, caller, request, effect)
+  })
+  |> ignore
+  report(effect)
+}

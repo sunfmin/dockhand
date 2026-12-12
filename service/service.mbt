@@ -90,6 +90,7 @@ async fn answered(
       Throughput(node~, key~, confirm~, dry_run~) =>
         throughput(store, caller, node, key, confirm, dry_run)
       History(q) => store.read(tx => measurements(tx, q))
+      Account(c) => account(store, caller, db, c)
       Rex(verb~, force~, confirm~, dry_run~) =>
         rex(store, caller, db, verb, force, confirm, dry_run)
       Incidents(id~) => store.read(tx => history(tx, id))

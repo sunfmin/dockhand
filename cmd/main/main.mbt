@@ -13,6 +13,7 @@ enum Command {
   Environment
   Mac
   Network
+  User
   Rex
   Service
   Incidents
@@ -196,6 +197,7 @@ impl @help.Command for Command with fn help(self) {
         ),
       )
     Mac => mac_help()
+    User => user_help()
     Rex => rex_help()
     Service => service_help()
     Changes =>
@@ -523,6 +525,7 @@ fn manual() -> @help.Help[Command] {
       Environment,
       Mac,
       Network,
+      User,
       Rex,
       Service,
       Incidents,
@@ -674,6 +677,25 @@ async fn main {
           args,
         ),
       )
+    Run(User, args) => {
+      let port_base = match given(args, "port-base") {
+        None => None
+        Some(text) => Some(whole(text).unwrap_or(0))
+      }
+      finish(
+        carry(
+          Account({
+            verb: value(args, "verb"),
+            name: value(args, "name"),
+            port_base,
+            keep_home: flag(args, "keep-home"),
+            dry_run: flag(args, "dry-run"),
+            confirm: given(args, "confirm"),
+          }),
+          args,
+        ),
+      )
+    }
     Run(Rex, args) =>
       finish(
         carry(

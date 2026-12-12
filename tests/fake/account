@@ -1,0 +1,88 @@
+#!/bin/bash
+# Every fake maps /Users paths into the private fixture. No directory service.
+set -eu
+cd "$HOME"
+tool=${0##*/}
+echo "$tool $1" >>calls
+case "$tool" in
+  uname) echo Darwin ;;
+  id)
+    if [[ $# == 1 ]]; then echo 0
+    elif [[ -f "$2/UniqueID" ]]; then
+      if [[ $1 == -G ]]; then
+        if [[ -f admin ]]; then echo '20 80'; else echo 20; fi
+      else cat "$2/UniqueID"; fi
+    else exit 1; fi ;;
+  dscl)
+    case "$2" in
+      -list)
+        if [[ $1 == . ]]; then echo root; else echo 'root 0'; fi
+        for f in */RecordName; do
+          [[ -f $f ]] || continue
+          n=${f%/*}
+          if [[ $1 == . ]]; then echo "$n"
+          elif [[ -f $n/UniqueID ]]; then echo "$n $(cat "$n/UniqueID")"; fi
+        done ;;
+      -read)
+        n=${3##*/}
+        shift 3
+        for key in "$@"; do
+          [[ -f $n/$key ]] || exit 1
+          echo "$key: $(cat "$n/$key")"
+        done ;;
+      -create)
+        n=${3##*/}
+        /bin/mkdir -p "$n"
+        echo "$n" >"$n/RecordName"
+        echo "$5" >"$n/$4"
+        if [[ $4 == PrimaryGroupID && -f interrupt ]]; then
+          echo ready > interrupted
+          sleep 1
+          exit 1
+        fi
+        if [[ $4 == PrimaryGroupID && -f fail ]]; then exit 1; fi ;;
+      -delete)
+        n=${3##*/}
+        [[ $(cat "$n/UserShell") == /usr/bin/false && $(cat "Users/$n/owner") == 0 ]] || exit 1
+        /bin/mv "$n" ".retired-$n"
+        [[ ! -f fail ]] || exit 1 ;;
+      *) exit 1 ;;
+    esac ;;
+  ps)
+    [[ ! -f unknown ]] || exit 1
+    echo '0 0'
+    if [[ -f work ]]; then cat work; fi ;;
+  netstat)
+    echo 'Proto Recv-Q Send-Q Local Address Foreign Address'
+    if [[ -f listening ]]; then echo "udp4 0 0 *.$(cat listening) *.*"; fi ;;
+  stat)
+    dir=.${3}
+    if [[ ! -d $dir ]]; then echo "stat: No such file or directory" >&2; exit 1; fi
+    echo "Directory $(cat "$dir/owner") 700 1:$(cat "$dir/inode")" ;;
+  mkdir)
+    /bin/mkdir -p ".$3"
+    echo 0 >".$3/owner"
+    echo "$RANDOM" >".$3/inode" ;;
+  mv) /bin/mv "$1" ".$2" ".$3" ;;
+  chown) echo "${1%:*}" >".$2/owner" ;;
+  plutil) cat ;;
+  sudo)
+    if [[ $2 == -l ]]; then
+      if [[ -f sudoers ]]; then exit 0; fi
+      echo "User $4 is not allowed to run sudo on fixture."
+      exit 1
+    fi
+    [[ $2 == -u && $4 == /usr/bin/env && $5 == -i ]] || exit 1
+    target=${6#HOME=}
+    [[ $3 == "#$(cat ".$target/owner")" && $7 == "USER=${target##*/}" ]] || exit 1
+    [[ ${10} == DEV_PORT_BASE=* && ${11} == DEV_PORT_END=* ]] || exit 1
+    [[ ${13} == /bin/bash && ${14} == -c ]] || exit 1
+    [[ ${15} == *'rex server start --socket-mode 0600 --json'* ]] || exit 1
+    /bin/mkdir -p ".$target/bin"
+    printf '%s\n' '#!/bin/sh' 'test -z "$REX_SERVER" || exit 1' 'echo "$DEV_PORT_BASE $DEV_PORT_END" > rex-started' > ".$target/bin/rex"
+    chmod +x ".$target/bin/rex"
+    /usr/bin/env -i HOME="$HOME$target" PATH="$HOME$target/bin:/usr/bin:/bin" "${7}" "${8}" "${9}" "${10}" "${11}" "${13}" "${14}" "${15}" "${16}" "${17}"
+    if [[ -f bad-socket ]]; then echo wrong
+    else echo "unix://$target/Library/Application%20Support/rex/server.sock"; fi ;;
+  *) exit 1 ;;
+esac

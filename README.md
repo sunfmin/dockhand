@@ -42,3 +42,7 @@ See `dockhand mac --help` for the standalone Hexnode bootstrap, installed repair
 ## Rex
 
 Run `dockhand rex --help` before managing a user's default server. This requires Rex on PATH, `ps`, `lsof` and the account's launchd GUI session or systemd user manager. Begin with `dockhand rex inspect`. Run login and pairing directly as the account holder.
+
+## Standard Mac accounts
+
+Use `dockhand user --help` from a protected root installation with trusted system tools, externally authenticated SSH and Rex available to standard users. Removal requires suspension and retains the private home.
