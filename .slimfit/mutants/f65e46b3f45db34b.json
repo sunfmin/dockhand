@@ -1,0 +1,40 @@
+{
+  "tree": "96851f8779ee3943ba58bd121f0637e077106cb1+23b488a1a59dfdb1",
+  "picker": "agy:ec83b1a9-8023-4d67-8db6-f1e1cd643fe0:default",
+  "author": "codex:417e6212-f824-563a-96f1-0feb2f294565:default",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/rex.mbt:44:8: replace error is BadSignature with true in rex_build_error [m-8d3b3322e9dc29b6]",
+        "why": "Tests assert \"codesign\" on BadSignature failures, but non-signature failures (digest mismatch, escaping links, symlinked bundle) only check exit code 18 without inspecting the error message.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/rex.mbt:278:8: replace old.pin != \"\" && hash != old.pin with false in rex [m-f1cbe9e3e5af4429]",
+        "why": "Upgrade tests always start from an already-staged macOS pin and never exercise upgrading from an unstaged legacy pin or a rollback pin altered before staging.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/rex_pin.mbt:70:40: replace false with true in Manager::pin_dir [m-23841121acad4fe0]",
+        "why": "Tests symlink the bundle and a hidden file inside it, but never place a symlink along the .local/share/dockhand/bin ancestor path that pin_dir is meant to reject.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/rex_pin.mbt:87:20: replace self.mac with false in Manager::rex_build [m-16d7f79096e7fcd1]",
+        "why": "Tests either remove the entire .rex directory or tamper with Info.plist, never creating a damaged .rex bundle missing Contents/MacOS/rex that would fall back to PATH instead of failing in place.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/rex_pin.mbt:112:11: replace && with || in Manager::stage_rex [m-e03d064703bfa679]",
+        "why": "Short-circuiting after a successful cp skips verifying the staged bundle before renaming it into the immutable pin path, which sequential tests do not observe because check_rex runs again afterward.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 191
+}
