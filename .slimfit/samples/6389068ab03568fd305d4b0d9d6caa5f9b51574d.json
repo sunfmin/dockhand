@@ -1,0 +1,29 @@
+{
+  "tip": "6389068ab03568fd305d4b0d9d6caa5f9b51574d",
+  "from": "92b8ad20e51ff10b43eb7689750d16ebb7c47f1a",
+  "pool": 776,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/doctor.mbt:52:19: replace executable(name) is Some(path) with false in preflight [m-c0928f45ba0b2759]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "core/json.mbt:419:13: replace object.get(\"jobs\") is Some(Array(jobs)) with false in from_json [m-cb4a4a4dfb64c965]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "jobs/jobs.mbt:133:31: replace - with + in key [m-86db218c524279ea]",
+        "outcome": "killed"
+      },
+      {
+        "name": "operators/operators.mbt:333:38: replace false with true in confirmed [m-eae8fc8c95dd50e7]",
+        "outcome": "killed"
+      },
+      {
+        "name": "cmd/main/main.mbt:469:6: replace (dry_run && wait) || (!wait && value(args, \"timeout\") != \"\") with true in preflight [m-167055b02513703e]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}

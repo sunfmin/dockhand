@@ -28,6 +28,12 @@ pub let migrations : Array[String] = [
     #|);
   ),
   (
+    #|CREATE TABLE rollbacks (
+    #|  plan TEXT PRIMARY KEY,
+    #|  archive TEXT NOT NULL
+    #|);
+  ),
+  (
     #|CREATE TABLE daemon (
     #|  id INTEGER PRIMARY KEY CHECK(id=1), desired TEXT NOT NULL,
     #|  build TEXT NOT NULL, pending TEXT NOT NULL, candidate TEXT NOT NULL, revision INTEGER NOT NULL

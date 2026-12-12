@@ -1,9 +1,16 @@
 ///|
 /// Simultaneous first opens can contend while switching to WAL, before
 /// the runtime's migration lock. Retry only opening, never the command.
-async fn open_store(db : String) -> @db.Store raise @db.StoreError {
+async fn open_store(
+  db : String,
+  reading~ : Bool = false,
+) -> @db.Store raise @db.StoreError {
   for delay = 10; ; delay = delay * 2 {
     try {
+      if reading &&
+        @db.open_current(db, known=@core.migrations.length()) is Some(store) {
+        return store
+      }
       return @db.open(
         db,
         migrations=@core.migrations,
@@ -36,16 +43,47 @@ async fn answered(
   }
   try {
     match request {
+      Verify(archive~) | Restore(archive~, ..) => {
+        let (snapshot, key) = match checked_archive(archive) {
+          Err(answer) => return answer
+          Ok(pair) => pair
+        }
+        guard request is Restore(host~, confirm~, dry_run~, ..) else {
+          let fields : Json = {
+            "verified": true,
+            "schema": ToJson::to_json(snapshot.schema),
+            "duties": Json::string(snapshot.duties),
+            "revision": ToJson::to_json(snapshot.revision),
+            "cursor": ToJson::to_json(snapshot.cursor),
+          }
+          return Report(report=fields.stringify())
+        }
+        let store = open_store(db)
+        defer store.close()
+        return manage(
+          store,
+          caller,
+          {
+            host,
+            duties: snapshot.duties,
+            reason: "rollback",
+            revision: None,
+            confirm,
+            dry_run,
+          },
+          restore=Some((archive, key)),
+        )
+      }
       Doctor => return doctor()
       Diagnose(peer~, side~, relay_port~) =>
         return @network.diagnose(observe(peer, side, relay_port))
       Replay(observations~) => return @network.replay(observations)
       _ => ()
     }
-    let store = open_store(db)
+    let store = open_store(db, reading=request is Backup(..))
     defer store.close()
     match request {
-      Doctor | Diagnose(..) | Replay(..) =>
+      Verify(..) | Restore(..) | Doctor | Diagnose(..) | Replay(..) =>
         abort("handled before opening the store")
       Incidents(id~) => store.read(tx => history(tx, id))
       Service(verb="check", id=Some(object), ..) =>
@@ -78,6 +116,7 @@ async fn answered(
         )
       }
       Db(Export) => snapshot(store)
+      Backup(host~, rollback~) => backup(store, host, rollback)
       Preflight(key~, confirm~, dry_run~) =>
         queued(store, caller, key, confirm, dry_run, db)
       Job(verb) => job(store, caller, verb, events, db)
@@ -157,6 +196,14 @@ pub async fn handle(
   events~ : @stream.Events = @stream.Events::discard(),
 ) -> @core.Answer {
   let answer = answered(request, caller~, db~, events~)
+  // A rejected archive is an input failure, before any store operation.
+  // Even opening a destination for audit would create or migrate it.
+  if request is Restore(..) &&
+    answer is Refused(faults=[{ code, .. }, ..], ..) &&
+    code
+    is (BadInput | BadCredential | UnknownKind | UnknownVersion | UnknownField) {
+    return answer
+  }
   if answer is (Refused(..) | Planned(..) | Credentials(..)) {
     audit(db, caller, request, answer)
   }
@@ -929,7 +976,7 @@ async fn authenticated(
     None => Err(uncredentialed(NoCredential, asked.path))
     Some(token) =>
       try {
-        let store = open_store(db)
+        let store = open_store(db, reading=request is (Backup(..) | Verify(..)))
         defer store.close()
         Ok(
           operator_of(

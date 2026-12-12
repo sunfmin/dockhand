@@ -47,6 +47,8 @@ test "a detour needs both directed legs through the same VPN endpoint" {
   assert_eq(event.basis, [first, second])
   assert_eq(replay([bypass]).events[0].vpn, Bypass)
   assert_eq(replay([first, bypass, second]).events[0].vpn, Conflicting)
+  assert_eq(replay([first, bypass]).events[0].vpn, Conflicting)
+  assert_eq(replay([second, bypass]).events[0].vpn, Conflicting)
   assert_eq(replay([first]).events[0].vpn, Suspected)
   assert_eq(replay([second]).events[0].vpn, Suspected)
 }

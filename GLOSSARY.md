@@ -29,3 +29,5 @@ Dockhand helps an operator check a development host or relay. It distinguishes w
 **Duty** — A managed function such as development, relay, proxy or Rex. Several duties can share a node.
 
 **Grant** — The authority associated with one operator credential on the **serving machine**. A remote grant identifies the calling node as well.
+
+**Backup** — A portable snapshot of one **enrollment**. Restoring it assigns the saved **duties** to a confirmed local **node** and leaves **grants** in place.

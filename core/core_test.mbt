@@ -83,6 +83,16 @@ test "the store's requests and answers read back" {
       ),
       Changes(since=None, follow=false, change_kind=None, limit=100),
       Db(Export),
+      Backup(host=None, rollback=None),
+      Backup(host=Some("net-a/self"), rollback=None),
+      Backup(host=None, rollback=Some("123")),
+      Verify(archive="{}"),
+      Restore(
+        archive="{}",
+        host="net-a/self",
+        confirm=Some("abc"),
+        dry_run=false,
+      ),
     ] {
     assert_eq(round_trip(request), request)
   }
@@ -347,6 +357,38 @@ test "network requests are viewer reads and preserve their JSON over transport" 
     report="{\"observations\":\{data},\"directions\":[],\"findings\":[]}",
   )
   assert_eq(round_trip(answer), answer)
+}
+
+///|
+test "authenticated contents still require supported schema and canonical duties" {
+  let sample : @core.Snapshot = {
+    kind: "dockhand.backup",
+    version: 1,
+    schema: 2,
+    duties: "dev",
+    revision: 1L,
+    cursor: 1L,
+  }
+  assert_eq(@core.snapshot_of(ToJson::to_json(sample)), Ok(sample))
+  for
+    (snapshot, code) in [
+      ({ ..sample, schema: 1, }, 34),
+      ({ ..sample, schema: @core.migrations.length() + 1, }, 34),
+      ({ ..sample, version: 2, }, 34),
+      ({ ..sample, kind: "foreign", }, 33),
+      ({ ..sample, duties: "rex,dev", }, 14),
+      ({ ..sample, duties: "unknown", }, 14),
+      ({ ..sample, revision: 0L, }, 14),
+      ({ ..sample, cursor: -1L, }, 14),
+    ] {
+    guard @core.snapshot_of(ToJson::to_json(snapshot)) is Err(answer) else {
+      fail("invalid snapshot accepted")
+    }
+    assert_eq(answer.exit_code().get(), code)
+  }
+  guard ToJson::to_json(sample) is Object(fields) else { fail("not an object") }
+  fields["host"] = "old/a"
+  assert_true(@core.snapshot_of(Json::object(fields)) is Err(_))
 }
 
 ///|

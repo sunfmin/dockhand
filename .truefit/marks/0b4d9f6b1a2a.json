@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Only duties, source revision, cursor and format metadata travel inside the encrypted snapshot.",
+  "source": "docs/adr/0008-portable-enrollment.md:3"
+}

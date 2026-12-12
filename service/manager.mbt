@@ -21,6 +21,7 @@ async fn command(
   let env = @env.get_env_vars()
   env.remove("DOCKHAND_SERVER")
   env.remove("DOCKHAND_OPERATOR_TOKEN")
+  env.remove("DOCKHAND_BACKUP_KEY")
   @async.with_timeout(READ_MS, () => {
     @process.run(
       program,

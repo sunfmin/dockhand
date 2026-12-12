@@ -357,6 +357,35 @@ async fn status(db : String, id : String) -> String {
 }
 
 ///|
+async test "retry starts the original preflight after a crash before spawn" {
+  with_store(db => {
+    let store = jobs_store(db)
+    defer store.close()
+    // Leave a committed key and a queued job without a runner.
+    let key = "interrupted"
+    let id = @jobs.queue(
+      store,
+      ToJson::to_json(
+        @core.Request::Preflight(key~, confirm=None, dry_run=false),
+      ),
+    )
+    store.write(dry_run=false, tx => {
+      tx.execute("INSERT INTO preflight(request_key,job) VALUES (?,?)", [
+        Text(key),
+        Text(id),
+      ])
+    })
+    |> ignore
+    assert_eq(
+      answered(["--db", db, "preflight", key, "--wait", "--timeout", "5"]),
+      { "findings": [] },
+    )
+    assert_eq(@jobs.state(store, id).status, "done")
+    assert_eq(@jobs.list(store).length(), 1)
+  })
+}
+
+///|
 async test "preflight preview, retry and follow preserve a single intent and job" {
   with_store(db => {
     let root = @fs.tmpdir(prefix="dockhand-probe-")
@@ -529,6 +558,8 @@ async test "all served commands authenticate and enforce roles on decoded reques
         #|{"kind":"dockhand.observations","version":1,"start_ms":1,"end_ms":2,"hosts":[],"samples":[]}
       ),
     )
+    let archive = replay + ".backup"
+    @fs.write_text(archive, answered([..served.here, "backup"]).stringify())
     let commands = paths(manual())
     assert_true(commands.length() > 0)
     for (_, path, _) in commands {
@@ -545,6 +576,8 @@ async test "all served commands authenticate and enforce roles on decoded reques
         "/inspect" => ["net-a/self"]
         "/network/diagnose" => ["desk"]
         "/network/replay" => [replay]
+        "/verify" => [archive]
+        "/restore" => [archive, "--host", "net-a/self", "--dry-run"]
         "/preflight" => ["preview", "--dry-run"]
         "/service/recover" => ["1", "--dry-run"]
         "/service/check" => ["rex"]
@@ -583,7 +616,16 @@ async test "all served commands authenticate and enforce roles on decoded reques
         exe~,
       )
       assert_eq(err, "", msg=path)
-      if path == "/network/diagnose" {
+      if path == "/backup" {
+        assert_eq(status, code)
+        for encoded in [answer, out] {
+          assert_true(
+            @json.parse(encoded)
+            is { "kind": "dockhand.backup", "sealed": String(_), .. },
+          )
+        }
+        assert_true(answer != out)
+      } else if path == "/network/diagnose" {
         assert_eq(status, code)
         assert_eq(
           without_clock(@json.parse(answer)),
@@ -602,6 +644,9 @@ async test "all served commands authenticate and enforce roles on decoded reques
         | "/enroll"
         | "/unenroll"
         | "/environment"
+        | "/backup"
+        | "/verify"
+        | "/restore"
         | "/db/export"
         | "/service/install"
         | "/service/start"
@@ -729,11 +774,11 @@ async test "sent SIGTERM, serve answers readyz not_ready and the request in flig
     )
     let idle = @socket.Tcp::connect(address)
     defer idle.close()
-    assert_true(
-      exchange(idle, "GET /readyz HTTP/1.1\r\nHost: x\r\n\r\n").has_prefix(
-        "HTTP/1.1 200",
-      ),
-    )
+    // A health check must leave the same connection usable for readiness.
+    for path in ["/healthz", "/readyz"] {
+      let response = exchange(idle, "GET \{path} HTTP/1.1\r\nHost: x\r\n\r\n")
+      assert_true(response.has_prefix("HTTP/1.1 200"), msg=response)
+    }
     // A request in flight: its body only half sent.
     let body = ToJson::to_json(@core.Request::Doctor).stringify()
     let flight = @socket.Tcp::connect(address)
@@ -1089,7 +1134,7 @@ async test "concurrent first opens create one store and issue one credential" {
   assert_eq(field(first, "cursor"), "1")
   assert_false(first.stringify().contains("op_"))
   guard first is Object(fields) else { fail("no store") }
-  assert_eq(fields.get("version"), Some(4))
+  assert_eq(fields.get("version"), Some(5))
   let (code, answer) = ran(
     [..here, "operator", "issue", "--operator", "ops", "--role", "owner"],
   )

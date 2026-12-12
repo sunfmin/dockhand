@@ -16,6 +16,9 @@ enum Command {
   Incidents
   Changes
   Db
+  Backup
+  Verify
+  Restore
   Request
   Preflight
   Job
@@ -196,7 +199,7 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Export the local or serving machine’s SQLite store in one snapshot. Requires owner. Protect the output as it includes personal contacts, hashes and audit history.
           #|
-          #|The quick command dockhand db export returns {"version":3,"tables":{…},"cursor":"0"} with schema version, rows by table and a recovery cursor. On store_newer upgrade Dockhand before opening this store.
+          #|The quick command dockhand db export returns {"version":{const:SCHEMA},"tables":{…},"cursor":"0"} with schema version, rows by table and a recovery cursor. On store_newer upgrade Dockhand before opening this store.
         ),
         args=[
           @help.Arg::positional("verb", help="Store operation.", values=[
@@ -204,6 +207,77 @@ impl @help.Command for Command with fn help(self) {
           ]),
         ],
       )
+    Backup =>
+      @help.CommandHelp::new(
+        "backup",
+        group="Run by the operator",
+        text=(
+          #|Read one enrollment on the local or serving machine as an encrypted backup. Requires owner and the dockhand optokens field DOCKHAND_BACKUP_KEY there, a dedicated Fernet key (32 random bytes in padded URL-safe base64). Keep the same field available to verify and restore.
+          #|
+          #|Run `dockhand backup > new.json && dockhand verify new.json` before replacing an earlier copy. This quick read returns {"kind":"dockhand.backup","version":{const:BACKUP_VERSION},"sealed":"…"}. Each encryption uses fresh randomness. The caller handles scheduling and off-site storage.
+          #|
+          #|The snapshot contains duties, revision, change cursor and schema metadata. Identity, grants, credentials, jobs and history stay local. With multiple retained enrollments run once per --host from dockhand ls. Empty duties restore as unenrolled. To export the previous duties after a restore run dockhand backup --rollback ID. For missing keys check optokens on the machine executing the command.
+        ),
+        args=[
+          @help.Arg::option(
+            "host",
+            help="Select a retained tailnet/node enrollment.",
+          ),
+          @help.Arg::option(
+            "rollback",
+            help="Return the sealed copy for a restore plan ID.",
+          ),
+        ],
+      )
+    Verify | Restore => {
+      let args = [
+        @help.Arg::positional(
+          "file",
+          help="Backup JSON on the caller or - for stdin. The API field archive holds the object.",
+        ),
+      ]
+      if self is Restore {
+        args.push(
+          @help.Arg::option(
+            "host",
+            help="Required destination. Confirm the current self ID from dockhand ls.",
+          ),
+        )
+        args.push(
+          @help.Arg::flag(
+            "dry-run",
+            help="Preview without saving a plan or rollback copy.",
+          ),
+        )
+        args.push(
+          @help.Arg::option("confirm", help="Apply this reviewed plan once."),
+        )
+      }
+      @help.CommandHelp::new(
+        if self is Verify {
+          "verify"
+        } else {
+          "restore"
+        },
+        group="Run by the operator",
+        text=if self is Verify {
+          (
+            #|Authenticate and migrate a backup in temporary SQLite on the local or serving machine. This quick owner read needs the original DOCKHAND_BACKUP_KEY in dockhand optokens. It leaves the live store alone.
+            #|
+            #|Try `dockhand backup | dockhand verify -` for {"verified":true,"schema":{const:SCHEMA},"duties":"dev,rex","revision":"1","cursor":"1"}. Revision and cursor refer to the source. Use an intact backup of up to {const:MAX_FILE} bytes. For unknown_version upgrade Dockhand.
+          )
+        } else {
+          (
+            #|Restore one backup to the verified local or serving node as owner. This quick write needs dockhand optokens field DOCKHAND_BACKUP_KEY and the current Tailscale self identity even on the original machine. Existing grants on the destination can become effective again.
+            #|
+            #|Run dockhand restore new.json --host net-a/self --dry-run after checking dockhand ls. Remove --dry-run for {"plan":"…","plan_id":"…","plan_expires":0,"confirm":"…","changed":false}. Review the before and after duties. Repeat with the same backup and credential and --confirm ID within ten minutes. Feed the original JSON on stdin for the returned confirm line. On plan_changed inspect and review again.
+            #|
+            #|A preview or application gives {"management":"net-a/self","before":{…},"after":{…},"changed":true,"undo":["…"]}. Application also returns rollback, the ID for backup --rollback. Undo checks the local revision. Keep the same --db or --server. Repeating without --confirm when duties match returns changed false. A damaged, oversized (over {const:MAX_FILE} bytes) or incompatible backup needs a verified copy.
+          )
+        },
+        args~,
+      )
+    }
     Request =>
       @help.CommandHelp::new(
         "request",
@@ -386,7 +460,7 @@ fn manual() -> @help.Help[Command] {
       #|
       #|{table:role}
       #|
-      #|Use nonsecret names, job keys and email contacts. Writes and contact reveals are audited, including refusals. Previews leave no audit row. Owners can inspect the append-only audit in db export under tables.audit. Revocation and irreversible job changes require a confirmed plan. Plans expire after ten minutes. Repeat on the same store with the same credential.
+      #|Use nonsecret names, job keys and email contacts. Writes and contact reveals are audited, including refusals. Unreadable or unauthenticated archives fail before a restore starts. Previews leave no audit row. Owners can inspect the append-only audit in db export under tables.audit. Revocation and irreversible job changes require a confirmed plan. Plans expire after ten minutes. Repeat on the same store with the same credential.
       #|
       #|Commands print one JSON object. Help and --version print text. Streams emit JSON events first. Serve prints its URL when ready. The internal job runner writes its result to SQLite. A refusal has error and faults, each with code, message and fix. The first code determines the nonzero exit.
       #|
@@ -419,6 +493,9 @@ fn manual() -> @help.Help[Command] {
       Incidents,
       Changes,
       Db,
+      Backup,
+      Verify,
+      Restore,
       Request,
       Preflight,
       Job,
@@ -433,6 +510,8 @@ fn manual() -> @help.Help[Command] {
   .constant("READ_MS", @service.READ_MS)
   .constant("PROBE_MS", @service.PROBE_MS)
   .constant("MAX_FILE", @core.MAX_FILE)
+  .constant("SCHEMA", @core.migrations.length())
+  .constant("BACKUP_VERSION", @core.BACKUP_VERSION)
   .constant("VERSION", @core.VERSION)
   .constant("TIMEOUT", @core.Answer::TimedOut(state="").exit_code().get())
   .topic(
@@ -627,6 +706,35 @@ async fn main {
       stream(Changes(since~, follow~, change_kind~, limit~), args)
     }
     Run(Db, args) => finish(carry(Db(Export), args))
+    Run(Backup, args) =>
+      finish(
+        carry(
+          Backup(host=given(args, "host"), rollback=given(args, "rollback")),
+          args,
+        ),
+      )
+    Run(Verify | Restore as action, args) =>
+      match @service.read_input(value(args, "file")) {
+        Err(answer) => finish(answer)
+        Ok(data) => {
+          let archive = data.stringify()
+          finish(
+            carry(
+              if action is Verify {
+                Verify(archive~)
+              } else {
+                Restore(
+                  archive~,
+                  host=value(args, "host"),
+                  confirm=given(args, "confirm"),
+                  dry_run=flag(args, "dry-run"),
+                )
+              },
+              args,
+            ),
+          )
+        }
+      }
     Run(Request, args) =>
       match @service.read_request(value(args, "file")) {
         Err(answer) => finish(answer)

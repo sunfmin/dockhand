@@ -5,6 +5,7 @@ fn host_id(row : @discovery.Sighting) -> String {
 }
 
 ///|
+#derive(Eq)
 priv struct Intent {
   duties : String
   revision : Int64

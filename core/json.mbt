@@ -76,6 +76,21 @@ fn payload(self : Request) -> Map[String, Json] {
         "limit": ToJson::to_json(limit),
         "follow": Json::boolean(follow),
       }
+    Backup(host~, rollback~) =>
+      {
+        "command": "backup",
+        "host": optional_json(host),
+        "rollback": optional_json(rollback),
+      }
+    Verify(archive~) => { "command": "verify", "archive": parsed(archive) }
+    Restore(archive~, host~, confirm~, dry_run~) =>
+      {
+        "command": "restore",
+        "archive": parsed(archive),
+        "host": Json::string(host),
+        "confirm": optional_json(confirm),
+        "dry_run": Json::boolean(dry_run),
+      }
     Db(Export) => { "command": "db", "verb": "export" }
     Preflight(key~, confirm~, dry_run~) =>
       {
@@ -239,6 +254,21 @@ fn decode(object : Map[String, Json]) -> Request raise {
         change_kind=optional_from(object.get("change_kind")),
         limit=optional_from(object.get("limit")).unwrap_or(PAGE_SIZE),
         follow=object.get("follow") is Some(True),
+      )
+    "backup" =>
+      Backup(
+        host=optional_from(object.get("host")),
+        rollback=optional_from(object.get("rollback")),
+      )
+    "verify" if object.get("archive") is Some(data) =>
+      Verify(archive=data.stringify())
+    "restore" if object.get("archive") is Some(data) &&
+      object.get("host") is Some(String(host)) =>
+      Restore(
+        archive=data.stringify(),
+        host~,
+        confirm=optional_from(object.get("confirm")),
+        dry_run=object.get("dry_run") is Some(True),
       )
     "db" if object.get("verb") is Some(String("export")) => Db(Export)
     "preflight" if object.get("key") is Some(String(key)) =>
@@ -532,7 +562,9 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
   guard json is Object(object) else {
     raise path.error("an answer is an object")
   }
-  if object.contains("incidents") ||
+  if object.get("kind") is Some(String("dockhand.backup")) ||
+    object.contains("verified") ||
+    object.contains("incidents") ||
     object.contains("service") ||
     object.contains("management") ||
     object.contains("environment") ||

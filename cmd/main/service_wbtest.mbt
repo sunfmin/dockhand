@@ -474,3 +474,31 @@ async test "a transient API failure clears automatically without manager writes"
     assert_true(invoke(exe, env, ["incidents"]) is { "incidents": [], .. })
   })
 }
+
+///|
+async test "adding the scheduler preserves rollback archives from schema four" {
+  with_store(db => {
+    let previous = @db.open(db, migrations=@core.migrations[:4].to_owned())
+    previous.write(dry_run=false, tx => {
+      tx.execute("INSERT INTO rollbacks VALUES('review','retained')", [])
+    })
+    |> ignore
+    previous.close()
+    let args = ["--db", db]
+    assert_true(
+      answered([..args, "service", "status"])
+      is { "desired": "absent", "checks": [_, _], .. },
+    )
+    assert_true(
+      answered([..args, "db", "export"])
+      is {
+        "version": 5,
+        "tables": {
+          "rollbacks": [{ "plan": "review", "archive": "retained", .. }],
+          ..
+        },
+        ..
+      },
+    )
+  })
+}
