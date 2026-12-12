@@ -8,6 +8,7 @@ import signal
 import stat
 import subprocess
 import sys
+from contract_result import report
 import tempfile
 import time
 
@@ -27,8 +28,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
 
     if case == "missing":
         r = read("server", "status")
-        print(r.returncode != 0 and b"rex server is not running" in r.stderr)
-        sys.exit()
+        report(r.returncode != 0 and b"rex server is not running" in r.stderr, True)
 
     if case == "private-start":
         # Match the clean account invocation, even when Rex lives outside PATH.
@@ -54,8 +54,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
                         break
                     time.sleep(.05)
                 assert not sock.exists()
-        print("private home endpoint")
-        sys.exit()
+        report("private home endpoint", "private home endpoint")
 
     previous = None
     for step in range(2):
@@ -96,4 +95,4 @@ with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
             if real:
                 server.terminate()
                 server.wait(timeout=5)
-    print("new server, same host and session")
+    report("new server, same host and session", "new server, same host and session")

@@ -6,6 +6,7 @@ import os
 import socketserver
 import subprocess
 import sys
+from contract_result import report
 import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler
@@ -95,5 +96,5 @@ try:
     answer = shape(result)
 except (ValueError, KeyError, TypeError):
     answer = "invalid"
-print(answer)
-sys.exit(result.returncode)
+expected = {"whois": "verified", "ping": "derp"}.get(case, case)
+report(answer, expected, result.returncode, int(case in ("denied", "unavailable")))
