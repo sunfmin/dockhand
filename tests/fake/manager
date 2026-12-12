@@ -7,6 +7,7 @@ case "${0##*/}" in
 esac
 label=org.dockhand.scheduler
 case "$*" in
+  "show --property=MainPID org.dockhand.rex.service") echo MainPID=0; exit ;;
   "show --property=LoadState,ActiveState,UnitFileState $label.service"|"daemon-reload") ;;
   "print gui/"*"/$label"|"bootout gui/"*"/$label") ;;
   "bootstrap gui/"*" $HOME/Library/LaunchAgents/$label.plist") [ -f "$3" ] ;;

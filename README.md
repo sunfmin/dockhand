@@ -38,3 +38,7 @@ Run `dockhand service --help` before installing the optional per-user scheduler.
 ## Mac setup
 
 See `dockhand mac --help` for the standalone Hexnode bootstrap, installed repairs and permission checks. Use an approved open source Tailscale system daemon and keep console access during setup.
+
+## Rex
+
+Run `dockhand rex --help` before managing a user's default server. This requires Rex on PATH, `ps`, `lsof` and the account's launchd GUI session or systemd user manager. Begin with `dockhand rex inspect`. Run login and pairing directly as the account holder.

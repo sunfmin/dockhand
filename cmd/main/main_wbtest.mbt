@@ -475,11 +475,18 @@ async fn with_served(body : async (Served) -> Unit) -> Unit {
 /// Runs `body` against a `dockhand serve` given `here`, the arguments that
 /// reach its store, and stops it after.
 /// `body` is given the admin credential for the fixture.
-async fn served(here : Array[String], body : async (Served) -> Unit) -> Unit {
+async fn served(
+  here : Array[String],
+  body : async (Served) -> Unit,
+  setup? : async (String) -> Unit,
+) -> Unit {
   let root = @fs.tmpdir(prefix="dockhand-serve-")
   defer @fs.remove(root, recursive=true)
   let token = credential(here[1], "op1", "owner")
   let (_, env) = fixture(root, [])
+  if setup is Some(prepare) {
+    prepare(root)
+  }
   let access = ["@credential", token]
   let authorization = "Authorization: Bearer \{token}\r\n"
   let exe = binary()
@@ -583,6 +590,8 @@ async test "all served commands authenticate and enforce roles on decoded reques
         "/verify" => [archive]
         "/restore" => [archive, "--host", "net-a/self", "--dry-run"]
         "/preflight" => ["preview", "--dry-run"]
+        "/rex/ls" | "/rex/inspect" => []
+        p if p.has_prefix("/rex/") => ["--dry-run"]
         "/service/recover" => ["1", "--dry-run"]
         "/service/check" => ["rex"]
         "/service/status" => []
@@ -606,6 +615,11 @@ async test "all served commands authenticate and enforce roles on decoded reques
         code == 0 ||
         code == 15 ||
         (code == 18 && path is ("/mac/check" | "/mac/profile" | "/mac/apply")) ||
+        (
+          code == 18 &&
+          path.has_prefix("/rex/") &&
+          fault_code(@json.parse(out)) == "job_failed"
+        ) ||
         (
           code == 2 &&
           path
@@ -644,6 +658,7 @@ async test "all served commands authenticate and enforce roles on decoded reques
         )
       }
       if path.has_prefix("/mac/") ||
+        path.has_prefix("/rex/") ||
         path
         is ("/operator/issue"
         | "/network/throughput"
@@ -1141,7 +1156,7 @@ async test "concurrent first opens create one store and issue one credential" {
   assert_eq(field(first, "cursor"), "1")
   assert_false(first.stringify().contains("op_"))
   guard first is Object(fields) else { fail("no store") }
-  assert_eq(fields.get("version"), Some(6))
+  assert_eq(fields.get("version"), Some(7))
   let (code, answer) = ran(
     [..here, "operator", "issue", "--operator", "ops", "--role", "owner"],
   )

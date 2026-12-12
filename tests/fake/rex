@@ -1,0 +1,54 @@
+#!/bin/sh
+set -eu
+[ -z "${REX_SERVER-}${DOCKHAND_OPERATOR_TOKEN-}" ] || exit 67
+build=1.0
+if [ "$*" = "version --json" ]; then printf '{"rex_version":"%s"}\n' "$build"; exit; fi
+cd "$HOME"
+socket="$HOME/Library/Application Support/rex/server.sock"
+pid=0
+if [ -f pid ]; then read -r pid version <pid; fi
+dns=node.invalid
+if [ -f wrong ]; then dns=another.invalid; fi
+network=running
+if [ -f network ]; then read -r network <network; fi
+count=0
+if [ -f work ]; then count=1; fi
+case "${0##*/} $*" in
+  'rex --autostart=false --timeout 1s server status --json')
+    [ "$pid" != 0 ] || { echo "Error: rex server is not running" >&2; exit 1; }
+    printf '{"endpoint":"unix://%s/Library/Application%%20Support/rex/server.sock","pid":%s,"instance_id":"i%s","host_id":"host","rex_version":"%s","session_count":%s,"tailscale":{"state":"%s","dns_name":"%s","account":"private","auth_url":"private","https":{"state":"available","url":"private"}}}\n' "$HOME" "$pid" "$pid" "$version" "$count" "$network" "$dns" ;;
+  'rex --autostart=false --timeout 1s ls --json')
+    if [ "$count" = 1 ]; then echo '{"sessions":[{"session_id":"session:abc","label":"private"}]}'
+    else echo '{"sessions":[]}'; fi ;;
+  'rex --autostart=false --timeout 1s client ls --json')
+    if [ "$count" = 1 ]; then echo '{"clients":[{"info":{"kind":"cli"}},{"info":{"kind":"app"}}]}'
+    else echo '{"clients":[{"info":{"kind":"cli"}}]}'; fi ;;
+  'rex --autostart=false server logs -n 40') echo 'ERROR private' ;;
+  'lsof -nP -a -u '*" -p $pid -U -Fn") printf 'p%s\nn%s\n' "$pid" "$socket" ;;
+  'ps -ax -o pid=,ppid=,comm=')
+    if [ "$count" = 1 ]; then echo "42 $pid sleep"; fi
+    echo "$pid 1 rex"; echo '50 1 rex'; echo '51 50 private' ;;
+  'systemctl --user show --property=MainPID org.dockhand.rex.service') echo "MainPID=$pid" ;;
+  'systemctl --user daemon-reload') ;;
+  'systemctl --user enable --now org.dockhand.rex.service')
+    grep -q -- --tailscale .config/systemd/user/org.dockhand.rex.service
+    echo start >>writes
+    echo "$((100 + $(wc -l <writes))) $build" >pid ;;
+  'launchctl list')
+    if [ -f stolen ]; then echo '77 0 org.dockhand.rex'
+    elif [ -f native ]; then echo "$pid 0 com.superlogical.rex.server.$(cat native)"
+    elif [ "$pid" != 0 ]; then echo "$pid 0 org.dockhand.rex"; fi ;;
+  'systemctl --user disable --now org.dockhand.rex.service'|'launchctl bootout gui/'*'/org.dockhand.rex'|'launchctl bootout gui/'*'/com.superlogical.rex.server.'*)
+    echo "stop $pid" >>writes
+    rm -f native pid network wrong
+    if [ -f race ]; then echo '91 1.0' >pid; touch stolen; fi ;;
+  'launchctl bootstrap gui/'*" $HOME/Library/LaunchAgents/org.dockhand.rex.plist")
+    grep -q -- --tailscale "$3"
+    echo start >>writes
+    if [ -f fail ]; then rm fail; exit 1; fi
+    if [ -f drift ]; then mv drift wrong; fi
+    exe=$(sed -n 's|.*<array><string>\(.*\)</string>.*|\1|p' "$3")
+    version=$("$exe" version --json | cut -d '"' -f4)
+    echo "$((100 + $(wc -l <writes))) $version" >pid ;;
+  *) exit 64 ;;
+esac

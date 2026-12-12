@@ -12,6 +12,7 @@ case "${0##*/} $*" in
     [ ! -f "$HOME/bad" ] || { echo private-error; exit 0; }
     echo '{"end":{"sum_received":{"bytes":1048576,"seconds":0.5}},"private":"secret"}' ;;
   'tailscale status --json') echo '{"BackendState":"Running","CurrentTailnet":{"StableID":"private"},"Self":{"ID":"first","Addrs":["192.0.2.1:4100"]},"Peer":{"k":{"ID":"second","HostName":"desk","Active":true,"Online":true,"CurAddr":"192.0.2.2:5200","TxBytes":180,"RxBytes":90,"Relay":"hidden"}}}' ;;
+  'rex version --json') echo '{"rex_version":"1.0"}' ;;
   'rex --autostart=false --timeout 1s server status --json') echo '{"endpoint":"unix:///private","pid":42,"tailscale":{"state":"running","account":{"login_name":"private"}}}' ;;
   'lsof -nP -a -c tailscaled -c IPNExtension -iUDP -Fn') echo 'n*:4100' ;;
   'lsof -nP -a -p 42 -iUDP -Fn') printf '%s\n' 'n*:4200' 'n*:4200' 'n*:4300->192.0.2.3:8000' ;;

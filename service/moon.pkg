@@ -28,4 +28,5 @@ import {
   "moonbitlang/x/crypto",
   "moonbitstack/moonsqlite" @sqlite,
   "moonbitlang/core/json",
+  "moonbitlang/core/string",
 }

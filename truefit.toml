@@ -217,3 +217,32 @@ name = "bounded-throughput"
 says = "Only a confirmed owner request can start a throughput test."
 source = "docs/adr/0011-local-network-history.md:9"
 check = ["test only a confirmed throughput request spends the local budget once", "test all served commands authenticate and enforce roles on decoded requests", "test an interrupted transfer keeps the key and excludes a competing confirmation"]
+
+[[standin]]
+name = "rex"
+run = ["tests/rex-contract", "tests/fake/rex"]
+real = ["tests/rex-contract", "rex"]
+needs = "Rex on PATH and an isolated temporary home with Unix sockets"
+version = ["rex", "version"]
+faults = ["missing"]
+
+[[standin.case]]
+name = "restore"
+args = ["restore"]
+
+[[standin.case]]
+name = "no-autostart"
+args = ["missing"]
+fault = "missing"
+
+[[promise]]
+name = "rex-interruption"
+says = "A forced stop requires a single confirmation bound to the observed work and instance."
+source = "docs/adr/0012-rex.md:9"
+check = ["test Rex protects live work and binds a forced restart to one reviewed instance", "test the serving owner alone can confirm a Rex plan and key requests are refused"]
+
+[[promise]]
+name = "rex-replacement"
+says = "Verify the replacement before accepting it."
+source = "docs/adr/0012-rex.md:13"
+check = ["test Rex acceptance checks every session and the new process independently of identity", "test Rex rolls back a failed upgrade and leaves a socket winner untouched", "test Rex hands login to the owner and repairs disabled networking"]
