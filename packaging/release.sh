@@ -1,12 +1,10 @@
 #!/bin/sh
 # One version of the tool this repository builds. macOS arm64 (tide-cli's
 # ADR 0006): this repo builds it; sunfmin/homebrew-tap's release workflow,
-# run with `archs=arm64`, signs, notarizes and publishes it. Linux and
-# Windows (ADR 0019): the tag the cut pushes runs this repo's
-# .github/workflows/release.yml, which builds each on a GitHub runner of its
-# own with `release.sh binary` and publishes them as this repo's GitHub
-# release. The tool's name is the last part of moon.mod's `name`, so
-# tide-cli and every tool `tide-cli new` makes run this same script.
+# run with `archs=arm64`, signs, notarizes and publishes it. For Linux,
+# the cut's tag runs .github/workflows/release.yml. Each architecture
+# builds on its own runner with `release.sh binary`. The publish job
+# uploads both archives and SHA256SUMS to this repo's GitHub release.
 # factorium.toml's cut step runs `packaging/release.sh cut
 # $FACTORIUM_VERSION` in a worktree at the base's tip, then factorium tags
 # what it left at HEAD (the tag the cut pushed, there already) and `brew
@@ -161,6 +159,9 @@ binary() {
     bin=$2/$NAME
     case $(uname -s) in MINGW* | MSYS*) bin=$bin.exe ;; esac
     cp "$exe" "$bin"
+    # Moon's runtime carries absolute paths to the builder's home in
+    # debug symbols. Strip the distribution copy before the tap signs it.
+    case $(uname -s) in Darwin|Linux) strip -S "$bin" ;; esac
     version=$("$bin" --version | tr -d '\r' | sed "s/^$NAME //")
     [ -z "$1" ] || [ "$version" = "$1" ] || {
         echo "release: $bin --version says '$NAME $version', not '$NAME $1'" >&2
@@ -203,20 +204,22 @@ FORMULA
     ruby -c "$2/$NAME.rb" >/dev/null
 }
 
-# publish <tag> <dir>: <dir>'s files and SHA256SUMS of them, the GitHub
-# release <tag> of this repo ($GH_REPO), published.
+# Publish the two Linux archives and their checksums. Name the files
+# explicitly so a stray store or credential in the staging area stays out.
 publish() {
     (
         cd "$2"
+        x86=$NAME-${1#v}-linux-x86_64.tar.gz
+        arm=$NAME-${1#v}-linux-arm64.tar.gz
         rm -f SHA256SUMS
-        sha256sum -- * >SHA256SUMS
+        sha256sum -- "$x86" "$arm" >SHA256SUMS
         cat SHA256SUMS
         if gh release view "$1" >/dev/null 2>&1; then
-            gh release upload "$1" --clobber -- *
+            gh release upload "$1" --clobber -- "$x86" "$arm" SHA256SUMS
         else
             gh release create "$1" --verify-tag --title "$NAME ${1#v}" \
-                --notes "$NAME ${1#v} for Linux (x86_64, arm64) and Windows (x86_64). macOS arm64: \`brew install sunfmin/tap/$NAME\`, signed and notarized." \
-                -- *
+                --notes "$NAME ${1#v} for Linux (x86_64, arm64). macOS arm64: \`brew install sunfmin/tap/$NAME\`, signed and notarized." \
+                -- "$x86" "$arm" SHA256SUMS
         fi
     )
     # An upload leaves a draft a draft: published here, on its tag.
