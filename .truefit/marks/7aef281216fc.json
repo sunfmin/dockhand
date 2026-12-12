@@ -1,5 +1,5 @@
 {
   "mark": "promise",
   "sentence": "Publish only after fresh inbound verification and a bidirectional payload baseline.",
-  "source": "docs/adr/0015-relay-selection.md:9"
+  "source": "docs/adr/0017-relay-selection.md:9"
 }

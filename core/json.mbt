@@ -21,6 +21,16 @@ fn payload(self : Request) -> Map[String, Json] {
   match self {
     Environment(user~) =>
       { "command": "environment", "user": Json::string(user) }
+    Account(c) =>
+      {
+        "command": "user",
+        "verb": Json::string(c.verb),
+        "name": Json::string(c.name),
+        "port_base": optional_json(c.port_base),
+        "keep_home": Json::boolean(c.keep_home),
+        "confirm": optional_json(c.confirm),
+        "dry_run": Json::boolean(c.dry_run),
+      }
     Manage(c) => {
       let fields : Map[String, Json] = {
         "command": if c.duties == "" {
@@ -42,6 +52,17 @@ fn payload(self : Request) -> Map[String, Json] {
     Incidents(id=None) => { "command": "incidents" }
     Incidents(id=Some(id)) =>
       { "command": "inspect", "incident": Json::string(id) }
+    RelayHost(h) =>
+      {
+        "command": "relay-host",
+        "verb": Json::string(h.verb),
+        "site": ToJson::to_json(h.site),
+        "source": Json::string(h.source),
+        "port": Json::string(h.port),
+        "evidence": h.evidence.map(parsed).unwrap_or(Json::null()),
+        "confirm": optional_json(h.confirm),
+        "dry_run": Json::boolean(h.dry_run),
+      }
     Relay(verb~, route~, confirm~, dry_run~) =>
       {
         "command": "relay",
@@ -261,6 +282,17 @@ fn decode(object : Map[String, Json]) -> Request raise {
     fail("a request names its command")
   }
   match command {
+    "user" if object.get("verb") is Some(String(verb)) &&
+      user_verbs.iter().any(v => v.0 == verb) &&
+      object.get("name") is Some(String(name)) =>
+      Account({
+        verb,
+        name,
+        port_base: optional_from(object.get("port_base")),
+        keep_home: object.get("keep_home") is Some(True),
+        confirm: optional_from(object.get("confirm")),
+        dry_run: object.get("dry_run") is Some(True),
+      })
     "environment" if object.get("user") is Some(String(user)) =>
       Environment(user~)
     "enroll" | "unenroll" if object.get("host") is Some(String(host)) &&
@@ -283,6 +315,29 @@ fn decode(object : Map[String, Json]) -> Request raise {
     "incidents" => Incidents(id=None)
     "inspect" if object.get("incident") is Some(String(id)) =>
       Incidents(id=Some(id))
+    "relay-host" if object.get("verb") is Some(String(verb)) => {
+      fn arg(key) -> String raise {
+        optional_from(object.get(key)).unwrap_or("")
+      }
+      RelayHost({
+        verb,
+        site: optional_from(object.get("site")).unwrap_or({
+          provider: "",
+          public_ip: "",
+          peer: "",
+          region: "",
+          instance: "",
+        }),
+        port: arg("port"),
+        source: arg("source"),
+        evidence: match object.get("evidence") {
+          None | Some(Null) => None
+          Some(data) => Some(data.stringify())
+        },
+        confirm: optional_from(object.get("confirm")),
+        dry_run: object.get("dry_run") is Some(True),
+      })
+    }
     "relay" if object.get("verb") is Some(String(verb)) &&
       object.get("route") is Some(data) =>
       Relay(
@@ -678,6 +733,7 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
     object.get("kind") is Some(String("dockhand.backup")) ||
     object.contains("verified") ||
     object.contains("incidents") ||
+    object.contains("relay_host") ||
     object.contains("relay") ||
     object.contains("mac") ||
     (object.contains("rows") && object.contains("summary")) ||
@@ -687,6 +743,7 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
       object.contains("changed")
     ) ||
     object.get("mapping") is Some(String(_)) ||
+    object.get("user") is Some(String(_)) ||
     object.get("rex") is Some(String(_)) ||
     object.contains("service") ||
     object.contains("management") ||

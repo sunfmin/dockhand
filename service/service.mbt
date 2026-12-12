@@ -93,12 +93,14 @@ async fn answered(
       | Diagnose(..)
       | Replay(..)
       | Plan(..) => abort("handled before opening the store")
+      RelayHost(h) => relay_host(store, caller, db, h)
       Relay(verb~, route~, confirm~, dry_run~) =>
         relay(store, caller, db, verb, route, confirm, dry_run)
       Throughput(node~, key~, confirm~, dry_run~) =>
         throughput(store, caller, node, key, confirm, dry_run)
       History(q) => store.read(tx => measurements(tx, q))
       Mapping(..) => mapping(store, caller, db, request)
+      Account(c) => account(store, caller, db, c)
       Rex(verb~, force~, confirm~, dry_run~) =>
         rex(store, caller, db, verb, force, confirm, dry_run)
       Incidents(id~) => store.read(tx => history(tx, id))

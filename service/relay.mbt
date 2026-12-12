@@ -1,5 +1,6 @@
 ///|
 priv struct Relays {
+  site : @core.RelaySite?
   revision : Int64
   entries : Array[@core.Route]
   pending : String
@@ -7,8 +8,13 @@ priv struct Relays {
 
 ///|
 fn relays(tx : @db.Tx) -> Relays raise {
-  let r = tx.query("SELECT revision,entries,pending FROM relay", [])[0]
+  let r = tx.query("SELECT revision,entries,pending,site FROM relay", [])[0]
   {
+    site: if r.text(3) == "" {
+      None
+    } else {
+      Some(@json.from_json(@json.parse(r.text(3))))
+    },
     revision: r.int64(0),
     entries: @json.from_json(@json.parse(r.text(1))),
     pending: r.text(2),
@@ -284,6 +290,8 @@ async fn relay(
     None
   }
   defer (if lock is Some(f) { f.close() })
+  let host_lock = site_lock(db, lock is Some(_))
+  defer (if host_lock is Some(file) { file.close() })
   let state = store.read(relays)
   let before = state.entries
   let live = store.read(viewers)

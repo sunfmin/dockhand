@@ -56,6 +56,18 @@ fn table(rules : String, id : String) -> String {
 }
 
 ///|
+fn other_dnat(rules : String, id : String, owned : String) -> Bool {
+  let port = "udp dport " + id + " "
+  rules
+  .split("\n")
+  .any(line => {
+    line.contains(port) &&
+    line.contains("dnat") &&
+    !owned.contains(normalized(line.to_owned()))
+  })
+}
+
+///|
 priv struct Batch {
   script : String
   stale : Array[@core.Route]
@@ -117,15 +129,7 @@ async fn batch(
       lines.push("delete table " + name)
     }
     if new is Some(_) {
-      let port = "udp dport " + row.id + " "
-      if occupied("u", row.id) ||
-        rules
-        .split("\n")
-        .any(line => {
-          line.contains(port) &&
-          line.contains("dnat") &&
-          !got.contains(normalized(line.to_owned()))
-        }) {
+      if occupied("u", row.id) || other_dnat(rules, row.id, got) {
         fail("occupied")
       }
     }

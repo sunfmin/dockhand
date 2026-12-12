@@ -111,4 +111,12 @@ pub let migrations : Array[String] = [
     #| PRIMARY KEY(uid,node)
     #|);
   ),
+  (
+    #|CREATE TABLE accounts (
+    #|  name TEXT PRIMARY KEY, base INTEGER UNIQUE NOT NULL, guid TEXT UNIQUE NOT NULL,
+    #|  home_id TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'absent',
+    #|  pending TEXT NOT NULL, revision INTEGER NOT NULL
+    #|);
+  ),
+  "ALTER TABLE relay ADD COLUMN site TEXT NOT NULL DEFAULT '';",
 ]

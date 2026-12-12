@@ -28,6 +28,8 @@ pub fn snapshot(Host, @discovery.View) -> Array[Measurement]
 
 pub fn transfer(String, Result[String, String]) -> Measurement
 
+pub fn trial(@core.Route, String, Double) -> Bool
+
 // Errors
 
 // Types and methods
