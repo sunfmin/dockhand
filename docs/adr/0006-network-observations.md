@@ -20,3 +20,7 @@ dockhand network diagnose "$peer" | jq '.observations' |
 . scripts/moon-path
 moon test --target native cmd/main/network_wbtest.mbt network -v
 ```
+
+On macOS the sleeping Tailscale fixture inherited an output pipe when probes started together. Rex finished within 230 ms, but its reader waited for EOF and timed out after 2,002 ms. The native runtime sets close-on-exec after creating the pipe. Serialize only the launch step so another probe cannot inherit the writer. Drain both streams and wait for each process concurrently within the existing deadlines.
+
+Recheck with `. scripts/moon-path && moon test --target native cmd/main/network_wbtest.mbt`. When Tailscale times out, both the system and Rex UDP ports should remain visible.
