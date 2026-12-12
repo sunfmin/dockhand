@@ -31,7 +31,7 @@ class LocalStatus(BaseHTTPRequestHandler):
 
 def run():
     args = ["status", "--json"]
-    if case == "running" or "TRUEFIT_FAULT" in os.environ:
+    if case in ("running", "whois") or "TRUEFIT_FAULT" in os.environ:
         return subprocess.run([program, *args], capture_output=True, timeout=10)
     with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
         path = tmp + "/daemon"
@@ -64,6 +64,15 @@ def shape(result):
             return "invalid addresses"
         for address in row["TailscaleIPs"]:
             ipaddress.ip_address(address)
+    if case == "whois":
+        peer = next(row for row in peers.values()
+                    if any("." in ip for ip in row["TailscaleIPs"]))
+        ip = next(ip for ip in peer["TailscaleIPs"] if "." in ip)
+        lookup = subprocess.run([program, "whois", "--json", ip + ":443"],
+                                capture_output=True, timeout=10)
+        if lookup.returncode or json.loads(lookup.stdout)["Node"]["StableID"] != peer["ID"]:
+            return "identity mismatch"
+        return "verified"
     return "running"
 
 

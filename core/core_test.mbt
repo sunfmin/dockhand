@@ -108,18 +108,20 @@ test "the store's requests and answers read back" {
 test "the jobs' requests and answers read back; a timed-out wait exits 19" {
   for
     request in [
-      @core.Request::Preflight(key="check", dry_run=false),
+      @core.Request::Preflight(key="check", confirm=None, dry_run=false),
       Job(List),
       Job(Show(id="1")),
       Job(Wait(id="1", timeout=Some(5))),
       Job(Wait(id="1", timeout=None)),
       Job(Follow(id="1")),
-      Job(Cancel(id="1", dry_run=true)),
-      Job(Resume(id="1", dry_run=false)),
+      Job(Cancel(id="1", confirm=None, dry_run=true)),
+      Job(Resume(id="1", confirm=None, dry_run=false)),
     ] {
     assert_eq(round_trip(request), request)
   }
-  assert_true(@core.Request::Preflight(key="check", dry_run=false).job())
+  assert_true(
+    @core.Request::Preflight(key="check", confirm=None, dry_run=false).job(),
+  )
   assert_true(!@core.Request::Job(List).job())
   let queued = @core.Answer::Queued(job="1", changed=true)
   let state = "{\"job\":\"1\",\"status\":\"running\",\"command\":{}}"
@@ -143,7 +145,13 @@ test "the operators' requests and answers read back; a role, a contact and a pla
   for
     request in [
       @core.Request::Operator(
-        Issue(operator="ana", role=Editor, contact="a@x", dry_run=false),
+        Issue(
+          operator="ana",
+          role=Editor,
+          grant=@core.unscoped,
+          contact="a@x",
+          dry_run=false,
+        ),
       ),
       Operator(
         Revoke(
@@ -175,6 +183,7 @@ test "the operators' requests and answers read back; a role, a contact and a pla
     credential: "c1",
     operator: "ana",
     role: Viewer,
+    grant: @core.unscoped,
     contact: @core.Personal::new("ana@example.com"),
     issued: 1L,
   }
@@ -227,15 +236,29 @@ test "the operators' requests and answers read back; a role, a contact and a pla
 }
 
 ///|
-test "a caller runs a command its role admits, else role_needed; none sent, no_credential; revealing takes an admin" {
-  let caller = (role : @core.Role) => @core.Caller::Operator(name="ana", role~)
+test "a caller runs a command its role admits, else role_needed; none sent, no_credential; revealing takes an owner" {
+  let caller = (role : @core.Role) => {
+    @core.Caller::Operator(
+      name="ana",
+      role~,
+      credential="id",
+      grant=@core.unscoped,
+    )
+  }
   let issue = @core.Request::Operator(
-    Issue(operator="bo", role=Viewer, contact="", dry_run=false),
+    Issue(
+      operator="bo",
+      role=Viewer,
+      grant=@core.unscoped,
+      contact="",
+      dry_run=false,
+    ),
   )
   assert_eq(caller(Viewer).refusal(Doctor), None)
   assert_eq(caller(Viewer).refusal(issue), Some(RoleNeeded))
   assert_eq(caller(Editor).refusal(issue), Some(RoleNeeded))
-  assert_eq(caller(Admin).refusal(issue), None)
+  assert_eq(caller(Admin).refusal(issue), Some(RoleNeeded))
+  assert_eq(caller(Owner).refusal(issue), None)
   assert_eq(caller(Viewer).refusal(Operator(List(reveal=false))), None)
   assert_eq(
     caller(Editor).refusal(Operator(List(reveal=true))),
@@ -244,16 +267,67 @@ test "a caller runs a command its role admits, else role_needed; none sent, no_c
   assert_eq(@core.Caller::Anyone.refusal(Doctor), Some(NoCredential))
   assert_eq(@core.here.refusal(Db(Export)), None)
   assert_eq(@core.here.who(), "local")
-  // Each role admits what those before it admit.
   for role in @core.Role::all() {
     assert_eq(@core.Role::parse(@help.Table::code(role)), Some(role))
   }
   assert_true(issue.rule().1 && !@core.Request::Doctor.rule().1)
-  assert_eq(@core.Request::Operator(List(reveal=true)).rule(), (Admin, true))
+  assert_eq(@core.Request::Operator(List(reveal=true)).rule(), (Owner, true))
   assert_eq(@core.Refusal::RoleNeeded.exit_code().get(), 28)
   assert_eq(@core.Refusal::RoleNeeded.status(), 403)
   assert_eq(@core.Refusal::PlanChanged.exit_code().get(), 32)
   assert_eq(@core.Refusal::NoCredential.status(), 401)
+}
+
+///|
+test "inventory round trips" {
+  for
+    request in [
+      @core.Request::Inventory(host=None),
+      Inventory(host=Some("net/id")),
+    ] {
+    assert_eq(round_trip(request), request)
+  }
+  let answer = @core.Answer::Report(report="{\"nodes\":[]}")
+  assert_eq(round_trip(answer), answer)
+}
+
+///|
+test "management requests and answers round trip with scoped grants" {
+  let grant : @core.Grant = {
+    host: "net-a/self",
+    duties: "dev,rex",
+    peer: "net-a/peer",
+  }
+  let change : @core.Change = {
+    host: grant.host,
+    duties: grant.duties,
+    reason: "setup",
+    dry_run: false,
+    confirm: Some("abc"),
+    revision: None,
+  }
+  for
+    request in [
+      @core.Request::Manage(change),
+      Manage({ ..change, duties: "", confirm: None, revision: Some("4"), }),
+      Environment(user="ana"),
+      Operator(
+        Issue(operator="ana", role=User, grant~, contact="", dry_run=true),
+      ),
+    ] {
+    assert_eq(round_trip(request), request)
+    assert_eq(@core.validate(request), None)
+  }
+  for report in ["{\"management\":\"net-a/self\"}", "{\"environment\":\"ana\"}"] {
+    let answer = @core.Answer::Report(report~)
+    assert_eq(round_trip(answer), answer)
+  }
+  for duties in ["rex,rex", "dev,", "any", "dev,proxy,restart"] {
+    assert_true(@core.validate(Manage({ ..change, duties, })) is Some(_))
+  }
+  for role in @core.Role::all() {
+    assert_eq(role.admits(Owner), role == Owner)
+  }
 }
 
 ///|

@@ -6,6 +6,8 @@ supported_targets = "+native"
 
 import {
   "dockhand/core",
+  "dockhand/discovery",
+  "dockhand/discovery/local",
   "dockhand/network",
   "dockhand/db",
   "dockhand/jobs",

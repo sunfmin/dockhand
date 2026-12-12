@@ -1,0 +1,10 @@
+{
+  "tree": "e49db46b16b51844a391b7774d6f0eb8e94e7c5e+d1fba762150c532c",
+  "lines": 1009,
+  "serves": "Authorize enrollment and audited changes on the serving machine",
+  "considered": "Reuse discovery and the Tide operator and job runtimes. Keep the job change in the transaction that checks and consumes its plan.",
+  "reviewer": "agy:4462e638-4e2e-4d39-babf-0df898c40a4d:default",
+  "author": "codex:a6f436c2-e393-5e22-9011-67f7c06a8717:default",
+  "cut": "core/core.mbt: collapse Role::admits's nested matches into one tuple match and unify Caller::refusal's three repeated RoleNeeded branches; core/core.mbt and core/json.mbt: merge identical Answer::Inventory(report~) and Answer::Management(report~) variants into one raw-JSON report variant; service/management.mbt and service/service.mbt: fold the repeated if !current(tx, caller) guard (5 places plus reviewed) and the repeated direct-write-vs-reviewed dispatch (manage, queued, transition) into reviewed or a shared write helper; service/service.mbt and jobs/: adapt @jobs.cancel/@jobs.requeue to accept @db.Tx instead of duplicating job UPDATE SQL and tx.change inline in transition and leaving the old wrappers behind, and merge the three separate if changed blocks in transition's apply.",
+  "answer": "Collapsed the role and refusal matches and merged the report variants. Shared review, preview and transaction authorization across management, revocation and jobs. Reversible issuance keeps its own credential check because it has no saved plan. Moved mutation, verification and change logging into one transaction-aware jobs function. Kept the generated Tide wrappers intact for upgrades and existing users because they own their transactions."
+}

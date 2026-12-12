@@ -36,6 +36,16 @@ async fn fixture(
     "PATH": "\{root}:/usr/bin:/bin",
   }
   local_tools(root)
+  let fake = @fs.read_text(
+    "\{@env.current_dir().unwrap()}/tests/fake/tailscale",
+  )
+  @fs.write_text(
+    "\{root}/tailscale",
+    fake.replace(
+      old="#!/bin/sh",
+      new="#!/bin/sh\nif [ \"$1\" = --help ]; then exit 0; fi",
+    ),
+  )
   let argv = []
   let mut field = false
   for arg in args {
@@ -359,7 +369,7 @@ async test "preflight preview, retry and follow preserve a single intent and job
     assert_eq(answered(["job", "list", "--db", db]), { "jobs": [] })
     let launch = @process.run(
       exe,
-      args,
+      reviewed_command(args),
       inherit_env=false,
       extra_env=env,
       stdout=Collect,
@@ -438,7 +448,7 @@ async fn with_served(body : async (Served) -> Unit) -> Unit {
 async fn served(here : Array[String], body : async (Served) -> Unit) -> Unit {
   let root = @fs.tmpdir(prefix="dockhand-serve-")
   defer @fs.remove(root, recursive=true)
-  let token = credential(here[1], "op1", "admin")
+  let token = credential(here[1], "op1", "owner")
   let (_, env) = fixture(root, [])
   let access = ["@credential", token]
   let authorization = "Authorization: Bearer \{token}\r\n"
@@ -527,11 +537,16 @@ async test "all served commands authenticate and enforce roles on decoded reques
         .map(w => w.to_owned())
         .collect()
       let extra : Array[String] = match path {
+        "/enroll" =>
+          ["net-a/self", "--duties", "rex", "--reason", "setup", "--dry-run"]
+        "/unenroll" => ["net-a/self", "--reason", "retire", "--dry-run"]
+        "/environment" => ["ana"]
+        "/inspect" => ["net-a/self"]
         "/network/diagnose" => ["desk"]
         "/network/replay" => [replay]
         "/preflight" => ["preview", "--dry-run"]
         "/job/list" => []
-        "/operator/issue" => ["--operator", "op1", "--role", "admin"]
+        "/operator/issue" => ["--operator", "op1", "--role", "owner"]
         "/operator/revoke" => ["--operator", "op1", "--dry-run"]
         p if p.has_prefix("/job/") => ["42"]
         _ => []
@@ -567,6 +582,9 @@ async test "all served commands authenticate and enforce roles on decoded reques
       if path
         is ("/operator/issue"
         | "/operator/revoke"
+        | "/enroll"
+        | "/unenroll"
+        | "/environment"
         | "/db/export"
         | "/preflight"
         | "/job/cancel"
@@ -751,7 +769,14 @@ async test "through --server a job is queued, run by the runner the server spawn
   with_served(served => {
     let via = ["--server", served.url, ..served.access]
     assert_eq(
-      answered([..via, "preflight", "check", "--wait", "--timeout", "10"]),
+      answered(
+        [
+          ..reviewed_command([..via, "preflight", "check"]),
+          "--wait",
+          "--timeout",
+          "10",
+        ],
+      ),
       { "findings": [] },
     )
   })
@@ -986,7 +1011,9 @@ async test "interruption between enqueue and commit rolls back intent and cursor
     })
     |> ignore
     store.close()
-    let (code, result) = ran(["preflight", "first", "--db", db])
+    let (code, result) = ran(
+      reviewed_command(["preflight", "first", "--db", db]),
+    )
     assert_eq((code, fault_code(result)), (3, "bad_store"))
     let snapshot = answered(["db", "export", "--db", db])
     guard snapshot is Object(fields) &&
@@ -1039,9 +1066,9 @@ async test "concurrent first opens create one store and issue one credential" {
   assert_eq(field(first, "cursor"), "1")
   assert_false(first.stringify().contains("op_"))
   guard first is Object(fields) else { fail("no store") }
-  assert_eq(fields.get("version"), Some(1))
+  assert_eq(fields.get("version"), Some(3))
   let (code, answer) = ran(
-    [..here, "operator", "issue", "--operator", "ops", "--role", "admin"],
+    [..here, "operator", "issue", "--operator", "ops", "--role", "owner"],
   )
   assert_eq((code, fault_code(answer)), (36, "credential_exists"))
   let dry = answered(
@@ -1184,7 +1211,9 @@ async test "a killed runner resumes after its last checkpoint" {
     defer store.close()
     let id = @jobs.queue(
       store,
-      ToJson::to_json(@core.Request::Preflight(key="resume", dry_run=false)),
+      ToJson::to_json(
+        @core.Request::Preflight(key="resume", confirm=None, dry_run=false),
+      ),
     )
     let here = ["--db", db, "job"]
     assert_eq(run([..here, "wait", id, "--timeout", "0"]).0, 19)
@@ -1226,7 +1255,7 @@ async test "a killed runner resumes after its last checkpoint" {
     fixture(root, []) |> ignore
     @process.run(
       exe,
-      [..here, "resume", id],
+      reviewed_command([..here, "resume", id]),
       inherit_env=false,
       extra_env=env,
       stdout=Discard,
@@ -1245,15 +1274,46 @@ async test "cancel a queued check once and refuse its wait" {
     let store = jobs_store(db)
     let id = @jobs.queue(
       store,
-      ToJson::to_json(@core.Request::Preflight(key="cancel", dry_run=false)),
+      ToJson::to_json(
+        @core.Request::Preflight(key="cancel", confirm=None, dry_run=false),
+      ),
     )
     store.close()
     let cmd = ["job", "cancel", id, "--db", db]
     let preview = answered([..cmd, "--dry-run"])
     assert_true(field(preview, "irreversible") != "")
-    assert_eq(answered(cmd), preview)
+    let planned = reviewed_command(cmd)
+    let stale = reviewed_command(cmd)
+    assert_eq(status(db, id), "queued")
+    assert_eq(ran([..planned, "--dry-run"]).0, 2)
+    assert_eq(answered(planned), preview)
+    assert_eq(ran(planned).0, 30)
+    assert_eq(ran(stale).0, 32)
     let retry = answered(cmd)
     assert_true(retry.stringify().contains("\"changed\":false"))
     assert_eq(run(["job", "wait", id, "--db", db]).0, 17)
+  })
+}
+
+///|
+async test "discovery grants no management and keeps equal names distinct" {
+  with_served(server => {
+    let via = ["--server", server.url, ..server.access]
+    let listing = answered([..via, "ls"])
+    guard listing is { "scope": "visible", "nodes": Array(rows), .. } else {
+      fail(listing.stringify())
+    }
+    assert_eq(rows.length(), 2)
+    assert_true(
+      rows[0] is { "host": "net-a/self", "self": True, "managed": False, .. },
+    )
+    assert_true(
+      rows[1] is { "host": "net-a/peer", "self": False, "managed": Null, .. },
+    )
+    let single = answered([..server.here, "inspect", "net-a/peer"])
+    guard single is { "nodes": Array(nodes), .. } else { fail("no nodes") }
+    assert_eq(nodes, [rows[1]])
+    assert_eq(ran([..via, "inspect", "desk"]).0, 2)
+    assert_eq(answered([..via, "ls"]), listing)
   })
 }

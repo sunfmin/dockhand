@@ -21,5 +21,6 @@ jq -e '. == {"findings":[]}' "$home/ready.json" >/dev/null
 [ ! -e "$home/.local" ]
 # A detached job exercises /bin/sh, the async process runtime and SQLite.
 ln -s "$(command -v getconf)" "$home/getconf"
-run preflight release --wait --timeout 10 >"$home/result.json"
+plan=$(run preflight release | jq -er '.plan_id | select(type == "string" and length > 0)')
+run preflight release --confirm "$plan" --wait --timeout 10 >"$home/result.json"
 jq -e '. == {"findings":[]}' "$home/result.json" >/dev/null

@@ -12,4 +12,19 @@ pub let migrations : Array[String] = [
     #|  job INTEGER NOT NULL UNIQUE
     #|);
   ),
+  (
+    #|CREATE TABLE management (
+    #|  host TEXT PRIMARY KEY,
+    #|  duties TEXT NOT NULL,
+    #|  revision INTEGER NOT NULL
+    #|);
+  ),
+  (
+    #|CREATE TABLE grants (
+    #|  credential TEXT PRIMARY KEY,
+    #|  host TEXT NOT NULL,
+    #|  duties TEXT NOT NULL,
+    #|  peer TEXT NOT NULL
+    #|);
+  ),
 ]

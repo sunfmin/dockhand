@@ -1,6 +1,6 @@
 # dockhand
 
-Dockhand diagnoses network paths on a Mac development host or Linux relay. Each machine keeps its own SQLite store. Operators can also use the authenticated loopback service.
+Dockhand diagnoses network paths on a Mac development host or Linux relay. Each machine keeps its own SQLite store. Operators can also use the authenticated loopback or Tailscale service.
 
 ## Install
 

@@ -24,7 +24,7 @@ pub fn path(@json.Json) -> String
 
 pub async fn say(@json.Json) -> Unit
 
-pub async fn serve(String, paths~ : Array[String], answer~ : async (@json.Json, Asked) -> (Int32, @json.Json), refused~ : (Refused) -> (Int32, @json.Json), listening~ : async (String) -> Unit, max_file~ : Int64, streams? : Array[String], streamed? : async (@json.Json, Asked, &@io.BinaryReader, &@io.BinaryWriter) -> Unit, drain? : Int32) -> Unit raise ServeError
+pub async fn serve(String, paths~ : Array[String], answer~ : async (@json.Json, Asked) -> (Int32, @json.Json), refused~ : (Refused) -> (Int32, @json.Json), listening~ : async (String) -> Unit, max_file~ : Int64, streams? : Array[String], streamed? : async (@json.Json, Asked, &@io.BinaryReader, &@io.BinaryWriter) -> Unit, drain? : Int32, authenticated_bind? : Bool) -> Unit raise ServeError
 
 // Errors
 #derive(Eq, @debug.Debug)
@@ -40,6 +40,7 @@ pub(all) suberror ServeError {
 #derive(Eq, @debug.Debug)
 pub(all) struct Asked {
   path : String
+  remote : String
   bearer : String?
 }
 
