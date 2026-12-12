@@ -23,6 +23,7 @@ let proxy_config : String =
   #|def routes(data):
   #|    # Never pass through inbound, DNS, provider, script or routing options.
   #|    fields = set('name type server port username password uuid cipher alterId tls sni servername network udp flow client-fingerprint'.split())
+  #|    secrets_in_nodes = set()
   #|    nodes = {}
   #|    groups = {}
   #|    for item in data['proxies']:
@@ -38,6 +39,9 @@ let proxy_config : String =
   #|            hostname = ws.get('headers',{}).get('Host',node['server'])
   #|            require(all(isinstance(s,str) and s.isprintable() for s in (path,hostname)))
   #|            node['ws-opts'] = dict(path=path,headers={'Host':hostname})
+  #|        for key in ('password','uuid'):
+  #|            if node.get(key):
+  #|                secrets_in_nodes.add(str(node[key]))
   #|        require(node['name'] not in nodes)
   #|        nodes[node['name']] = node
   #|    require(0 < len(nodes) <= 512)
@@ -48,6 +52,7 @@ let proxy_config : String =
   #|    require(len(groups) <= 128)
   #|    for name in [*nodes,*groups]:
   #|        require(isinstance(name,str) and 0 < len(name) <= 128 and name.isprintable()
+  #|                and not any(value in name for value in secrets_in_nodes)
   #|                and name.strip() == name and name not in ('DIRECT','REJECT','GLOBAL','Dockhand','Dockhand-All')
   #|                and not any(c in name for c in ',/\n'))
   #|    def flatten(name,seen):

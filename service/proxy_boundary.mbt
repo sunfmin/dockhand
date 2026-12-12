@@ -102,22 +102,30 @@ let proxy_boundary : String =
   #|    return jobs[0] if jobs else None
   #|
   #|def pid_of(record,path):
+  #|    require(record)
   #|    lines = [s.strip() for s in record[1].splitlines()]
   #|    require('path = '+str(path) in lines)
   #|    pids = [int(s[6:]) for s in lines if s.startswith('pid = ')]
   #|    return pids[0] if pids else None
   #|
-  #|def managed(state):
+  #|def service_pid(state):
   #|    require(state['running'] and not job(old) and not original.is_symlink() and not original.exists())
   #|    path_ok(agent)
   #|    require(digest(agent) == state['plist'])
   #|    pid = pid_of(job(label),agent)
-  #|    require(pid and owner(port) == pid)
+  #|    require(pid)
   #|    return pid
+  #|
+  #|def managed(state):
+  #|    pid = service_pid(state)
+  #|    require(owner(port)==owner(port+1)==pid)
+  #|
+  #|def curl_auth(password):
+  #|    return ('proxy-user = "'+password+'"\n').encode()
   #|
   #|def auth_probe(password):
   #|    conn = http.client.HTTPConnection(host,port,timeout=2)
-  #|    headers = {}
+  #|    headers = {'Host':'127.0.0.1:1'}
   #|    if password:
   #|        token = base64.b64encode(password.encode()).decode()
   #|        headers['Proxy-Authorization'] = 'Basic '+token

@@ -21,7 +21,7 @@ let dev_script : String =
   #|        if active.exists() or active.is_symlink():
   #|            holder=load_state()
   #|            managed(holder)
-  #|            curl_input=('proxy-user = "'+credential(holder)+'"\n').encode()
+  #|            curl_input=curl_auth(credential(holder))
   #|        else:
   #|            require(not agent.exists() and not job(label) and owner(port))
   #|            socket.create_connection((host,port),1).close()
@@ -79,7 +79,7 @@ let dev_script : String =
   #|            return 'source',got,False
   #|        def approved_binary(path):
   #|            receipt=path.parent.parent/'.verified'
-  #|            return receipt.is_file() and receipt.read_text()==hashlib.sha256(path.read_bytes()).hexdigest()
+  #|            return receipt.is_file() and receipt.read_text()==digest(path)
   #|        if got==want and (exe.name!='mihomo' or approved_binary(exe)):
   #|            return 'ready',got,False
   #|        cached=valid(cache,p)
@@ -117,7 +117,7 @@ let dev_script : String =
   #|                return 'version',got,True
   #|            step='permission'
   #|            if exe.name=='mihomo':
-  #|                (stage/'.verified').write_text(hashlib.sha256((stage/'bin'/exe.name).read_bytes()).hexdigest())
+  #|                (stage/'.verified').write_text(digest(stage/'bin'/exe.name))
   #|            if folder.exists():
   #|                folder.rename(folder.parent/('old-'+Path(tmp).name))
   #|            stage.rename(folder)

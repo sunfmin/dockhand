@@ -16,7 +16,14 @@ let proxy_cli : String =
   #|    private.mkdir(parents=True,exist_ok=True,mode=0o700)
   #|    path_ok(private, True)
   #|    lock = os.open(private,os.O_RDONLY)
-  #|    fcntl.flock(lock,fcntl.LOCK_EX)
+  #|    try:
+  #|        fcntl.flock(lock,fcntl.LOCK_EX)
+  #|        return locked(args)
+  #|    finally:
+  #|        os.close(lock)
+  #|
+  #|def locked(args):
+  #|    global fix
   #|    if args == ['recover']:
   #|        restore()
   #|        return dict(recovered=True)

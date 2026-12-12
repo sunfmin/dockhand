@@ -1,9 +1,7 @@
 ///|
 let proxy_routes : String =
   #|def control(state,change=None,anonymous=False):
-  #|    record = job(label)
-  #|    pid = pid_of(record,agent) if record else None
-  #|    require(pid and owner(port+1)==pid)
+  #|    require(owner(port+1)==service_pid(state))
   #|    conn = http.client.HTTPConnection(host,port+1,timeout=2)
   #|    try:
   #|        headers = {} if anonymous else {'Authorization':'Bearer '+config(state)['secret']}
@@ -46,7 +44,7 @@ let proxy_routes : String =
   #|def fetch(password,url,*args):
   #|    return capture('curl','-q','-fsSL','--proto','=https','--max-time','6','--max-redirs','4',
   #|                   '--noproxy','','--proxy','http://'+host+':'+str(port),'--config','-',*args,url,
-  #|                   data=('proxy-user = "'+password+'"\n').encode(),timeout=8)
+  #|                   data=curl_auth(password),timeout=8,codes=(0,28) if '-r' in args else (0,))
   #|
   #|def check(state):
   #|    def works(fn):
@@ -58,11 +56,15 @@ let proxy_routes : String =
   #|    def controller():
   #|        control(state,anonymous=True)
   #|        current(state)
-  #|    service = works(lambda: managed(state))
-  #|    control_ok = works(controller) if service else False
-  #|    auth = service and works(lambda: credential(state))
-  #|    target = auth and works(lambda: fetch(credential(state),'https://github.com/','-I','-o','/dev/null'))
-  #|    return dict(service=service,controller=control_ok,authentication=auth,github=target if auth else None)
+  #|    service = works(lambda: service_pid(state))
+  #|    controller_ok = service and works(controller)
+  #|    try:
+  #|        require(service and owner(port)==service_pid(state))
+  #|        password = credential(state)
+  #|    except Exception:
+  #|        return dict(service=service,controller=controller_ok,authentication=False,github=None)
+  #|    target = works(lambda: fetch(password,'https://github.com/','-I','-o','/dev/null'))
+  #|    return dict(service=service,controller=controller_ok,authentication=True,github=target)
   #|
   #|def speed(password,url):
   #|    try:
@@ -117,9 +119,8 @@ let proxy_routes : String =
   #|    cfg = config(state)
   #|    choices = {g['name']:g['proxies'] for g in cfg['proxy-groups'][1:]}
   #|    pair = selection(cfg)
-  #|    require(current(state)==pair)
   #|    group = pair[0]
-  #|    if args[1:3] and args[1]=='--group' and len(args)>=3:
+  #|    if args[:2]==['select','--group'] and len(args)>=3:
   #|        group = args[2]
   #|        args = [args[0],*args[3:]]
   #|    require(group in choices)

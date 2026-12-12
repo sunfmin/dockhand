@@ -59,6 +59,4 @@ Start with `dockhand mapping --help`. The optional lease scheduler needs Python 
 
 Use `dockhand user --help` from a protected root installation with trusted system tools, externally authenticated SSH and Rex available to standard users. Removal requires suspension and retains the private home.
 
-See `dockhand dev --help` for tools and `dockhand migrate --help` for Mac moves. Both need Python 3.9+. Tools need curl and approved archives. Moves need optokens.
-
-For a personal proxy, start with `dockhand proxy --help` and `dockhand proxy legacy`. After setup and start, try `dockhand proxy run -- npm view npm`. Only clients honoring the proxy environment use this route.
+See `dockhand dev --help` for approved tools, `dockhand proxy --help` for personal routing and `dockhand migrate --help` for moves. Use Python 3.9+, curl and optokens.

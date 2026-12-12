@@ -649,3 +649,30 @@ name = "release-trial-retirement"
 says = "Retire only the new trial identities and discard their isolated state."
 source = "docs/adr/0023-release-acceptance.md:15"
 check = ["test test_trial_retirement_refuses_foreign_identity", "test test_cleanup_discards_only_the_reserved_workspace"]
+
+[[standin]]
+name = "mihomo"
+run = ["tests/proxy-contract", "tests/fake/mihomo"]
+real = ["tests/proxy-contract", "mihomo"]
+needs = "Approved standalone mihomo on PATH in an isolated Mac account"
+version = ["mihomo", "-v"]
+
+[[standin.case]]
+name = "synthetic-selector"
+args = ["valid"]
+
+[[standin.case]]
+name = "invalid-node-port"
+args = ["invalid"]
+
+[[promise]]
+name = "holder-launch"
+says = "Verify both listener owners and independent authentication before accepting a start."
+source = "docs/adr/0025-personal-proxy.md:9"
+check = ["contract mihomo", "test personal proxy checks both credentials, scopes children and recovers exclusive handoff"]
+
+[[promise]]
+name = "explicit-proxy"
+says = "Explicit run takes priority over tool policy."
+source = "docs/adr/0025-personal-proxy.md:13"
+check = ["test personal proxy checks both credentials, scopes children and recovers exclusive handoff", "test a personal proxy never falls through to direct and failed downloads resume from verified tools"]

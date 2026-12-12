@@ -10,7 +10,7 @@ case "$0" in
 esac
 case "$*" in
   'login status') echo private-diagnostic >&2; test -e "$HOME/authenticated";;
-  '--version'|'version') echo "vVERSION";;
+  '--version'|'version'|'-v') echo "vVERSION";;
   *) exit 1;;
 esac
 '''.replace(b'VERSION',version.encode())

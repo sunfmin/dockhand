@@ -27,8 +27,7 @@ let proxy_manager : String =
   #|    raise ValueError()
   #|
   #|def health(state):
-  #|    pid = managed(state)
-  #|    require(owner(port+1)==pid)
+  #|    managed(state)
   #|    credential(state)
   #|    control(state,anonymous=True)
   #|    return current(state)==selection(config(state))
@@ -57,12 +56,17 @@ let proxy_manager : String =
   #|    require(not job(old) and not original.exists() and not original.is_symlink())
   #|    require(identity() == state['identity'])
   #|    vacant()
-  #|    d = folder(state)
   #|    unit = launch(state)
   #|    require(hashlib.sha256(unit).hexdigest()==state['plist'])
   #|    write(agent,unit)
   #|    capture('launchctl','bootstrap',domain,agent)
   #|    eventually(lambda: health(state))
+  #|
+  #|def finish(previous,keep):
+  #|    pending.unlink()
+  #|    if previous and (not keep or previous['slot']!=keep['slot']):
+  #|        if re.fullmatch('slot-[a-zA-Z0-9_-]+', previous['slot']):
+  #|            shutil.rmtree(private/previous['slot'],ignore_errors=True)
   #|
   #|def restore():
   #|    plan = read(pending)
@@ -77,14 +81,19 @@ let proxy_manager : String =
   #|        active.unlink(missing_ok=True)
   #|    if 'handback' in plan:
   #|        handback(plan['handback'])
-  #|    pending.unlink()
+  #|    finish(after,before)
   #|
   #|def change(before,after):
   #|    global fix
   #|    fix = 'Check launchd, the two assigned ports and proxy status. Run dockhand proxy recover if pending.'
   #|    require(not job(old) and not original.exists() and not original.is_symlink())
-  #|    if before and before['running'] and job(label):
-  #|        managed(before)
+  #|    require(after['identity']==identity())
+  #|    if before and before['running']:
+  #|        if job(label):
+  #|            managed(before)
+  #|    else:
+  #|        require(not job(label) and not agent.exists() and not agent.is_symlink())
+  #|        vacant()
   #|    if after['running']:
   #|        agents.mkdir(parents=True,exist_ok=True)
   #|        require(agents.resolve()==agents)
@@ -95,7 +104,7 @@ let proxy_manager : String =
   #|        write(active,after)
   #|        if after['running']:
   #|            start(after)
-  #|        pending.unlink()
+  #|        finish(before,after)
   #|    except BaseException:
   #|        restore()
   #|        raise
