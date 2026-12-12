@@ -5,7 +5,7 @@ fn onboard_topic() -> @help.Topic {
     (
       #|Bring one Mac or Linux relay into service and resume after approval.
       #|
-      #|Run one line at a time in a trusted local shell. Check the installed release, read dockhand --help and each command's --help first. Clear any inherited DOCKHAND_SERVER for local work. Keep a separate console open. Use an absolute private DOCKHAND_DB per acting account. Each machine keeps its intent in its own SQLite store. No controller or shared settings file is needed.
+      #|Run one line at a time in a trusted local shell. Clear inherited DOCKHAND_SERVER for local work. Check the release and each command's --help first. Keep a separate console open. Use a private absolute DOCKHAND_DB per account. No shared store or controller is needed.
       #|
       #|```sh
       #|dockhand --version
@@ -13,26 +13,26 @@ fn onboard_topic() -> @help.Topic {
       #|dockhand ls
       #|```
       #|
-      #|Check findings even on success. Repair missing tools for the intended duties. A relay can work without a local Rex server. A logged-out view is a checkpoint. Return the host alias, pending step, responsible person, fix and resume command to the caller. After login or MDM approval run resume in the original context and refresh ls.
+      #|Read findings even on success. A relay can work without a local Rex server. If login or MDM approval is pending, return the host alias, step, responsible person, fix or next, and resume command. After approval run resume in the original context and refresh ls.
       #|
-      #|For reviewed writes start with --dry-run. Compare before, after and undo or irreversible effects. With approval repeat without --dry-run, review the actual plan and use its confirm line once with the same owner, machine and store. Check the command and target before running any returned line. On interruption or plan_changed read live state and pending work again. Never carry confirmations between hosts.
+      #|Preview reviewed writes with --dry-run. With approval omit it, review the current plan and its undo or irreversible effects, then use its confirm line once on the issuing host, store and credential. After interruption or plan_changed inspect live state and pending work before replanning.
       #|
       #|## Mac desktop
       #|
-      #|Set desk to the approved DNS label. Before installation an operator with Dockhand elsewhere can generate the standalone script. Follow dockhand mac --help for Hexnode, the system daemon and preview. Run the remaining steps on the Mac.
+      #|Set desk to the approved DNS label. An operator with Dockhand elsewhere can generate the preinstall script. Follow dockhand mac --help for Hexnode. Continue on the target Mac.
       #|
       #|```sh
       #|dockhand mac bootstrap "$desk"
       #|```
       #|
-      #|Check as the intended GUI administrator. For system repairs preview as authorized root with a trusted PATH. Repeat the preview after daemon startup to review its firewall exception. Keep existing access while the holder completes console login and verifies a separate SSH session. Let MDM handle managed settings. For full_disk generate the current profile on this Mac, approve in Hexnode and check live screen grants separately. Recheck after updates.
+      #|Check as the intended GUI administrator. Preview system repairs from an authorized root console. Repeat after daemon startup for its firewall exception. Hand pending steps to the holder or MDM administrator.
       #|
       #|```sh
       #|dockhand mac check "$desk"
       #|dockhand mac apply "$desk" --dry-run
       #|```
       #|
-      #|In the agent's GUI session inspect Rex and the scheduler. Preview first installs only for absent or explicitly delegated services. Confirm each separately, then inspect again. For login_required the holder logs in and pairs directly as described by dockhand rex --help. Check socket ownership, embedded network and HTTPS readiness. Require service state running, no pending change and mac check ready with the expected host. Test a fresh remote session and screen control independently.
+      #|In the agent's session inspect Rex and the scheduler. Preview installs for absent or delegated services. Confirm separately. Follow dockhand rex --help for holder login and pairing. Recheck socket ownership, network and pairing, running service with no pending change and mac check ready on the expected host. Test new remote access independently.
       #|
       #|```sh
       #|dockhand rex inspect
@@ -43,14 +43,14 @@ fn onboard_topic() -> @help.Topic {
       #|
       #|## Linux relay
       #|
-      #|Use a stable root-owned installation and protected store. For a new VMISS site set public to its verified public IPv4 and personal to another untagged personal device's stable node ID. For Lighthouse use the provider fields from dockhand relay-host --help. Review init once, then return to check on that store.
+      #|Follow dockhand relay-host --help for prerequisites and provider choice. For a new VMISS site set public to the verified public IPv4 and personal to the reference device's stable node ID. Review init once, then resume with check.
       #|
       #|```sh
       #|dockhand relay-host init --provider vmiss --public "$public" --peer "$personal" --dry-run
       #|dockhand relay-host check
       #|```
       #|
-      #|Review missing packages and the signed repository before using install. Follow next at the console for personal login or device approval. Stop on unverified or review_preferences. Check the reference user, tags and routing without resetting a live daemon. Require verified identity, working tools and separately approved forwarding before deploying. Check capacity and billing manually for unknown readings. Inspect existing owners, ports and pending operations before changing a listener.
+      #|Follow next for packages and owner approvals. Stop on identity mismatch. Require verified identity, working tools and approved forwarding before deployment. Check unknown capacity in the console and inspect existing listeners before proposing additions.
       #|
       #|```sh
       #|dockhand relay-host capacity
@@ -68,7 +68,7 @@ fn onboard_topic() -> @help.Topic {
       #|dockhand incidents
       #|```
       #|
-      #|Check report scope and times, CPU, memory, disk, users, agents, accounts, permissions, versions, recovery and unresolved incidents. Review Rex, network, history and relay together. Follow reason and fix for missing evidence. Repeat in the relevant user context. Before handoff verify real traffic both ways with dockhand help operations. A healthy login alone cannot establish delivery.
+      #|Check report scope and times. Compare resource pressure, user and agent activity, permissions, versions and recovery with open incidents. Recheck missing evidence in the relevant account. Verify actual traffic both ways with dockhand help operations.
     ),
   )
 }
@@ -120,26 +120,26 @@ fn operations_topic() -> @help.Topic {
       #|dockhand network plan -
       #|```
       #|
-      #|At the named relay review the proposed deployment against relay inspect and relay-host check. Follow dockhand relay --help for ownership and dockhand relay-host --help for source-limited cloud policy and per-port replacement trials. Preserve the old relay, direct discovery and default DERP. Verify inbound replies, attributed probes and a two-way baseline. Only an authorized publisher at b can compare and replace the managed entries. Stop if blocked. Verify ordered readback.
+      #|On the named relay compare the proposed change with relay inspect and relay-host check. Follow dockhand relay --help for deployment and dockhand relay-host --help for cloud policy and per-port trials. Keep existing paths. Require inbound verification and a two-way baseline before the authorized publisher at b compares and replaces entries. Stop if blocked. Read back in order.
       #|
-      #|If Rex activation is necessary, inspect again in the affected account. Follow the review steps in dockhand help onboard. Wait on sessions, clients, descendants or incomplete evidence. Confirm only after an idle readback and approval. On failure inspect again for rolled-back or incomplete work before retrying. Compare the new instance, socket, host, node, sessions and live tasks. A restored session cannot prove task continuity.
+      #|For Rex activation use the affected account. Follow dockhand rex --help and the approval sequence in dockhand help onboard. Wait on busy or unknown work. Recheck idle before confirming without force. Compare identities and verify tasks independently after restart or rollback.
       #|
       #|```sh
       #|dockhand rex inspect
       #|dockhand rex restart --dry-run
       #|```
       #|
-      #|Retest both ways after activation. Compare actual paths and VPN events with the baseline even on verified. On a failed step, drift or timeout set failed in the updated input and replan. Follow rollback in order. Restore prior advertisements, reactivate under the same guard and prove the old path before removing owned listeners created in this attempt. Stop on conflict. Recheck relay inventory and repeat payload tests. Review any firewall cleanup separately.
+      #|Retest both ways after activation. Compare paths and VPN events with the baseline even on verified. On drift, timeout or failure set failed and replan. Follow rollback in order. Restore advertisements, reactivate under the same guard and prove the old path before removing owned listeners created in this attempt. Stop on conflict. Repeat payload tests.
       #|
       #|## Move an employee
       #|
-      #|Use dockhand user --help and dockhand migrate --help for the exact sequence. Freeze edits and review portable files on the source Mac. Preserve the source. Export and hand off encrypted data with a fresh batch key in optokens on both Macs. The caller copies the ciphertext and verifies its digest. Prepare a fresh identity on the destination, import, compare and reconcile pins with dockhand dev --help. Resume the same batch after interruption if data still matches. Have the holder log in and pair Rex anew. Verify before switch, redirect callers and check environment and work. On failure return callers to the source, drain the destination and review withdraw. Retain both homes.
+      #|Check both Macs with dockhand user --help. Follow dockhand migrate --help from source export through destination verification. The caller transfers the reviewed ciphertext and verifies the digest. Reconcile pins with dockhand dev --help and require fresh login and Rex pairing. Redirect work after switch and check environment and workload. On failure route back to the intact source, drain the destination and review withdraw.
       #|
       #|## Audit and Factorium
       #|
-      #|Keep db export private. As owner inspect tables.audit for actor, request and outcome. Follow changes from that store's cursor. On cursor_expired take another snapshot. Inspect open incidents and service status before reviewing recovery. Repeat report and verify the affected workload.
+      #|Privately correlate tables.audit from db export with changes on that store, open incidents and service status. Repeat report and verify the affected workload.
       #|
-      #|Hand the Factorium operator a redacted summary per alias with time window, readiness, pending owner actions, before and after paths, active work, decision, verification and rollback status. Include a safe local recheck command. Omit accounts, node IDs, addresses, credentials, raw logs and exports. On an assigned worker use factorium worker comment --help to record acceptance and timing. Keep workers on the known-good host. Have the operator check factorium doctor and factorium workers on both sides and verify the destination’s Rex access before assigning new work. Dockhand does not move running workers.
+      #|Give the Factorium operator a redacted summary per alias with time window, readiness, pending owner actions, paths before and after, active work, verification, rollback status and a safe recheck command. Omit accounts, node IDs, addresses, credentials, logs and exports. Assigned workers can record results and timing via factorium worker comment --help. Leave running workers in place. Check factorium doctor and factorium workers on both sides and verify destination Rex access before assigning new work.
     ),
   )
 }
