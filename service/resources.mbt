@@ -1,4 +1,37 @@
 ///|
+/// Collector output and parse errors can contain private host data.
+/// Keep just the bounded reason and the local check that can resolve it.
+fn probe_gap(
+  result : Result[String, String],
+  fix : String,
+  invalid~ : String = "invalid",
+) -> Json {
+  gap(
+    match result {
+      Err(reason) => reason
+      Ok(_) => invalid
+    },
+    fix,
+  )
+}
+
+///|
+fn reading(
+  result : Result[String, String],
+  fix : String,
+  parse : (String) -> Json raise,
+) -> Json {
+  if result is Ok(text) {
+    try {
+      return parse(text)
+    } catch {
+      _ => ()
+    }
+  }
+  probe_gap(result, fix)
+}
+
+///|
 async fn resources(
   fields : Map[String, Json],
   os : StringView,
@@ -6,7 +39,6 @@ async fn resources(
 ) -> Unit {
   let mac = os == "Darwin"
   let mut usage = None
-  let mut source = "ps"
   if mac {
     let result = inspect_local(
       "hostvitals",
@@ -24,21 +56,15 @@ async fn resources(
         _ => None
       }
     }
-    let fallback = gap(
-      match result {
-        Err(reason) => reason
-        Ok(_) => "incomplete"
-      },
-      "Check hostvitals doctor and hostvitals now.",
-    )
     if !fields.contains("cpu") ||
       !fields.contains("memory") ||
       !fields.contains("pressure") ||
       usage is None {
-      fields["hostvitals"] = fallback
-    }
-    if usage is Some(_) {
-      source = "hostvitals"
+      fields["hostvitals"] = probe_gap(
+        result,
+        "Check hostvitals doctor and hostvitals now.",
+        invalid="incomplete",
+      )
     }
   }
   let probes = if mac {
@@ -60,25 +86,21 @@ async fn resources(
       continue
     }
     let fix = "Check " + prog + " " + args.join(" ") + "."
-    fields[key] = match inspect_local(prog, args) {
-      Err(reason) => gap(reason, fix)
-      Ok(text) =>
-        @core.resource(key, text, mac) catch {
-          _ => gap("invalid", fix)
-        }
-    }
+    fields[key] = reading(inspect_local(prog, args), fix, text => {
+      @core.resource(key, text, mac)
+    })
   }
   if mac && fields["memory"] is Object(mem) && !mem.contains("free_percent") {
     let fix = "Check sysctl -n kern.memorystatus_level."
-    mem["free_percent"] = match
-      inspect_local("sysctl", ["-n", "kern.memorystatus_level"]) {
-      Err(reason) => gap(reason, fix)
-      Ok(raw) =>
-        match (@string.parse_int(raw.trim()) catch { _ => -1 }) {
-          n if n >= 0 && n <= 100 => ToJson::to_json(n)
-          _ => gap("invalid", fix)
-        }
-    }
+    mem["free_percent"] = reading(
+      inspect_local("sysctl", ["-n", "kern.memorystatus_level"]),
+      fix,
+      raw => {
+        let n = @string.parse_int(raw.trim())
+        guard n >= 0 && n <= 100 else { fail("percent") }
+        ToJson::to_json(n)
+      },
+    )
   }
   if os == "Linux" && fields["cpu"] is Object(cpu) {
     let fix = "Check cat /proc/stat for increasing CPU counters."
@@ -100,19 +122,15 @@ async fn resources(
       let result = inspect_local("ps", ["-ax", "-o", "uid=,pcpu=,rss=,comm="])
       @core.process_usage(Json::string(result.unwrap_or("")), owner) catch {
         _ => {
-          let missing = gap(
-            match result {
-              Err(reason) => reason
-              _ => "invalid"
-            },
-            "Check ps -ax -o uid=,pcpu=,rss=,comm=.",
+          let missing = probe_gap(
+            result, "Check ps -ax -o uid=,pcpu=,rss=,comm=.",
           )
           (missing, missing)
         }
       }
     }
   }
-  fields["process_source"] = Json::string(source)
+  fields["process_source"] = if usage is Some(_) { "hostvitals" } else { "ps" }
   fields["users"] = users
   fields["agents"] = agents
 }
@@ -130,12 +148,10 @@ async fn permissions(mac : Bool) -> Json {
         "service='kTCCService\{service}' AND client='com.apple.screensharing.agent' AND client_type=0",
       )
       let fix = "Check access to TCC with dockhand mac check."
-      fields[key] = match result {
-        Ok(text) if text.trim() is ("0" | "1") =>
-          Json::boolean(text.trim() == "1")
-        Err(reason) => gap(reason, fix)
-        _ => gap("invalid", fix)
-      }
+      fields[key] = reading(result, fix, text => {
+        guard text.trim() is ("0" | "1") else { fail("permission") }
+        Json::boolean(text.trim() == "1")
+      })
     }
     fields["full_disk"] = if full_disk() {
       Json::boolean(true)
@@ -189,11 +205,7 @@ fn version_number(value : String, fix : String) -> Json {
     .split("-")
     .next()
     .unwrap_or("")
-  if prefix.length() <= 40 &&
-    prefix.contains(".") &&
-    prefix
-    .split(".")
-    .all(s => !s.is_empty() && s.iter().all(c => c is ('0'..<='9'))) {
+  if prefix.contains(".") && @core.numeric_version(prefix) {
     Json::string(prefix.to_owned())
   } else {
     gap("invalid", fix)
@@ -210,10 +222,9 @@ async fn versions(version : String, mac : Bool) -> Json {
   }
   for (key, program, args) in [os, ("tailscale", "tailscale", ["version"])] {
     let fix = "Check " + program + " " + args.join(" ") + "."
-    fields[key] = match inspect_local(program, args) {
-      Ok(text) => version_number(text, fix)
-      Err(reason) => gap(reason, fix)
-    }
+    fields[key] = reading(inspect_local(program, args), fix, text => {
+      version_number(text, fix)
+    })
   }
   let fix = "Check rex version --json."
   fields["rex"] = version_number(rex_version("rex"), fix) catch {

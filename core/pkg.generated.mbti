@@ -50,6 +50,8 @@ pub fn may_stop(Bool, Bool, Bool) -> Bool
 
 pub let migrations : Array[String]
 
+pub fn numeric_version(StringView) -> Bool
+
 pub fn observation(@json.Json, Array[Package]) -> Observation? raise
 
 pub fn[T : @json.FromJson] optional_from(@json.Json?, path? : @json.DecodeContext) -> T? raise @json.JsonDecodeError

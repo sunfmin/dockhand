@@ -25,7 +25,7 @@ pub(all) struct DevCommand {
 }
 
 ///|
-fn numeric_version(version : StringView) -> Bool {
+pub fn numeric_version(version : StringView) -> Bool {
   version.length() <= 40 &&
   version
   .split(".")

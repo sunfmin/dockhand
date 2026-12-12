@@ -1,14 +1,6 @@
 ///|
 /// Both sources report resident memory and CPU in units of one core.
 /// A new process can lack a CPU baseline in hostvitals.
-priv struct ProcessSample {
-  uid : Int32
-  name : String
-  cpu_percent : Double?
-  resident_bytes : Double
-}
-
-///|
 #derive(ToJson)
 priv struct Usage {
   uid : Int32
@@ -32,35 +24,57 @@ fn measurement(text : StringView) -> Double raise {
 }
 
 ///|
-/// ps comm is an executable name or path. Ignore arbitrary names, including
-/// ones containing spaces. Never treat a final word as an executable.
-fn process_table(text : String) -> Array[ProcessSample] raise {
-  let rows = []
-  for line in text.trim().split("\n") {
-    guard words(line) is [id, cpu, rss, name, .. rest] else {
-      fail("partial ps")
-    }
-    rows.push(ProcessSample::{
-      uid: @string.parse_int(id),
-      name: if rest.is_empty() {
-        name.split("/").to_array().last().unwrap().to_owned()
-      } else {
-        ""
-      },
-      cpu_percent: Some(measurement(cpu)),
-      resident_bytes: measurement(rss) * 1024,
-    })
-  }
-  rows
-}
-
-///|
-/// Only owner reports can associate usage with a UID.
+/// Only owner reports can associate usage with a UID. Neither source
+/// contributes a process name unless it matches a known agent exactly.
 pub fn process_usage(data : Json, owner : Bool) -> (Json, Json) raise {
-  let rows : Array[ProcessSample] = match data {
-    String(table) => process_table(table)
+  let groups : Map[Int32, Usage] = Map([])
+  let agents : Map[String, Int32] = Map([])
+  let mut total = 0
+  fn add(uid : Int32, name : String, cpu : Json, rss : Double) -> Unit raise {
+    guard rss >= 0 && rss <= 9007199254740991.0 else { fail("invalid RSS") }
+    let group = groups.get_or_init(uid, () => {
+      uid,
+      processes: 0,
+      cpu_percent: 0,
+      unmeasured_cpu: 0,
+      resident_bytes: 0,
+      agents: Map([]),
+    })
+    total += 1
+    group.processes += 1
+    group.resident_bytes += rss
+    match cpu {
+      Number(n, ..) if n >= 0 && n <= 1000000 => group.cpu_percent += n
+      Null => group.unmeasured_cpu += 1
+      _ => fail("invalid CPU")
+    }
+    if name is ("codex" | "claude" | "gemini" | "aider") {
+      for counts in [agents, group.agents] {
+        counts[name] = counts.get(name).unwrap_or(0) + 1
+      }
+    }
+  }
+  match data {
+    String(table) =>
+      for line in table.trim().split("\n") {
+        guard words(line) is [id, cpu, rss, name, .. rest] else {
+          fail("partial ps")
+        }
+        // A final word of a multiword comm is not an executable name.
+        let program = if rest.is_empty() {
+          name.split("/").to_array().last().unwrap().to_owned()
+        } else {
+          ""
+        }
+        add(
+          @string.parse_int(id),
+          program,
+          Json::number(measurement(cpu)),
+          measurement(rss) * 1024,
+        )
+      }
     Array(rows) =>
-      rows.map(row => {
+      for row in rows {
         guard row
           is {
             "uid": Number(id, ..),
@@ -72,52 +86,11 @@ pub fn process_usage(data : Json, owner : Bool) -> (Json, Json) raise {
           id.to_int().to_double() == id else {
           fail("invalid process")
         }
-        let cpu_percent = match cpu {
-          Number(n, ..) => Some(n)
-          Null => None
-          _ => fail("invalid CPU")
-        }
-        ProcessSample::{
-          uid: id.to_int(),
-          name,
-          cpu_percent,
-          resident_bytes: rss,
-        }
-      })
+        add(id.to_int(), name, cpu, rss)
+      }
     _ => fail("missing table")
   }
-  guard !rows.is_empty() else { fail("empty ps") }
-  let groups : Map[Int32, Usage] = Map([])
-  let agents : Map[String, Int32] = Map([])
-  for row in rows {
-    guard row.resident_bytes >= 0 && row.resident_bytes <= 9007199254740991.0 else {
-      fail("invalid RSS")
-    }
-    let id = row.uid
-    if !groups.contains(id) {
-      groups[id] = {
-        uid: id,
-        processes: 0,
-        cpu_percent: 0,
-        unmeasured_cpu: 0,
-        resident_bytes: 0,
-        agents: Map([]),
-      }
-    }
-    let group = groups[id]
-    group.processes += 1
-    group.resident_bytes += row.resident_bytes
-    match row.cpu_percent {
-      Some(n) if n >= 0 && n <= 1000000 => group.cpu_percent += n
-      None => group.unmeasured_cpu += 1
-      _ => fail("invalid CPU")
-    }
-    if row.name is ("codex" | "claude" | "gemini" | "aider") {
-      for counts in [agents, group.agents] {
-        counts[row.name] = counts.get(row.name).unwrap_or(0) + 1
-      }
-    }
-  }
+  guard total > 0 else { fail("empty ps") }
   let users : Json = if owner {
     let ids = groups.keys().collect()
     ids.sort()
@@ -125,7 +98,7 @@ pub fn process_usage(data : Json, owner : Bool) -> (Json, Json) raise {
   } else {
     {
       "count": ToJson::to_json(groups.length()),
-      "processes": ToJson::to_json(rows.length()),
+      "processes": ToJson::to_json(total),
     }
   }
   (users, ToJson::to_json(agents))
@@ -236,11 +209,12 @@ pub fn resource(field : String, raw : String, mac : Bool) -> Json raise {
       }
     "pressure" => {
       guard words(text) is ["some", avg, ..] &&
-        avg.strip_prefix("avg10=") is Some(s) &&
-        measurement(s) <= 100 else {
+        avg.strip_prefix("avg10=") is Some(s) else {
         fail("psi")
       }
-      { "some_avg10_percent": Json::number(measurement(s)) }
+      let value = measurement(s)
+      guard value <= 100 else { fail("psi") }
+      { "some_avg10_percent": Json::number(value) }
     }
     _ => fail("unknown resource")
   }

@@ -51,25 +51,22 @@ async fn machine_report(
 }
 
 ///|
+fn[T : ToJson] or_gap(
+  value : T?,
+  fix : String,
+  reason~ : String = "unknown",
+) -> Json {
+  value.map_or_else(() => gap(reason, fix), v => ToJson::to_json(v))
+}
+
+///|
 fn network_summary(h : @network.Host) -> Json {
   {
     "at_ms": Json::number(h.end_ms),
-    "system_udp": h.system_udp.map_or_else(
-      () => gap("unknown", "Check lsof -nP -iUDP."),
-      p => ToJson::to_json(p),
-    ),
-    "rex_udp": h.rex_udp.map_or_else(
-      () => gap("unknown", "Check Rex and lsof."),
-      p => ToJson::to_json(p),
-    ),
-    "mappings": h.mappings.map_or_else(
-      () => gap("incomplete", "Check upnpc -l."),
-      p => ToJson::to_json(p),
-    ),
-    "forwarding": h.forwarding.map_or_else(
-      () => gap("unknown", "Check the IPv4 forwarding sysctl."),
-      b => Json::boolean(b),
-    ),
+    "system_udp": or_gap(h.system_udp, "Check lsof -nP -iUDP."),
+    "rex_udp": or_gap(h.rex_udp, "Check Rex and lsof."),
+    "mappings": or_gap(h.mappings, "Check upnpc -l.", reason="incomplete"),
+    "forwarding": or_gap(h.forwarding, "Check the IPv4 forwarding sysctl."),
     "tailscale": Json::string(h.tailscale),
     "rex": Json::string(h.rex),
     "findings": ToJson::to_json(@network.findings(h, check_peer=false)),

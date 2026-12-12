@@ -742,8 +742,9 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
     raise path.error("an answer is an object")
   }
   if object.get("kind")
-    is Some(String("dockhand.report" | "dockhand.path_plan")) ||
-    object.get("kind") is Some(String("dockhand.backup")) ||
+    is Some(
+      String("dockhand.report" | "dockhand.path_plan" | "dockhand.backup"),
+    ) ||
     object.contains("verified") ||
     object.contains("incidents") ||
     object.contains("relay_host") ||
