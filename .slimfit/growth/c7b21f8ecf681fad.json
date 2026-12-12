@@ -1,0 +1,10 @@
+{
+  "tree": "92b8ad20e51ff10b43eb7689750d16ebb7c47f1a+db66a4354c152945",
+  "lines": 295,
+  "serves": "Read and combine authorized Tailscale views with evidence for shared machines",
+  "considered": "Kept the CLI adapter outside generated packages, reused core JSON and process support, and weighed inlining the permission rule and removing the window contract.",
+  "reviewer": "agy:8e691142-b576-45c2-9bc5-0e9f5d0f9b45:default",
+  "author": "codex:7a461981-5d11-58c5-aafb-3e50cd0ad87d:default",
+  "cut": "discovery/view.mbt: delete private failure_scope and inline if denied { Denied } else { Unavailable } into View::unavailable; discovery/merge.mbt and discovery/moon.pkg: drop the tautological proof_ensure clause on in_window (which repeats its 1-line body verbatim) and the now-unused proof_enabled = true.",
+  "answer": "Kept failure_scope because moon prove cannot construct the nested mutable sighting arrays in View::unavailable, and the extracted proof rejected swapped failure states. Kept in_window and proof_enabled because tide-cli requires proofs of pure bounds and the contract rejected an exclusive lower bound."
+}

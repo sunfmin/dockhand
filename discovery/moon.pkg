@@ -1,0 +1,10 @@
+// Pure interpretation and composition of authorized Tailscale views.
+import {
+  "moonbitlang/core/json",
+}
+
+import {
+  "moonbitlang/core/quickcheck",
+} for "test"
+
+proof_enabled = true

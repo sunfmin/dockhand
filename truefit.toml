@@ -34,3 +34,51 @@ check = [
   "test overlapping labels count once and failures stay out of latency",
   "test overlapping probe and request views with different bounds count once",
 ]
+
+[contract]
+standins = ["tests/fake/*"]
+
+[[standin]]
+name = "tailscale"
+run = ["tests/status-contract", "tests/fake/tailscale"]
+real = ["tests/status-contract", "tailscale"]
+needs = "Tailscale on PATH, logged into an authorized tailnet with visible peers"
+version = ["tailscale", "version"]
+faults = ["logged-out", "denied", "unavailable"]
+
+[[standin.case]]
+name = "status-json"
+args = ["running"]
+
+[[standin.case]]
+name = "needs-login"
+args = ["logged-out"]
+fault = "logged-out"
+
+[[standin.case]]
+name = "permission-denied"
+args = ["denied"]
+fault = "denied"
+
+[[standin.case]]
+name = "daemon-failure"
+args = ["unavailable"]
+fault = "unavailable"
+
+[[promise]]
+name = "read-current-local-observer"
+says = "Discovery reads only the active local observer"
+source = "docs/adr/0002-tailscale-views.md:3"
+check = ["contract tailscale", "test collect runs tailscale status --json and handles failed observations", "test missing and invisible nodes are unknown after a newer attempt"]
+
+[[promise]]
+name = "same-machine-needs-evidence"
+says = "Discovery links nodes on one machine only with a current local service attestation or explicit confirmation from the caller"
+source = "docs/adr/0002-tailscale-views.md:5"
+check = ["test same names and IDs across tailnets need machine evidence", "test an expired attestation cannot link fresh nodes"]
+
+[[promise]]
+name = "relay-is-not-route-evidence"
+says = "Discovery never treats `Relay` as evidence of the actual route"
+source = "docs/adr/0002-tailscale-views.md:9"
+check = ["test Relay and missing status leave presence unknown and supply no address"]

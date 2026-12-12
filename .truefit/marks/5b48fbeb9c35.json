@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Discovery links nodes on one machine only with a current local service attestation or explicit confirmation from the caller.",
+  "source": "docs/adr/0002-tailscale-views.md:5"
+}
