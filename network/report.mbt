@@ -172,7 +172,7 @@ fn flow(node : String, side : String, a : Int32, b : Int32) -> @evidence.Flow {
 }
 
 ///|
-fn sample(r : Row) -> @evidence.Sample? {
+fn sample(r : Row, entries~ : Array[String]? = None) -> @evidence.Sample? {
   guard r.source is ("a" | "b" | "relay") &&
     r.side is ("a" | "b") &&
     r.node is ("system" | "rex") &&
@@ -185,7 +185,9 @@ fn sample(r : Row) -> @evidence.Sample? {
   let flow = flow(r.node, r.side, r.a_port, r.b_port)
   let path : @evidence.Path? = match r.path {
     "direct" => Some(Direct)
-    "udp" => Some(UdpForward("relay"))
+    "udp" if entries is None => Some(UdpForward("udp"))
+    name if entries is Some(names) && names.contains(name) =>
+      Some(UdpForward(name))
     "derp" => Some(Derp("derp"))
     "unknown" => None
     _ => return None
@@ -258,7 +260,7 @@ fn direction(
   for e in r.events {
     let actual = match e.actual {
       Some(Direct) => "direct"
-      Some(UdpForward(_)) => "udp"
+      Some(UdpForward(name)) => name
       Some(Derp(_)) => "derp"
       None => "unknown"
     }
@@ -327,4 +329,53 @@ fn direction(
     "request_ms": distribution(r.request_ms),
     "bytes_per_second": distribution(r.bytes_per_second),
   }
+}
+
+///|
+/// The caller attributes one controlled exchange to this public listener.
+/// Reuse replay's typed sample validation. Mixing sockets, attempts, nodes
+/// or time windows would allow an unrelated reply to complete the trial.
+pub fn trial(route : @core.Route, text : String, now : Double) -> Bool {
+  let input = @json.parse(text, reject_duplicate_keys=true) catch {
+    _ => return false
+  }
+  guard input
+    is {
+      "kind": "dockhand.relay-trial",
+      "version": 1,
+      "listener": String(listener),
+      "target": String(target),
+      "observations": raw,
+      ..
+    } &&
+    input is Object(fields) &&
+    fields.length() == 5 &&
+    listener == route.public_ip + ":" + route.id &&
+    target == route.to else {
+    return false
+  }
+  let data : Bundle = @json.from_json(raw) catch { _ => return false }
+  guard ToJson::to_json(data) == raw &&
+    data.kind == "dockhand.observations" &&
+    data.version == 1 &&
+    data.hosts.is_empty() &&
+    data.samples is [a, b] &&
+    a.side != b.side &&
+    a.id == b.id &&
+    a.a_port == b.a_port &&
+    a.b_port == b.b_port &&
+    target.has_suffix(":" + a.b_port.to_string()) &&
+    data.start_ms >= now - 300000 &&
+    data.end_ms <= now else {
+    return false
+  }
+  let node = if route.system == "" { "system" } else { "rex" }
+  data.samples.all(row => {
+    row.node == node &&
+    row.source == "relay" &&
+    row.start_ms == data.start_ms &&
+    row.end_ms == data.end_ms &&
+    sample(row) is Some({ reading: Payload(UdpForward(_), bytes~), .. }) &&
+    bytes > 0L
+  })
 }

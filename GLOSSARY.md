@@ -36,6 +36,8 @@ Dockhand helps an operator check a development host or relay. It distinguishes w
 
 **Probe path** — The route reported for a reply to one probe. It is a **candidate path** for application traffic.
 
+**Relay entry** — A public UDP endpoint that forwards to one **node**. Several entries may offer **candidate paths** to the same node.
+
 **Tool pin** — An executable name and an exact version. A package supplies a pin for one machine.
 
 **Template revision** — An immutable named set of **tool pins**.

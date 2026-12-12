@@ -427,3 +427,35 @@ async test "interrupted development writes resume once under competing confirmat
     assert_true(invoke(exe, env, args) is { "changed": False, .. })
   })
 }
+
+///|
+async test "development templates migrate a store with existing relay site and account intent" {
+  with_store(db => {
+    let previous = @db.open(db, migrations=@core.migrations[:11].to_owned())
+    previous.write(dry_run=false, tx => {
+      tx.execute("UPDATE relay SET site='existing',revision=4", [])
+      tx.execute(
+        "INSERT INTO accounts(name,base,guid,pending,revision) VALUES('sample',30000,'fixture','add',1)",
+        [],
+      )
+    })
+    |> ignore
+    previous.close()
+    let catalog = answered(["--db", db, "dev", "catalog"])
+    assert_true(catalog is { "templates": { "base@1": ["jq@1.7.1"], .. }, .. })
+    assert_true(
+      answered(["--db", db, "db", "export"])
+      is {
+        "version": 12,
+        "tables": {
+          "relay": [{ "site": "existing", "revision": 4, .. }],
+          "accounts": [{ "name": "sample", "pending": "add", .. }],
+          "development": [],
+          "packages": [],
+          ..
+        },
+        ..
+      },
+    )
+  })
+}

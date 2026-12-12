@@ -348,6 +348,7 @@ test "network requests are viewer reads and preserve their JSON over transport" 
       @core.Request::Diagnose(peer="peer", side="b", relay_port=Some(65535)),
       Diagnose(peer="peer", side="a", relay_port=None),
       Replay(observations=data),
+      Plan(paths=data),
       History({
         node: "test/peer",
         path: "direct",

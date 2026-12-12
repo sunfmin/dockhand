@@ -412,7 +412,7 @@ async test "adding accounts preserves relay recovery and UDP leases from schema 
     assert_true(
       answered(["--db", db, "db", "export"])
       is {
-        "version": 11,
+        "version": 12,
         "tables": {
           "accounts": [],
           "udp_leases": [

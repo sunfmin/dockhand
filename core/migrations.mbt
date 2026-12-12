@@ -118,6 +118,7 @@ pub let migrations : Array[String] = [
     #|  pending TEXT NOT NULL, revision INTEGER NOT NULL
     #|);
   ),
+  "ALTER TABLE relay ADD COLUMN site TEXT NOT NULL DEFAULT '';",
   (
     #|CREATE TABLE templates (name TEXT PRIMARY KEY, pins TEXT NOT NULL);
     #|INSERT INTO templates VALUES

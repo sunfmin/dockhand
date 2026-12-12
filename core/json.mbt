@@ -59,6 +59,17 @@ fn payload(self : Request) -> Map[String, Json] {
     Incidents(id=None) => { "command": "incidents" }
     Incidents(id=Some(id)) =>
       { "command": "inspect", "incident": Json::string(id) }
+    RelayHost(h) =>
+      {
+        "command": "relay-host",
+        "verb": Json::string(h.verb),
+        "site": ToJson::to_json(h.site),
+        "source": Json::string(h.source),
+        "port": Json::string(h.port),
+        "evidence": h.evidence.map(parsed).unwrap_or(Json::null()),
+        "confirm": optional_json(h.confirm),
+        "dry_run": Json::boolean(h.dry_run),
+      }
     Relay(verb~, route~, confirm~, dry_run~) =>
       {
         "command": "relay",
@@ -133,6 +144,8 @@ fn payload(self : Request) -> Map[String, Json] {
         "side": Json::string(side),
         "relay_port": optional_json(relay_port),
       }
+    Plan(paths~) =>
+      { "command": "network", "verb": "plan", "paths": parsed(paths) }
     Replay(observations~) =>
       {
         "command": "network",
@@ -312,6 +325,29 @@ fn decode(object : Map[String, Json]) -> Request raise {
     "incidents" => Incidents(id=None)
     "inspect" if object.get("incident") is Some(String(id)) =>
       Incidents(id=Some(id))
+    "relay-host" if object.get("verb") is Some(String(verb)) => {
+      fn arg(key) -> String raise {
+        optional_from(object.get(key)).unwrap_or("")
+      }
+      RelayHost({
+        verb,
+        site: optional_from(object.get("site")).unwrap_or({
+          provider: "",
+          public_ip: "",
+          peer: "",
+          region: "",
+          instance: "",
+        }),
+        port: arg("port"),
+        source: arg("source"),
+        evidence: match object.get("evidence") {
+          None | Some(Null) => None
+          Some(data) => Some(data.stringify())
+        },
+        confirm: optional_from(object.get("confirm")),
+        dry_run: object.get("dry_run") is Some(True),
+      })
+    }
     "relay" if object.get("verb") is Some(String(verb)) &&
       object.get("route") is Some(data) =>
       Relay(
@@ -384,6 +420,8 @@ fn decode(object : Map[String, Json]) -> Request raise {
         side=optional_from(object.get("side")).unwrap_or("a"),
         relay_port=optional_from(object.get("relay_port")),
       )
+    "network" if object.get("verb") is Some(String("plan")) &&
+      object.get("paths") is Some(data) => Plan(paths=data.stringify())
     "network" if object.get("verb") is Some(String("replay")) &&
       object.get("observations") is Some(data) =>
       Replay(observations=data.stringify())
@@ -701,9 +739,11 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
   guard json is Object(object) else {
     raise path.error("an answer is an object")
   }
-  if object.get("kind") is Some(String("dockhand.backup")) ||
+  if object.get("kind") is Some(String("dockhand.path_plan")) ||
+    object.get("kind") is Some(String("dockhand.backup")) ||
     object.contains("verified") ||
     object.contains("incidents") ||
+    object.contains("relay_host") ||
     object.contains("relay") ||
     object.contains("mac") ||
     (object.contains("rows") && object.contains("summary")) ||

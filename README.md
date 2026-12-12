@@ -45,6 +45,8 @@ Run `dockhand rex --help` before managing a user's default server. This requires
 
 ## Linux relay
 
+Start with `dockhand relay-host --help` for setup, personal login, capacity and replacement. Lighthouse queries and additive UDP rules require tccli and optokens on the relay.
+
 Read `dockhand relay --help` before handing off any listener. Install Dockhand at a stable, root-owned path. UDP requires systemd, nftables, conntrack, iproute2 and existing IPv4 forwarding. Use Tailscale for peer evidence. DERP requires a compatible derper at `/usr/local/bin/derper`, optokens available to the system manager, OpenSSL, curl, Bash and base64. No command changes ACLs or enables forwarding. See the [isolated relay test](docs/adr/0013-linux-relay.md).
 
 ## UDP mappings
@@ -55,6 +57,4 @@ Start with `dockhand mapping --help`. The optional lease scheduler needs Python 
 
 Use `dockhand user --help` from a protected root installation with trusted system tools, externally authenticated SSH and Rex available to standard users. Removal requires suspension and retains the private home.
 
-## Development tools
-
-Run `dockhand dev --help` to compose versioned packages for an active standard Mac account. Install Python 3.9 or later and curl on the system path. Supply approved relocatable archives through the user's cache or a public HTTPS source.
+For versioned tools see `dockhand dev --help`. Install Python 3.9+ and curl on PATH and supply approved archives.

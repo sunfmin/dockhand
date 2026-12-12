@@ -79,14 +79,21 @@ async fn answered(
       Doctor => return doctor()
       Diagnose(peer~, side~, relay_port~) =>
         return @network.diagnose(collect_host(peer, side, relay_port).0)
+      Plan(paths~) => return @network.plan(paths)
       Replay(observations~) => return @network.replay(observations)
       _ => ()
     }
     let store = open_store(db, reading=request is Backup(..))
     defer store.close()
     match request {
-      Mac(..) | Verify(..) | Restore(..) | Doctor | Diagnose(..) | Replay(..) =>
-        abort("handled before opening the store")
+      Mac(..)
+      | Verify(..)
+      | Restore(..)
+      | Doctor
+      | Diagnose(..)
+      | Replay(..)
+      | Plan(..) => abort("handled before opening the store")
+      RelayHost(h) => relay_host(store, caller, db, h)
       Relay(verb~, route~, confirm~, dry_run~) =>
         relay(store, caller, db, verb, route, confirm, dry_run)
       Throughput(node~, key~, confirm~, dry_run~) =>

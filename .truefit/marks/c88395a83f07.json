@@ -2,5 +2,5 @@
   "mark": "not",
   "sentence": "A read-only comparison of Rex status, lsof and launchctl found a desktop label and plist keyed by the SHA-256 of the encoded endpoint.",
   "source": "docs/adr/0012-rex.md:7",
-  "why": "The comparison describes a past observation on a desktop, independent of runtime behavior."
+  "why": "The desktop label was a read-only observation of one installed manager."
 }

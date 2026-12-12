@@ -14,6 +14,7 @@ pub(all) enum Request {
   Dev(DevCommand)
   Manage(Change)
   Incidents(id~ : String?)
+  RelayHost(HostOp)
   Relay(verb~ : String, route~ : Route, confirm~ : String?, dry_run~ : Bool)
   Mac(verb~ : String, name~ : String?, confirm~ : String?, dry_run~ : Bool)
   Mapping(
@@ -30,6 +31,7 @@ pub(all) enum Request {
   Throughput(node~ : String, key~ : String, confirm~ : String?, dry_run~ : Bool)
   Diagnose(peer~ : String, side~ : String, relay_port~ : Int32?)
   Replay(observations~ : String)
+  Plan(paths~ : String)
   /// `dockhand changes [--since <cursor>] [--follow]`: a stream, whose
   /// events `--follow` emits.
   Changes(
@@ -192,9 +194,12 @@ pub fn Request::rule(self : Request) -> (Role, Bool) {
     | History(_)
     | Diagnose(..)
     | Replay(..)
+    | Plan(..)
     | Inventory(..)
     | Changes(..) => (Viewer, false)
     Incidents(..) | Service(verb="status" | "check", ..) => (Viewer, false)
+    RelayHost({ verb: "init" | "retire" | "firewall", .. }) => (Owner, true)
+    RelayHost(_) => (Owner, false)
     Relay(verb="report", ..) => (Viewer, true)
     Relay(verb="ls" | "inspect", ..) => (Owner, false)
     Mapping(verb="inspect", ..) | Rex(verb="inspect" | "ls", ..) =>
@@ -733,6 +738,7 @@ pub fn Request::preview(self : Request) -> Bool {
     | Mac(dry_run~, ..)
     | Mapping(dry_run~, ..)
     | Rex(dry_run~, ..)
+    | RelayHost({ dry_run, .. })
     | Relay(dry_run~, ..)
     | Service(dry_run~, ..)
     | Dev({ dry_run, .. })
@@ -772,6 +778,12 @@ pub fn validate(request : Request) -> Answer? {
     Restore(confirm=Some(id), ..) | Backup(rollback=Some(id), ..) if !identifier(
         id,
       ) => Some(Answer::usage("Use the ID from the restore answer."))
+    RelayHost(h) if !h.valid() =>
+      Some(
+        Answer::usage(
+          "Check provider, peer, address, listener, source and review flags in dockhand relay-host --help.",
+        ),
+      )
     Relay(verb~, route~, dry_run~, confirm~) if !route.valid(
         verb,
         dry_run || confirm is Some(_),
