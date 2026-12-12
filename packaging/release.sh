@@ -1,6 +1,6 @@
 #!/bin/sh
 # One version of the tool this repository builds. macOS arm64 (tide-cli's
-# ADR 0006): this repo builds it; sunfmin/homebrew-tap's release workflow,
+# ADR 0006): this repo builds and tests it; sunfmin/homebrew-tap's release workflow,
 # run with `archs=arm64`, signs, notarizes and publishes it. For Linux,
 # the cut's tag runs .github/workflows/release.yml. Each architecture
 # builds on its own runner with `release.sh binary`. The publish job
@@ -30,7 +30,7 @@
 #                             arch check, no formula. What
 #                             .github/workflows/release.yml runs on each
 #                             runner
-#   release.sh cut <vX.Y.Z>   build, push the tag to origin, run the tap's
+#   release.sh cut <vX.Y.Z>   build, accept on both Macs, push the signed tag, run the tap's
 #                             release.yml on it and wait for that run, bounded
 #                             (RELEASE_WAIT_LIMIT seconds from its start,
 #                             default 2400); a failing `gh run list` / `gh run
@@ -41,7 +41,7 @@
 #                             the GitHub release the tag it pushed made and
 #                             takes away that tag; a green one leaves the
 #                             tag, the one push that runs release.yml.
-#                             Publishes nothing from this host
+#                             Uploads the accepted binary as a Git blob
 #   release.sh publish <vX.Y.Z> <dir>
 #                             <dir>'s archives and their SHA256SUMS, written
 #                             there, as this repo's GitHub release <tag>:
@@ -173,7 +173,14 @@ binary() {
 # in <outdir>; answers (in $version) the version the binary says. An empty
 # release builds the development form.
 build() {
-    binary "$1" "$2"
+    if [ "${GITHUB_REPOSITORY:-}" = "$TAP" ] && [ -n "$1" ]; then
+        version=$1
+        bin=$2/$NAME
+        mkdir -p "$2"
+        python3 packaging/accept.py tap "v$version" "$bin"
+    else
+        binary "$1" "$2"
+    fi
     archs=$(lipo -archs "$bin")
     [ "$archs" = "$ARCHS" ] || {
         echo "release: $bin holds '$archs', not '$ARCHS'" >&2
@@ -250,23 +257,21 @@ finish() {
         gh release delete "$tag" -R "$SLUG" --yes >&2 ||
             echo "release: $SLUG's release $tag is left: delete it before the next cut" >&2
     fi
-    git push --quiet origin ":refs/tags/$tag"
+    git push --quiet --force-with-lease="refs/tags/$tag:$pushed" origin ":refs/tags/$tag"
 }
 
 # push_tag <tag>: origin has <tag> on HEAD. factorium's own tag step after
 # the cut accepts the tag on that same commit; a cut that fails takes it away
 # again (finish).
 push_tag() {
-    head=$(git rev-parse HEAD)
-    # An annotated tag's peeled line (^{}) comes after it: the last line is the commit.
-    there=$(git ls-remote origin "refs/tags/$1" "refs/tags/$1^{}" | tail -n1 | cut -f1)
-    if [ -z "$there" ]; then
-        git push --quiet origin "$head:refs/tags/$1"
-        pushed=yes
-    elif [ "$there" != "$head" ]; then
-        echo "release: origin's $1 is on $there, not HEAD ($head)" >&2
-        exit 1
-    fi
+    [ "$(git rev-parse HEAD)" = "$head" ]
+    git push --quiet origin "$accepted:refs/tags/$1"
+    pushed=$accepted
+}
+
+accept() {
+    accepted=$(python3 packaging/accept.py attest "$tag" "$head" "$bin" "$pushed")
+    [ -n "$accepted" ] && [ "$(git rev-parse "$accepted^{}")" = "$head" ] || exit 1
 }
 
 # latest_run <tag>: the id of the newest run of the tap's release.yml on
@@ -354,6 +359,7 @@ binary)
 publish)
     [ $# -eq 3 ] || usage
     check_tag "$2"
+    python3 packaging/accept.py publish "$2"
     publish "$2" "$3"
     echo "release: published $NAME $2"
     exit 0
@@ -398,7 +404,10 @@ lost=
 # Built here first: a tag goes out only on a commit that builds at its version.
 tmp=$(mktemp -d)
 trap finish EXIT
+head=$(git rev-parse HEAD)
+[ -z "$(git status --porcelain)" ] || exit 1
 build "${tag#v}" "$tmp/dist"
+accept
 before=$(latest_run "$tag")
 push_tag "$tag"
 dispatch
@@ -420,6 +429,9 @@ while :; do
             lost="${lost:-; GitHub gave no runner to run} $run"
             if in_time; then
                 echo "release: run $run of $NAME $tag was never given a runner: running it again" >&2
+                # Never reuse a green run for a second dispatch.
+                accept
+                in_time || exit 1
                 before=$run
                 dispatch
                 continue
