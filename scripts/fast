@@ -7,6 +7,6 @@ export DOCKHAND_CASES
 trap 'rm -f "$DOCKHAND_CASES"' EXIT
 unset TRUEFIT_FAULT PYTHONOPTIMIZE
 python3 scripts/check-contracts
-./gate.sh
+"${1:-./gate.sh}"
 python3 scripts/check-contracts "$DOCKHAND_CASES"
 DOCKHAND_SLIMFIT_PASSED=1 truefit promise
