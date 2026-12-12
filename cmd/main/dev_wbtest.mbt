@@ -196,7 +196,9 @@ async test "a personal proxy never falls through to direct and failed downloads 
     assert_false(@fs.exists(home + "/transfers"))
     @fs.write_text(home + "/listener", "")
     @fs.write_text(home + "/foreign", "")
-    assert_true(invoke(exe, env, dry) is {"plan": {"blocked": "proxy", ..}, ..})
+    assert_true(
+      invoke(exe, env, dry) is { "plan": { "blocked": "proxy", .. }, .. },
+    )
     @fs.remove(home + "/foreign")
     let cost = invoke(exe, env, ["dev", ..offline, "--dry-run"])
     assert_true(

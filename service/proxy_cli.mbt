@@ -1,16 +1,5 @@
 ///|
 let proxy_cli : String =
-  #|def control(state):
-  #|    require(owner(port+1)==pid_of(job(label),agent))
-  #|    conn = http.client.HTTPConnection(host,port+1,timeout=2)
-  #|    try:
-  #|        conn.request('GET','/proxies',headers={'Authorization':'Bearer '+config(state)['secret']})
-  #|        result = conn.getresponse()
-  #|        require(result.status==200)
-  #|        return json.loads(result.read())['proxies']
-  #|    finally:
-  #|        conn.close()
-  #|
   #|def command(args):
   #|    global fix
   #|    if args == ['status','--all']:
@@ -41,6 +30,8 @@ let proxy_cli : String =
   #|        return dict(configured=True,pin=state['pin'])
   #|    fix = 'Run dockhand proxy setup first. See dockhand proxy --help.'
   #|    require(state or args == ['setup'])
+  #|    if args[0] in ('check','select','optimize'):
+  #|        return route(args,state)
   #|    if args in (['setup'],['update']):
   #|        after = stage(state)
   #|        after['running'] = bool(state and state['running'])

@@ -30,7 +30,8 @@ let proxy_manager : String =
   #|    pid = managed(state)
   #|    require(owner(port+1)==pid)
   #|    credential(state)
-  #|    return control(state) is not None
+  #|    control(state,anonymous=True)
+  #|    return current(state)==selection(config(state))
   #|
   #|def remove_job(name,path):
   #|    record = job(name)
