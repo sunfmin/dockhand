@@ -19,13 +19,15 @@ base=dockhand-$version-linux-$arch
 awk -v file="$base.tar.gz" '$2 == file' SHA256SUMS | sha256sum -c - &&
   tar -xzf "$base.tar.gz" &&
   mkdir -p "$HOME/.local/bin" &&
-  cp "$base/dockhand" "$HOME/.local/bin/dockhand"
-export PATH="$HOME/.local/bin:$PATH"
+  cp "$base/dockhand" "$HOME/.local/bin/dockhand" &&
+  export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Run `dockhand --version` and `dockhand doctor`. `dockhand report` can use hostvitals on Mac. Network checks use `tailscale`, `rex` and `lsof` on PATH. Install `upnpc` for gateway mappings and `conntrack` for Linux relay counters. On-demand throughput uses `iperf3` on both endpoints. `dockhand doctor` checks for `optokens`, optional for local diagnosis. Backups require optokens on the executing host. See `dockhand backup --help` before setting up the key.
+Check `dockhand --version`. Start each host with `dockhand --help`, `dockhand doctor` and `dockhand help onboard`. See `dockhand help operations` for diagnosis, rollback, migration and handoff.
 
-Jobs need `/bin/sh` and a `getconf` executable on PATH. SQLite is bundled. See `dockhand --help` and the [agent skill](skills/dockhand/SKILL.md).
+`dockhand report` can use hostvitals on Mac. Network checks use `tailscale`, `rex` and `lsof` on PATH. Install `upnpc` for gateway mappings and `conntrack` for Linux relay counters. On-demand throughput uses `iperf3` on both endpoints. `dockhand doctor` checks for `optokens`, optional for local diagnosis. Backups require optokens on the executing host. See `dockhand backup --help` before setting up the key.
+
+Jobs need `/bin/sh` and `getconf` on PATH. SQLite is bundled. See the [agent skill](skills/dockhand/SKILL.md).
 
 ## Develop
 
@@ -33,15 +35,15 @@ With the MoonBit toolchain pinned in [.moon-version](.moon-version), run `. scri
 
 ## Local scheduler
 
-Run `dockhand service --help` before installing the optional per-user scheduler. It requires a launchd GUI session on macOS or a systemd user manager on Linux. For unattended Linux boots use an account whose manager already starts at boot. The scheduler runs independently of `dockhand serve`.
+The optional scheduler needs a launchd GUI session or systemd user manager. For unattended Linux boots the manager must start at boot. See `dockhand service --help`.
 
 ## Mac setup
 
-See `dockhand mac --help` for the standalone Hexnode bootstrap, installed repairs and permission checks. Use an approved open source Tailscale system daemon and keep console access during setup.
+See `dockhand mac --help` for Hexnode bootstrap and permission checks. Use an approved open source Tailscale daemon and keep console access.
 
 ## Rex
 
-Run `dockhand rex --help` before managing a user's default server. This requires Rex on PATH, `ps`, `lsof` and the account's launchd GUI session or systemd user manager. Begin with `dockhand rex inspect`. Run login and pairing directly as the account holder.
+See `dockhand rex --help`. Install Rex, `ps` and `lsof` on PATH. Use the account's GUI session or systemd user manager. The holder logs in and pairs.
 
 ## Linux relay
 
