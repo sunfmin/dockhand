@@ -1,0 +1,10 @@
+{
+  "tree": "84cc5f2faeae1f2271b2ac7bf16a40a7b9d5bd02+d1fba762150c532c",
+  "lines": 762,
+  "serves": "Versioned machine report with scoped activity and local health observations",
+  "considered": "Reuse the network, relay, Rex, permission, schedule, incident and installation readers. Add resource adapters and closed projections to avoid exposing raw process, login and network data.",
+  "reviewer": "agy:5b42ad7c-dcea-4f80-bc5d-d06432d475ba:default",
+  "author": "codex:a8949d4b-e8e1-5e3d-92d2-3044a1bb16fa:default",
+  "cut": "service/resources.mbt: expose and reuse numeric_version from core/dev.mbt in version_number instead of reimplementing dotted-digit validation, extract one helper for the repeated Result-to-gap(reason/invalid) matching across resources (probe loop, free_percent, ps), permissions (TCC), and versions, and drop the mutable source and eager fallback bindings in resources by computing process_source from usage and inlining fallback; service/report.mbt: replace the four repeated map_or_else-to-gap blocks in network_summary with one generic or_gap helper; core/resources.mbt: delete ProcessSample and feed ps lines and hostvitals rows directly into a single accumulator closure in process_usage using groups.get_or_init, and avoid calling measurement(s) twice in the pressure branch; core/json.mbt: fold \"dockhand.backup\" into the adjacent object.get(\"kind\") is Some(String(...)) pattern.",
+  "answer": "Reused numeric_version, shared probe_gap and reading, derived process_source and deferred the fallback. Used or_gap for network fields, accumulated both process formats directly with get_or_init, parsed PSI once and combined all three answer kinds."
+}
