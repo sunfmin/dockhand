@@ -6,6 +6,7 @@ supported_targets = "+native"
 
 import {
   "dockhand/core",
+  "dockhand/network",
   "dockhand/db",
   "dockhand/jobs",
   "dockhand/serve",
@@ -15,6 +16,7 @@ import {
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",
+  "moonbitlang/core/async/os_error",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/async/io",
   "moonbitlang/core/async/stdio",

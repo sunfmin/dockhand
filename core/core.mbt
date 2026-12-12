@@ -8,6 +8,8 @@ pub let binary : String = "dockhand"
 pub(all) enum Request {
   /// `dockhand doctor`.
   Doctor
+  Diagnose(peer~ : String, side~ : String, relay_port~ : Int32?)
+  Replay(observations~ : String)
   /// `dockhand changes [--since <cursor>] [--follow]`: a stream, whose
   /// events `--follow` emits.
   Changes(
@@ -136,7 +138,7 @@ pub fn Role::parse(code : String) -> Role? {
 /// them does not compile. Revealing personal fields takes `Admin`.
 pub fn Request::rule(self : Request) -> (Role, Bool) {
   match self {
-    Doctor | Changes(..) => (Viewer, false)
+    Doctor | Diagnose(..) | Replay(..) | Changes(..) => (Viewer, false)
     Db(Export) => (Admin, false)
     Preflight(..) | Job(Cancel(..) | Resume(..)) => (Editor, true)
     Job(List | Show(..) | Wait(..) | Follow(..)) => (Viewer, false)
@@ -445,6 +447,7 @@ pub(all) struct Fault {
 pub(all) enum Answer {
   /// `doctor`'s answer: each finding with its fix.
   Doctor(findings~ : FixedArray[Finding])
+  Diagnosis(report~ : String)
   /// `serve`'s first line, once it listens: its URL.
   Serving(url~ : String)
   /// `changes`' answer: each change after `--since`, and the store's cursor
@@ -661,6 +664,15 @@ fn identifier(text : String) -> Bool {
 /// The same semantic checks apply to argv, files and served requests.
 pub fn validate(request : Request) -> Answer? {
   match request {
+    Diagnose(peer~, side~, relay_port~) if peer.trim().is_empty() ||
+      peer.length() > 255 ||
+      !(side is ("a" | "b")) ||
+      (relay_port is Some(p) && (p <= 0 || p > 65535)) =>
+      Some(
+        Answer::usage(
+          "Supply a peer, --side a or b and an optional UDP --relay-port from 1 to 65535.",
+        ),
+      )
     Changes(limit~, ..) if limit <= 0 =>
       Some(Answer::usage("Use a positive --limit."))
     Preflight(key~, ..) if !identifier(key) =>
