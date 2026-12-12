@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+"""No launchd or external connections for the validator comparison."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from contract_result import report
+
+program, case = sys.argv[1:]
+node = dict(name='a', type='http', server='127.0.0.1', port=9999 if case=='valid' else 'invalid')
+cfg = {'port':30098,'external-controller':'127.0.0.1:30099','secret':'synthetic',
+       'authentication':['holder:synthetic'],'allow-lan':False,'bind-address':'127.0.0.1',
+       'proxies':[node],'proxy-groups':[dict(name='manual',type='select',proxies=['a'])],
+       'rules':['MATCH,manual']}
+Path('config.yaml').write_text(json.dumps(cfg))
+result = subprocess.run([program,'-t','-d',os.getcwd()],capture_output=True,timeout=10)
+report(result.returncode==0,case=='valid')

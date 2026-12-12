@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Never read another account’s configuration as root.",
+  "source": "docs/adr/0025-personal-proxy.md:3"
+}

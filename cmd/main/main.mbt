@@ -19,6 +19,7 @@ enum Command {
   Migrate
   User
   Dev
+  Proxy
   Rex
   Service
   RelayHost
@@ -53,7 +54,7 @@ impl @help.Command for Command with fn help(self) {
           #|
           #|## Retirement checklist
           #|
-          #|Use Dockhand independently first. For rebuild follow dockhand help onboard. For takeover run doctor, ls, report and inspect before reviewing enroll for the complete local duties. Back up existing enrollment and verify it before changes. For UDP takeover follow dockhand mapping --help. Use the enrollment revision-checked undo or review restore. Recreate relay entries on separate ports, verify both directions before publishing and keep the previous route. Follow dockhand help operations for relay rollback and employee moves.
+          #|Use Dockhand independently first. For rebuild follow dockhand help onboard. For takeover run doctor, ls, report and inspect before reviewing enroll for the complete local duties. Back up existing enrollment and verify it before changes. For UDP takeover follow dockhand mapping --help. As the personal proxy holder run dockhand proxy legacy and follow dockhand proxy --help. Use the enrollment revision-checked undo or review restore. Recreate relay entries on separate ports, verify both directions before publishing and keep the previous route. Follow dockhand help operations for relay rollback and employee moves.
           #|
           #|Keep the legacy rows as evidence for the separate owners of mac-studio-setup and mac-host. Prefix command with dockhand and consult its command help for arguments. Record each deployed script revision or digest, observed binary versions, acceptance time, redacted result and recovery evidence privately per duty and machine. Null legacy_version requires independent verification. Empty commands are excluded. Leave Orca, unrelated launch jobs and personal tools alone.
           #|
@@ -251,6 +252,7 @@ impl @help.Command for Command with fn help(self) {
     Migrate => migrate_help()
     User => user_help()
     Dev => dev_help()
+    Proxy => proxy_help()
     Rex => rex_help()
     Service => service_help()
     Changes =>
@@ -550,7 +552,7 @@ fn manual() -> @help.Help[Command] {
       #|
       #|Use nonsecret names, job keys and email contacts. Writes and contact reveals are audited, including refusals. Unreadable or unauthenticated archives fail before a restore starts. Previews leave no audit row. Owners can inspect the append-only audit in db export under tables.audit. Revocation and irreversible job changes require a confirmed plan. Plans expire after ten minutes. Repeat on the same store with the same credential.
       #|
-      #|Commands print one JSON object. Help and --version print text. Streams emit JSON events first. Serve prints its URL when ready. The internal job runner writes its result to SQLite. A refusal has error and faults, each with code, message and fix. The first code determines the nonzero exit.
+      #|Commands print one JSON object. Local proxy run and proxy exec pass through child output and exit status. See proxy --help for holder errors. Help and --version print text. Streams emit JSON events first. Serve prints its URL when ready. The internal job runner writes its result to SQLite. A refusal has error and faults, each with code, message and fix. The first code determines the nonzero exit.
       #|
       #|{table:refusal}
     ),
@@ -584,6 +586,7 @@ fn manual() -> @help.Help[Command] {
       Migrate,
       User,
       Dev,
+      Proxy,
       Rex,
       Service,
       RelayHost,
@@ -665,7 +668,7 @@ fn manual() -> @help.Help[Command] {
 fn paths(manual : @help.Help[Command]) -> Array[(Command, String, String)] {
   // `job run` is the binary's own, never sent to a server.
   manual
-  .paths(served=command => !(command is (Serve | Help | Request)))
+  .paths(served=command => !(command is (Serve | Help | Request | Proxy)))
   .filter(path => path.1 != "/job/run" && path.1 != "/service/run")
 }
 
@@ -718,6 +721,12 @@ async fn main {
   if argv == ["--version"] {
     @output.markdown("\{@core.binary} \{version}")
     return
+  }
+  if argv is ["proxy", verb, ..] && !(verb is ("--help" | "-h")) {
+    @service.proxy(argv[1:].to_owned())
+    return finish(
+      @core.Answer::usage("Check /usr/bin/python3 on the local Mac."),
+    )
   }
   let manual = manual()
   match manual.parse(argv, env=@env.get_env_vars()) {
@@ -812,6 +821,7 @@ async fn main {
           args,
         ),
       )
+    Run(Proxy, _) => @output.markdown(manual.command_help("proxy"))
     Run(Dev, args) => {
       fn amount(key : String) {
         given(args, key).map(t => whole(t).unwrap_or(-1)).unwrap_or(0)

@@ -804,12 +804,18 @@ async test "every command in the manual has its path, served, with no list of it
       !name.contains(" ") &&
       name != "serve" &&
       name != "help" &&
+      name != "proxy" &&
       name != "request"
     })
     .collect()
   let (code, api, _) = run(["help", "api"])
   assert_eq(code, 0)
+  assert_false(api.contains("POST /proxy"))
   with_served(served => {
+    let (head, body) = @http.post_json(served.url + "/proxy", {
+      "command": "proxy",
+    })
+    assert_eq((head.code, fault_code(body.json())), (404, "unknown_path"))
     for name in named {
       assert_true(api.contains("- `POST /\{name}"), msg="\{name}: \{api}")
       for command in paths(manual()) {

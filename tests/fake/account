@@ -132,7 +132,16 @@ def connect(address,timeout):
     assert address == ("127.0.0.1",int(os.environ["DEV_PORT_BASE"])+98)
     return open("listener")
 socket.create_connection=connect
-import shutil,sys,time
+import shutil,sys,time,subprocess
+real_run=subprocess.run
+def run(cmd,*args,**kw):
+    if cmd[0]=="launchctl": return subprocess.CompletedProcess(cmd,113,b"")
+    if cmd[0]=="lsof" and "-sTCP:LISTEN" in cmd:
+        n=int(os.environ["DEV_PORT_BASE"])+98
+        uid=os.getuid()+int(os.path.exists("foreign"))
+        return subprocess.CompletedProcess(cmd,0,f"p123\nu{uid}\nfn\nn127.0.0.1:{n}\n".encode())
+    return real_run(cmd,*args,**kw)
+subprocess.run=run
 if os.path.isfile(os.environ["HOME"]+"/full"):
     shutil.disk_usage=lambda _:type("Disk",(),{"free":0})
 if sys.argv[1]=="receive" and os.path.isfile(os.environ["HOME"]+"/interrupt"):

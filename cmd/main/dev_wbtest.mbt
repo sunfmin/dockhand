@@ -195,6 +195,11 @@ async test "a personal proxy never falls through to direct and failed downloads 
     invoke(exe, env, ["dev", ..args], code=18) |> ignore
     assert_false(@fs.exists(home + "/transfers"))
     @fs.write_text(home + "/listener", "")
+    @fs.write_text(home + "/foreign", "")
+    assert_true(
+      invoke(exe, env, dry) is { "plan": { "blocked": "proxy", .. }, .. },
+    )
+    @fs.remove(home + "/foreign")
     let cost = invoke(exe, env, ["dev", ..offline, "--dry-run"])
     assert_true(
       cost
@@ -457,5 +462,35 @@ async test "development templates migrate a store with existing relay site and a
         ..
       },
     )
+  })
+}
+
+///|
+async test "a reviewed mihomo pin binds its standalone binary and the proxy CLI refuses a different home" {
+  user_fixture((exe, root, env) => {
+    apply_user(exe, env, ["add", "sample"]) |> ignore
+    let home = root + "/Users/sample"
+    let (cache, _) = archive(exe, env, home, "mihomo", "1.2.3")
+    dev_write(exe, env, ["define", "base@2", "--pin", "mihomo@1.2.3"]) |> ignore
+    let apply = ["apply", "sample", "--template", "base@2"]
+    dev_write(exe, env, apply) |> ignore
+    let receipt = home + "/.dockhand/tools/mihomo@1.2.3/.verified"
+    assert_eq(@fs.read_text(receipt).length(), 64)
+    @fs.remove(cache)
+    @fs.write_text(receipt, "bad")
+    assert_true(
+      invoke(exe, env, ["dev", ..apply, "--dry-run"])
+      is { "plan": { "blocked": "cache", .. }, .. },
+    )
+    assert_false(paths(manual()).iter().any(row => row.0 is Proxy))
+    env["DOCKHAND_SERVER"] = "https://invalid.invalid"
+    let refused = invoke(
+      exe,
+      env,
+      ["proxy", "run", "--", "git", "clone", "--help"],
+      code=1,
+    )
+    assert_true(refused is { "error": "proxy_unavailable", .. })
+    assert_false(@fs.exists(root + "/.dockhand/proxy"))
   })
 }

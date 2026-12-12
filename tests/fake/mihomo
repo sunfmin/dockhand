@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Two independent HTTP services, confined to a synthetic holder's lab."""
+import base64
+import http.server
+import json
+import sys
+import threading
+import urllib.parse
+from pathlib import Path
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def log_message(self,*args):
+        pass
+
+    def reply(self,status,data=b''):
+        self.send_response(status)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_CONNECT(self):
+        user, = self.server.cfg['authentication']
+        expected = 'Basic '+base64.b64encode(user.encode()).decode()
+        self.reply(200 if self.headers.get('Proxy-Authorization')==expected else 407)
+
+    def do_GET(self):
+        if self.path.startswith('http://127.0.0.1:'):
+            return self.do_CONNECT()
+        if self.headers.get('Authorization')!='Bearer '+self.server.cfg['secret']:
+            return self.reply(401)
+        self.reply(200,json.dumps(dict(proxies=self.server.routes)).encode())
+
+    def do_PUT(self):
+        if self.headers.get('Authorization')!='Bearer '+self.server.cfg['secret']:
+            return self.reply(401)
+        key = urllib.parse.unquote(self.path.split('/')[-1])
+        node = json.loads(self.rfile.read(int(self.headers['Content-Length'])))['name']
+        if node not in self.server.routes[key]['all']:
+            return self.reply(400)
+        self.server.routes[key]['now'] = node
+        self.reply(204)
+
+
+def start():
+    for _ in range(20):
+        a = http.server.HTTPServer(('127.0.0.1',0),Handler)
+        try:
+            b = http.server.HTTPServer(('127.0.0.1',a.server_port+1),Handler)
+            break
+        except (OverflowError,OSError):
+            a.server_close()
+    else:
+        raise RuntimeError()
+    for service in (a,b):
+        threading.Thread(target=service.serve_forever,daemon=True).start()
+    return a,b
+
+
+def configure(services,cfg):
+    for service in services:
+        service.cfg = cfg
+        service.routes = {g['name']:dict(now=g['proxies'][0],all=g['proxies'])
+                          for g in cfg['proxy-groups']}
+
+
+if __name__=='__main__':
+    assert sys.argv[1:3]==['-t','-d']
+    data = json.loads((Path(sys.argv[3])/'config.yaml').read_text())
+    if not all(isinstance(p['port'],int) for p in data['proxies']):
+        sys.exit(1)

@@ -14,11 +14,19 @@ let dev_script : String =
   #|packages=json.loads(packages)
   #|port=int(port)
   #|proxy='off'
+  #|curl_input=b''
   #|if port:
   #|    try:
-  #|        socket.create_connection(('127.0.0.1',port),1).close()
+  #|        require(not root.is_symlink() and not private.is_symlink() and not pending.exists())
+  #|        if active.exists() or active.is_symlink():
+  #|            holder=load_state()
+  #|            managed(holder)
+  #|            curl_input=curl_auth(credential(holder))
+  #|        else:
+  #|            require(not agent.exists() and not job(label) and owner(port))
+  #|            socket.create_connection((host,port),1).close()
   #|        proxy='listening'
-  #|    except OSError:
+  #|    except Exception:
   #|        proxy='offline'
   #|def run(exe,*args):
   #|    try:
@@ -69,7 +77,8 @@ let dev_script : String =
   #|        got=version(exe)
   #|        if not p['sha256']:
   #|            return 'source',got,False
-  #|        if got==want:
+  #|        receipt=folder/'.verified'
+  #|        if got==want and (exe.name!='mihomo' or receipt.is_file() and receipt.read_text()==digest(exe)):
   #|            return 'ready',got,False
   #|        cached=valid(cache,p)
   #|        if not cached:
@@ -86,7 +95,9 @@ let dev_script : String =
   #|                args=['curl','-q','-fsS','--max-time','90','--max-filesize',str(p['bytes']),'--proto','=https']
   #|                if port:
   #|                    args+=['--proxy','http://127.0.0.1:'+str(port)]
-  #|                subprocess.run([*args,'-o',file,p['url']],check=True,stderr=subprocess.DEVNULL,stdout=subprocess.DEVNULL)
+  #|                    if curl_input:
+  #|                        args+=['--config','-']
+  #|                subprocess.run([*args,'-o',file,p['url']],input=curl_input,check=True,stderr=subprocess.DEVNULL,stdout=subprocess.DEVNULL)
   #|                if not valid(file,p):
   #|                    return 'checksum',got,False
   #|                file.replace(cache)
@@ -103,6 +114,8 @@ let dev_script : String =
   #|            if got!=want:
   #|                return 'version',got,True
   #|            step='permission'
+  #|            if exe.name=='mihomo':
+  #|                (stage/'.verified').write_text(digest(stage/'bin'/exe.name))
   #|            if folder.exists():
   #|                folder.rename(folder.parent/('old-'+Path(tmp).name))
   #|            stage.rename(folder)
@@ -168,7 +181,7 @@ async fn Reservation::dev_run(
 ) -> @core.Observation? {
   let port = if proxy { r.base + 98 } else { 0 }
   let result = r.system(name, "dev", extra=[
-    dev_script,
+    proxy_boundary + "\n" + dev_script,
     if approved is None {
       "probe"
     } else {

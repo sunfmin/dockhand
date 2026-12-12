@@ -7,6 +7,13 @@ echo "$1" >> transfers
 if [[ $1 == --proxy ]]; then
   [[ $2 == "http://127.0.0.1:$((DEV_PORT_BASE+98))" && -e listener ]] || exit 1
   shift 2
+  if [[ -e authenticated-proxy ]]; then
+    [[ $1 == --config && $2 == - ]] || exit 1
+    read -r line
+    [[ $line == 'proxy-user = "dockhand:'*'"' ]] || exit 1
+    touch verified-input
+    shift 2
+  fi
 fi
 [[ $1 == -o && $3 == https://example.invalid/* ]] || exit 1
 if [[ -e interrupt ]]; then

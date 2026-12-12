@@ -30,3 +30,7 @@ import {
   "moonbitlang/core/json",
   "moonbitlang/core/string",
 }
+
+options(
+  "native-stub": [ "proxy.c" ],
+)

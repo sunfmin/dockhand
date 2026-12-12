@@ -1,0 +1,334 @@
+"""Run the embedded client with synthetic directory records and two HTTP endpoints."""
+import contextlib, io, json, os, plistlib, runpy, signal, subprocess, sys, tempfile
+from pathlib import Path
+from types import SimpleNamespace
+
+work = Path(sys.argv[1])
+source = (work/'client').read_text()
+mock = runpy.run_path('tests/fake/mihomo')
+sentinel = 'sentinel-private'
+names = ['US','JP 01','DE']
+sub = {'proxies':[dict(name=name,type='http',server='example.invalid',port=443,
+                       password=sentinel, **{'dialer-proxy':'DIRECT'}) for name in names],
+       'proxy-groups':[dict(name='出口',proxies=['US','Asia','DE','DIRECT']),
+                       dict(name='Asia',proxies=['JP 01'])],
+       'listeners':[{'port':80}], 'tun':{'enable':True}, 'bind-address':'*',
+       'skip-auth-prefixes':['0.0.0.0/0'],'secret':sentinel,'authentication':[],
+       'rules':['MATCH,DIRECT'],'external-controller':'0.0.0.0:8080'}
+
+
+def client(home):
+    os.environ['HOME'] = str(home)
+    c = {}
+    exec(source.split('original_mask =')[0],c)
+    c.update(original_mask=os.umask(0o077),fix='',identity=lambda:[600,'guid',1,2])
+    return c
+
+
+if len(sys.argv)>2:
+    c = client(Path(os.environ['HOME']))
+    c.update(port=int(sys.argv[2]),job=lambda name:None if name==c['old'] else
+             ('user/600','path = '+str(c['agent'])+'\npid = 42'),owner=lambda p,*a:42)
+    try:
+        c['command'](sys.argv[3:])
+    except Exception:
+        sys.exit(1)
+    sys.exit(2)
+
+
+def identities(home):
+    c = {}
+    exec(source.split('original_mask =')[0],c)
+    users = [SimpleNamespace(pw_name=name,pw_uid=uid,pw_gid=20,pw_dir='/Users/'+name,pw_shell='/bin/zsh')
+             for uid,name in ((600,'alice'),(601,'bob'))]
+    def directory(*args):
+        return f"""RecordName: {user.pw_name}
+UniqueID: {user.pw_uid}
+GeneratedUID: {'A'*36}
+PrimaryGroupID: 20
+NFSHomeDirectory: {user.pw_dir}
+UserShell: /bin/zsh"""
+    for user in users:
+        c.update(uid=user.pw_uid,home=Path(user.pw_dir),port=(user.pw_uid-300)*100+98,
+                 pwd=SimpleNamespace(getpwuid=lambda _:user,getpwall=lambda:users),
+                 os=SimpleNamespace(geteuid=lambda:user.pw_uid,getgroups=lambda:[20],environ={}),
+                 capture=directory,path_ok=lambda *a:SimpleNamespace(st_dev=1,st_ino=user.pw_uid))
+        assert c['identity']()==[user.pw_uid,'A'*36,1,user.pw_uid]
+        try:
+            c['summary']()
+            raise AssertionError()
+        except ValueError:
+            pass
+    c.update(uid=0,job=lambda _,who:None if who==601 else
+             ('user/600',f'path = /Users/alice/Library/LaunchAgents/{c["agent"].name}\npid = 42'),
+             owner=lambda port,who:42 if (port,who) in [(30098,600),(30099,600)] else None)
+    c['os'].geteuid = lambda:0
+    assert c['summary']()==dict(accounts=[dict(account='alice',service='listening'),dict(account='bob',service='absent')])
+
+
+def exercise(home):
+    identities(home)
+    c = client(home)
+    a,b = mock['start']()
+    port = a.server_port
+    active,private,agent,original = (c[k] for k in ('active','private','agent','original'))
+    label,old = c['label'],c['old']
+    jobs, writes, calls, samples = {}, [], [], []
+    failed = set()
+    crash = set()
+    current = home/'.dockhand/current/bin/mihomo'
+    def install(pin):
+        exe = home/'.dockhand/tools'/('mihomo@'+pin)/'bin/mihomo'
+        exe.parent.mkdir(parents=True)
+        exe.write_bytes(Path('tests/fake/mihomo').read_bytes())
+        (exe.parent.parent/'.verified').write_text(c['digest'](exe))
+        current.parent.mkdir(parents=True,exist_ok=True)
+        current.unlink(missing_ok=True)
+        current.symlink_to(exe)
+
+    def capture(tool,*args,**kwargs):
+        calls.append(str((tool,args)))
+        if tool=='optokens':
+            if 'missing' in failed:
+                raise ValueError(sentinel)
+            return 'https://example.invalid/'+sentinel
+        if tool=='lsof':
+            n = args[2].split(':')[1]
+            owner = os.getuid()+int('foreign' in failed)
+            return f'p42\nu{owner}\nf1\nn127.0.0.1:{n}\n'
+        if tool=='launchctl':
+            verb = args[0]
+            if verb=='bootstrap':
+                path = args[-1]
+                name = plistlib.loads(path.read_bytes())['Label']
+                assert not jobs
+                if 'launch' in failed:
+                    failed.remove('launch')
+                    raise ValueError(sentinel)
+                jobs[name] = ('user/600',f'path = {path}\npid = 42')
+                if name==label:
+                    mock['configure']((a,b),c['config'](c['load_state']()))
+            else:
+                assert verb=='bootout'
+                del jobs[args[1].split('/')[-1]]
+            writes.append(verb)
+            if verb in crash:
+                crash.remove(verb)
+                raise InterruptedError()
+            return ''
+        if tool=='curl':
+            assert b'proxy-user' in kwargs['data'] and '--noproxy' in args and '--proxy' in args
+            if '-I' in args:
+                if 'target' in failed:
+                    raise ValueError()
+                return ''
+            if args[-1].endswith('/latest'):
+                return '1.0.0'
+            assert '0-4194303' in args and '4194304' in args
+            name = b.routes['出口']['now']
+            index = int('github.com' in args[-1])
+            samples.append((name,index))
+            rates = {'US':[300,100],'JP 01':[1200,1300],'DE':[8000,200]}
+            rate = rates[name][index]
+            if 'recheck' in failed and len(samples)>6:
+                raise ValueError()
+            return f'206 4194304 {rate*1024}'
+        assert Path(tool).name=='mihomo' and args[0]=='-t'
+        if 'validation' in failed:
+            raise ValueError()
+        return real_capture(tool,*args,**kwargs)
+
+    def vacant():
+        if 'busy' in failed:
+            raise OSError()
+        assert not jobs
+        return True
+    real_capture = c['capture']
+    c.update(port=port,capture=capture,vacant=vacant,job=lambda n,*a:jobs.get(n))
+    c['urllib'].request.build_opener = lambda *a:SimpleNamespace(open=lambda *a,**kw:reply())
+    def reply():
+        result = io.BytesIO(json.dumps(sub).encode())
+        result.geturl = lambda:'https://example.invalid/'+sentinel
+        return result
+
+    def call(*args):
+        result = c['command'](list(args))
+        assert sentinel not in json.dumps(result)
+        return result
+    def refuses(*args):
+        try:
+            call(*args)
+        except (ValueError,OSError,KeyError,StopIteration):
+            return
+        raise AssertionError(args)
+    def interrupt(*args):
+        # Leave the persisted journal as a killed process would.
+        restore = c['restore']
+        c['restore'] = lambda:None
+        crash.add('bootstrap')
+        refuses(*args)
+        c['restore'] = restore
+        assert call('status')['service']=='pending'
+        call('recover')
+    def spawn(verb,tool,*args,code=37):
+        result = subprocess.run([sys.executable,'-I','-S',__file__,work,str(port),verb,'--',tool,*args],
+                                env=dict(os.environ,PATH=str(home)+'/bin:/usr/bin:/bin',HTTPS_PROXY='trap',TRAP=f'http://127.0.0.1:{port+1}/trap'),
+                                timeout=8,capture_output=True)
+        assert result.returncode==code and not result.stderr and not result.stdout,(tool,result.returncode)
+    install('1.0')
+    assert not call('legacy')['installed'] and not private.exists()
+    failed.add('missing')
+    refuses('setup')
+    assert 'optokens put' in c['fix']
+    failed.clear()
+    call('setup')
+    state = c['load_state']()
+    cfg = c['config'](state)
+    assert cfg['port']==port and cfg['bind-address']=='127.0.0.1'
+    assert not set(cfg).intersection(('tun','listeners','skip-auth-prefixes'))
+    assert cfg['rules'][-1]=='MATCH,Dockhand' and 'IP-CIDR,100.64.0.0/10,DIRECT' in cfg['rules']
+    assert 'dialer-proxy' not in cfg['proxies'][0] and cfg['secret']!=sentinel
+    assert cfg['secret'] not in cfg['authentication'][0] and private.stat().st_mode&0o077==0
+    call('setup')
+    assert state==c['load_state']() and not writes
+    failed.add('busy')
+    refuses('start')
+    failed.clear()
+    interrupt('start')
+    assert not jobs and not agent.exists()
+    call('start')
+    n = len(writes)
+    call('start')
+    assert len(writes)==n and call('status')['service']=='running' and not samples
+    assert all(call('check').values())
+    failed.add('target')
+    assert call('check')==dict(service=True,controller=True,authentication=True,github=False)
+    failed.clear()
+    assert c['auth_probe']('other:wrong')==407
+    import http.client
+    conn = http.client.HTTPConnection('127.0.0.1',port+1)
+    conn.request('GET','/proxies',headers={'Authorization':'Bearer other'})
+    assert conn.getresponse().status==401
+    conn.close()
+    failed.add('foreign')
+    refuses('restart')
+    assert not call('check')['authentication'] and not call('check')['controller'] and len(writes)==n
+    failed.clear()
+    original_id = c['identity']
+    c['identity'] = lambda:[601,'other',1,2]
+    refuses('stop')
+    c['identity'] = original_id
+    assert call('select')['nodes']==names
+    sub['proxies'][0]['name'] = sentinel
+    refuses('update')
+    sub['proxies'][0]['name'] = 'US'
+    assert len(writes)==n
+    refuses('select','unknown')
+    assert call('select','--region','jp')['node']=='JP 01'
+    assert call('select','--group','Asia')['nodes']==['JP 01']
+    call('select','US')
+    assert 'confirm' in call('optimize') and not samples
+    failed.add('recheck')
+    refuses('optimize','--apply')
+    assert call('select')['current']==('出口','US')
+    failed.clear()
+    samples.clear()
+    assert call('optimize','--apply')['node']=='JP 01'
+    assert samples==[(name,i) for name in [*names,'JP 01'] for i in range(2)]
+    samples.clear()
+    assert call('optimize','--apply')['fast'] and len(samples)==2
+    install('1.1')
+    for fault in ('validation','launch'):
+        failed.add(fault)
+        refuses('update')
+        failed.clear()
+        assert call('status')['pin']=='mihomo@1.0' and call('select')['current'][1]=='JP 01'
+    interrupt('update')
+    assert call('status')['pin']=='mihomo@1.0'
+    call('update')
+    call('restart')
+    assert call('status')['pin']=='mihomo@1.1' and call('select')['current'][1]=='JP 01'
+    (home/'bin').mkdir()
+    for tool in c['tools']:
+        path = home/'bin'/tool
+        path.write_text('''#!/bin/sh
+test "$#" = 2 && test "$2" = 'a b;*' || exit 9
+touch "$HOME/spawn"
+if test "$1" = direct; then
+    test -z "$HTTP_PROXY$HTTPS_PROXY" || exit 8
+else
+    /usr/bin/curl -qfs --max-time 2 --noproxy '' -o /dev/null "$TRAP" || exit 5
+    /bin/sh -c 'case "$HTTPS_PROXY" in http://dockhand:*@127.0.0.1:*) ;; *) exit 7;; esac' || exit 7
+    case "$NO_PROXY" in *.ts.net*100.64.0.0/10*) ;; *) exit 6;; esac
+fi
+if test "$1" = signal; then kill -TERM $$; fi
+exit 37
+''')
+        path.chmod(0o700)
+        spawn('run',tool,'proxy','a b;*')
+    call('policy','set','codex','proxy')
+    assert call('policy','show','codex')['effective']=='proxy'
+    spawn('exec','codex','signal','a b;*',code=-signal.SIGTERM)
+    call('policy','set','codex','direct')
+    spawn('exec','codex','direct','a b;*')
+    spawn('run','codex','proxy','a b;*')
+    assert call('policy','clear','codex')['policy'] is None
+    (home/'spawn').unlink()
+    a.cfg = dict(a.cfg,authentication=['other:wrong'])
+    spawn('run','git','proxy','a b;*',code=1)
+    assert not (home/'spawn').exists() and not call('check')['authentication']
+    a.cfg = b.cfg
+    # Run the real installer with a recording download after the UID switch.
+    installer = (work/'installer').read_text()
+    curl = home/'bin/curl'
+    curl.write_bytes(Path('tests/fake/dev-curl').read_bytes())
+    curl.chmod(0o700)
+    (home/'listener').touch()
+    (home/'authenticated-proxy').touch()
+    pin = 'node@1.0'
+    pkg = dict(pin=pin,bytes=10,url='https://example.invalid/node',sha256='a'*64)
+    (home/'fail').touch()
+    os.environ.update(PATH=str(home)+'/bin:/usr/bin:/bin',DEV_PORT_BASE=str(port-98))
+    cwd = Path.cwd()
+    sys.argv[1:] = ['apply',str(port),json.dumps([pkg]),json.dumps([pin])]
+    with contextlib.redirect_stdout(io.StringIO()) as out:
+        exec(installer,dict(c))
+    os.chdir(cwd)
+    assert json.loads(out.getvalue())['rows'][0]['step']=='proxy_download'
+    assert (home/'verified-input').exists() and b.cfg['authentication'][0] not in out.getvalue()
+    call('stop')
+    assert not jobs and not agent.exists()
+    spawn('run','git','proxy','a b;*',code=1)
+    assert not (home/'spawn').exists()
+    assert sentinel not in str(calls) and cfg['secret'] not in str(calls)
+    assert cfg['authentication'][0] not in str(calls)
+    # Existing manager has its own home data and exactly the documented plist.
+    active.unlink()
+    directory = home/'mihomo'
+    directory.mkdir()
+    legacy = directory/'config.yaml'
+    legacy.write_text(sentinel)
+    original.write_bytes(plistlib.dumps(dict(Label=old,ProgramArguments=[str(directory/'mihomo'),'-d',str(directory)])))
+    original_bytes = original.read_bytes()
+    capture('launchctl','bootstrap','user/600',original)
+    n = len(writes)
+    assert call('takeover','--dry-run')['legacy']
+    refuses('setup')
+    assert len(writes)==n
+    failed.add('launch')
+    refuses('takeover','--confirm')
+    assert old in jobs and original.read_bytes()==original_bytes
+    interrupt('takeover','--confirm')
+    assert old in jobs and original.read_bytes()==original_bytes
+    call('takeover','--confirm')
+    assert list(jobs)==[label] and not original.exists()
+    call('rollback')
+    assert list(jobs)==[old] and original.read_bytes()==original_bytes and legacy.read_text()==sentinel
+    assert not active.exists() and not agent.exists()
+    a.shutdown()
+    b.shutdown()
+
+
+with tempfile.TemporaryDirectory() as path:
+    exercise(Path(path).resolve())
+print('passed')
