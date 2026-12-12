@@ -429,19 +429,9 @@ async fn main {
           Ok(request) => finish(carry(request, args))
         }
       } else {
-        let relay_port = match given(args, "relay-port") {
-          None => None
-          Some(raw) =>
-            match whole(raw) {
-              Some(port) => Some(port)
-              None =>
-                return finish(
-                  @core.Answer::usage(
-                    "Supply a UDP --relay-port from 1 to 65535.",
-                  ),
-                )
-            }
-        }
+        let relay_port = given(args, "relay-port").map(raw => {
+          whole(raw).unwrap_or(0)
+        })
         finish(
           carry(
             Diagnose(

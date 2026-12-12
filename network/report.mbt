@@ -230,6 +230,9 @@ fn direction(
   issues : Array[@core.Finding],
   hosts : Array[Host],
 ) -> Json {
+  fn shown_port(port) {
+    @core.optional_json(if port == 0 { None } else { Some(port) })
+  }
   let to = if side == "a" { "b" } else { "a" }
   let label = "\{node} \{side} to \{to}"
   let mut path = "unknown"
@@ -311,16 +314,8 @@ fn direction(
     "node": Json::string(node),
     "from": Json::string(side),
     "to": Json::string(to),
-    "a_port": if a == 0 {
-      Json::null()
-    } else {
-      ToJson::to_json(a)
-    },
-    "b_port": if b == 0 {
-      Json::null()
-    } else {
-      ToJson::to_json(b)
-    },
+    "a_port": shown_port(a),
+    "b_port": shown_port(b),
     "path": Json::string(path),
     "events": Json::array(events),
     "snapshots": Json::array(snapshots),

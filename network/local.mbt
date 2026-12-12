@@ -169,8 +169,7 @@ fn connections(
       translated.push(port)
     }
     count += 1
-    let bytes = fields.filter_map(f => {
-      guard f.strip_prefix("bytes=") is Some(raw) else { return None }
+    let bytes = values("bytes=").filter_map(raw => {
       Some(@string.parse_uint64(raw).to_double()) catch {
         _ => None
       }
