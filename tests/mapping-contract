@@ -211,7 +211,6 @@ change('release','rex')
 assert cli('inspect','rex')['imported'] is None and (root/'legacy').exists()
 change('import','rex')
 blocked('handoff','rex')
-blocked('handoff','rex','--port','6200')
 (root/'legacy').unlink()
 blocked('handoff','rex')  # outstanding mapping
 old_lease=False
@@ -230,6 +229,9 @@ blocked('handoff','rex')
 (root/'port').write_text('4201')
 blocked('handoff','rex')
 (root/'port').write_text('4200')
+# The imported binding is ready. Only the explicit override should block it.
+blocked('handoff','rex','--port','6200')
+blocked('handoff','rex','--psid','51')
 plan=cli('handoff','rex')
 assert json.loads(plan['plan'])['port']==6200
 confirm=['handoff','rex','--confirm',plan['plan_id']]
@@ -276,6 +278,7 @@ assert all(gateway not in str(e) for e in events if 'mapping' in e)
 entries.clear()
 writes.clear()
 change('handoff','rex')
+blocked('import','rex')  # renewal enabled, even with the legacy mapping visible
 step(1000,'rex','observing')
 assert not writes
 (root/'legacy').unlink()

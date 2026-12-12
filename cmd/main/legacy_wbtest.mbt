@@ -11,6 +11,7 @@ async test "legacy inventory never approves retirement or initializes a store" {
         "retire": False,
         "legacy": Array(rows),
         "intent": Null,
+        "relay_units": Null,
         "renewers": { "rex": True, .. },
         "versions": { "dockhand": String(build), .. },
         ..

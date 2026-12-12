@@ -1,21 +1,35 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 15064,
-      "test_lines": 7569,
-      "tests": 192,
+      "prod_lines": 18201,
+      "test_lines": 9061,
+      "tests": 219,
       "failures": 0,
       "test_seconds": 3.076,
-      "covered_lines": 2485,
+      "covered_lines": 2658,
       "uncovered_lines": 195
     }
   },
   "loosened": [],
   "kept": [],
+  "kept_mutants": [
+    {
+      "suite": "moonbit",
+      "mutant": "core/mapping.mbt: replace && with || in transferable [m-1dbd2d07a3b30490]",
+      "hash": "33e0953dc820be3a",
+      "reason": "Only the proof_ensure postcondition changes. The executable body still requires all four handoff conditions for every input. Moon prove checks the contract."
+    },
+    {
+      "suite": "moonbit",
+      "mutant": "core/mapping.mbt: replace == with != in transferable [m-a5e6d0a6285cfb6f]",
+      "hash": "33e0953dc820be3a",
+      "reason": "Negating equality in proof_ensure changes the proof obligation alone. The Boolean returned by transferable is unchanged for every input."
+    }
+  ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 3071,
-      "test_seconds": 63.336
+      "uncovered_lines": 3951,
+      "test_seconds": 110.202
     }
   }
 }
