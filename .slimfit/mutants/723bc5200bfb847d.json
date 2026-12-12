@@ -1,0 +1,7 @@
+{
+  "tree": "07b413427c0304031e67658b3377b134595b533a+d1fba762150c532c",
+  "picker": "agy:a470a1a9-980c-40cc-a5fd-4ea7aa8dd0f3:default",
+  "author": "codex:4393750f-90df-5323-9d54-5e73219011bf:default",
+  "none": "No candidates are listed because the only production MoonBit change edits the embedded shell/awk string literal account_script in service/user_script.mbt, with the remaining edits in tests, docs, and config.",
+  "added_lines": 6
+}
