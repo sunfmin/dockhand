@@ -1,0 +1,10 @@
+{
+  "tree": "4d5ce06ef8fcb344789f86bf414ab400619cacdd+d1fba762150c532c",
+  "lines": 949,
+  "serves": "Manage Linux relay onboarding, Lighthouse access, capacity and migration",
+  "considered": "Reuse the listener store, operator plans, network observations and local checks. Avoid another manager or a second credential store.",
+  "reviewer": "agy:61c88001-907d-4481-a31f-d9cf52eff522:default",
+  "author": "codex:0b5715fe-a18d-5f3c-a546-6f529bed01bf:default",
+  "cut": "Factor the common reviewed wrapper and capacity string checks, use JSON trial evidence directly and derive the site wire format.",
+  "answer": "Shared review_host, label_of and derived RelaySite JSON. Tried a Json? field for evidence. The pinned moon prove failed on HostOp.evidence with unbound type symbol _moonbitlang_core_json_Json. Kept the replay string convention and a JSON object on the wire."
+}
