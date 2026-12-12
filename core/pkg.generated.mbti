@@ -39,6 +39,7 @@ pub fn validate(Request) -> Answer?
 pub(all) enum Answer {
   Doctor(findings~ : FixedArray[Finding])
   Report(report~ : String)
+  Diagnosis(report~ : String)
   Serving(url~ : String)
   Changes(changes~ : FixedArray[String], cursor~ : String)
   Exported(store~ : String)
@@ -199,6 +200,8 @@ pub(all) enum Request {
   Inventory(host~ : String?)
   Environment(user~ : String)
   Manage(Change)
+  Diagnose(peer~ : String, side~ : String, relay_port~ : Int32?)
+  Replay(observations~ : String)
   Changes(since~ : String?, follow~ : Bool, change_kind~ : String?, limit~ : Int32)
   Db(DbVerb)
   Preflight(key~ : String, confirm~ : String?, dry_run~ : Bool)

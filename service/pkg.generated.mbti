@@ -7,13 +7,17 @@ import {
 }
 
 // Values
+pub const PROBE_MS : Int32 = 2000
+
+pub const READ_MS : Int32 = 5000
+
 pub async fn call(String, @core.Request) -> @core.Answer
 
 pub async fn call_stream(String, @core.Request) -> @core.Answer
 
 pub async fn handle(@core.Request, caller~ : @core.Caller, db~ : String, events? : @stream.Events) -> @core.Answer
 
-pub async fn read_request(String) -> Result[@core.Request, @core.Answer]
+pub async fn read_request(String, replay? : Bool) -> Result[@core.Request, @core.Answer]
 
 pub async fn run(String?, db~ : String) -> @core.Answer?
 

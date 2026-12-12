@@ -35,10 +35,7 @@ async fn fixture(
     "HOME": root,
     "PATH": "\{root}:/usr/bin:/bin",
   }
-  for name in ["rex", "tailscale", "optokens"] {
-    @fs.write_text("\{root}/\{name}", "#!/bin/sh\n[ \"$1\" = --help ]\n")
-    @fs.chmod("\{root}/\{name}", 0o700)
-  }
+  local_tools(root)
   let fake = @fs.read_text(
     "\{@env.current_dir().unwrap()}/tests/fake/tailscale",
   )
@@ -118,7 +115,7 @@ async test "doctor finds missing dependencies and names fixes without creating a
     @fs.write_text("\{root}/\{name}", "#!/bin/sh\nexit 0\n")
     @fs.chmod("\{root}/\{name}", 0o700)
   }
-  assert_eq(check().length(), 0)
+  assert_true(check().any(f => f.finding.contains("tailscale invalid")))
   assert_false(@fs.exists("\{root}/.local"))
 }
 
@@ -524,6 +521,13 @@ async test "all served commands authenticate and enforce roles on decoded reques
   with_served(served => {
     let exe = binary()
     let viewer = credential(served.here[1], "viewer", "viewer")
+    let replay = served.here[1] + ".observations"
+    @fs.write_text(
+      replay,
+      (
+        #|{"kind":"dockhand.observations","version":1,"start_ms":1,"end_ms":2,"hosts":[],"samples":[]}
+      ),
+    )
     let commands = paths(manual())
     assert_true(commands.length() > 0)
     for (_, path, _) in commands {
@@ -538,6 +542,8 @@ async test "all served commands authenticate and enforce roles on decoded reques
         "/unenroll" => ["net-a/self", "--reason", "retire", "--dry-run"]
         "/environment" => ["ana"]
         "/inspect" => ["net-a/self"]
+        "/network/diagnose" => ["desk"]
+        "/network/replay" => [replay]
         "/preflight" => ["preview", "--dry-run"]
         "/job/list" => []
         "/operator/issue" => ["--operator", "op1", "--role", "owner"]
@@ -560,11 +566,19 @@ async test "all served commands authenticate and enforce roles on decoded reques
         exe~,
       )
       assert_eq(err, "", msg=path)
-      assert_eq(
-        (status, @json.parse(answer)),
-        (code, @json.parse(out)),
-        msg=path,
-      )
+      if path == "/network/diagnose" {
+        assert_eq(status, code)
+        assert_eq(
+          without_clock(@json.parse(answer)),
+          without_clock(@json.parse(out)),
+        )
+      } else {
+        assert_eq(
+          (status, @json.parse(answer)),
+          (code, @json.parse(out)),
+          msg=path,
+        )
+      }
       if path
         is ("/operator/issue"
         | "/operator/revoke"

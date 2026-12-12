@@ -11,6 +11,8 @@ pub(all) enum Request {
   Inventory(host~ : String?)
   Environment(user~ : String)
   Manage(Change)
+  Diagnose(peer~ : String, side~ : String, relay_port~ : Int32?)
+  Replay(observations~ : String)
   /// `dockhand changes [--since <cursor>] [--follow]`: a stream, whose
   /// events `--follow` emits.
   Changes(
@@ -161,7 +163,8 @@ pub fn Role::parse(code : String) -> Role? {
 /// them does not compile. Revealing personal fields takes `Owner`.
 pub fn Request::rule(self : Request) -> (Role, Bool) {
   match self {
-    Doctor | Inventory(..) | Changes(..) => (Viewer, false)
+    Doctor | Diagnose(..) | Replay(..) | Inventory(..) | Changes(..) =>
+      (Viewer, false)
     Manage(_) => (Admin, true)
     Environment(..) => (User, false)
     Db(Export) => (Owner, false)
@@ -484,6 +487,7 @@ pub(all) enum Answer {
   /// `doctor`'s answer: each finding with its fix.
   Doctor(findings~ : FixedArray[Finding])
   Report(report~ : String)
+  Diagnosis(report~ : String)
   /// `serve`'s first line, once it listens: its URL.
   Serving(url~ : String)
   /// `changes`' answer: each change after `--since`, and the store's cursor
@@ -708,6 +712,15 @@ pub fn validate(request : Request) -> Answer? {
       Some(
         Answer::usage(
           "Check --host, --duties and --peer in dockhand operator --help. Keep secrets out of contact.",
+        ),
+      )
+    Diagnose(peer~, side~, relay_port~) if peer.trim().is_empty() ||
+      peer.length() > 255 ||
+      !(side is ("a" | "b")) ||
+      (relay_port is Some(p) && (p <= 0 || p > 65535)) =>
+      Some(
+        Answer::usage(
+          "Supply a peer, --side a or b and an optional UDP --relay-port from 1 to 65535.",
         ),
       )
     Changes(limit~, ..) if limit <= 0 =>

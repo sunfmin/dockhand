@@ -96,7 +96,7 @@ check = ["test all served commands authenticate and enforce roles on decoded req
 [[promise]]
 name = "local-enrollment"
 says = "Enrollment accepts only the current local node."
-source = "docs/adr/0005-enrollment.md:3"
+source = "docs/adr/0007-enrollment.md:3"
 check = [
   "test discovery grants no management and keeps equal names distinct",
   "test grants restrict host duties and environment and revocation ends a pending plan",
@@ -105,13 +105,13 @@ check = [
 [[promise]]
 name = "personal-environment"
 says = "A user sees only their own environment and Rex access."
-source = "docs/adr/0005-enrollment.md:5"
+source = "docs/adr/0007-enrollment.md:5"
 check = ["test grants restrict host duties and environment and revocation ends a pending plan"]
 
 [[promise]]
 name = "socket-peer"
 says = "Forwarding headers never grant authority."
-source = "docs/adr/0005-enrollment.md:11"
+source = "docs/adr/0007-enrollment.md:11"
 check = [
   "contract tailscale",
   "test a remote request needs the pinned socket peer and its own live bearer",
@@ -121,5 +121,23 @@ check = [
 [[promise]]
 name = "atomic-management-audit"
 says = "A management change and its audit evidence always commit together."
-source = "docs/adr/0005-enrollment.md:15"
+source = "docs/adr/0007-enrollment.md:15"
 check = ["test enroll and undo compare revisions and expire on both transports"]
+
+[[promise]]
+name = "complete-upnp-listing"
+says = "Only a complete gateway listing can establish a missing UPnP mapping."
+source = "docs/adr/0006-network-observations.md:5"
+check = ["test local status projects metadata and counters without disclosing identities or inferring payload"]
+
+[[promise]]
+name = "snapshot-uncertainty"
+says = "Local snapshots never establish a payload path."
+source = "docs/adr/0006-network-observations.md:7"
+check = ["test local status projects metadata and counters without disclosing identities or inferring payload", "test replay joins reverse counters and compares Rex listeners on the same side in time order"]
+
+[[promise]]
+name = "evidenced-direct-rule"
+says = "Recommend a scoped DIRECT rule only for a confirmed VPN detour."
+source = "docs/adr/0006-network-observations.md:7"
+check = ["test replay separates asymmetric payload from counters and requires both VPN legs for DIRECT"]

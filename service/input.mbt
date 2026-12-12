@@ -1,19 +1,29 @@
 ///|
 /// Decode a single bounded UTF-8 request on the caller before transport.
-pub async fn read_request(file : String) -> Result[@core.Request, @core.Answer] {
-  try {
+pub async fn read_request(
+  file : String,
+  replay~ : Bool = false,
+) -> Result[@core.Request, @core.Answer] {
+  async fn load() {
     if file == "-" {
-      return read(@stdio.stdin)
+      return read(@stdio.stdin, replay)
     }
     let source = @fs.open(file, mode=ReadOnly)
     defer source.close()
-    read(source)
+    read(source, replay)
+  }
+  try {
+    if replay {
+      @async.with_timeout(READ_MS, load)
+    } else {
+      load()
+    }
   } catch {
     _ =>
       Err(
         @core.Answer::refuse(
           BadInput,
-          "Cannot read the request.",
+          "Cannot read the input.",
           "Check the path or use - for stdin.",
         ),
       )
@@ -23,6 +33,7 @@ pub async fn read_request(file : String) -> Result[@core.Request, @core.Answer] 
 ///|
 async fn read(
   source : &@io.BinaryReader,
+  replay : Bool,
 ) -> Result[@core.Request, @core.Answer] {
   let bytes = @buffer.Buffer()
   while source.read() is Some(chunk) {
@@ -39,12 +50,16 @@ async fn read(
       return Err(
         @core.Answer::refuse(
           BadInput,
-          "Expected one JSON request.",
-          "Run dockhand help api for the request format.",
+          "Expected one JSON object.",
+          "Run dockhand help api or dockhand network --help for the input format.",
         ),
       )
   }
-  @core.request(json)
+  if replay {
+    Ok(Replay(observations=json.stringify()))
+  } else {
+    @core.request(json)
+  }
 }
 
 ///|

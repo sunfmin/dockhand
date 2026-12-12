@@ -1,0 +1,13 @@
+#!/bin/sh
+[ "$1" = --help ] && exit 0
+[ -z "$REX_SERVER$DOCKHAND_OPERATOR_TOKEN" ] || exit 2
+case "${0##*/} $*" in
+  'tailscale status --json') echo '{"BackendState":"Running","CurrentTailnet":{"StableID":"private"},"Self":{"ID":"first","Addrs":["192.0.2.1:4100"]},"Peer":{"k":{"ID":"second","HostName":"desk","Active":true,"Online":true,"CurAddr":"192.0.2.2:5200","TxBytes":180,"RxBytes":90,"Relay":"hidden"}}}' ;;
+  'rex --autostart=false --timeout 1s server status --json') echo '{"endpoint":"unix:///private","pid":42,"tailscale":{"state":"running","account":{"login_name":"private"}}}' ;;
+  'lsof -nP -a -c tailscaled -c IPNExtension -iUDP -Fn') echo 'n*:4100' ;;
+  'lsof -nP -a -p 42 -iUDP -Fn') printf '%s\n' 'n*:4200' 'n*:4200' 'n*:4300->192.0.2.3:8000' ;;
+  'upnpc -l') printf '%s\n' 'Local LAN ip address : 192.0.2.1' ' 0 UDP  4100->192.0.2.1:4100 private' ' 1 UDP  6200->192.0.2.1:4200 private' 'GetGenericPortMappingEntry() returned 713 (SpecifiedArrayIndexInvalid)' ;;
+  'sysctl -n net.ipv4.ip_forward') echo 1 ;;
+  'conntrack -L -p udp --dport 5300') echo 'udp 17 80 src=192.0.2.2 dst=192.0.2.1 sport=5200 dport=5300 packets=2 bytes=140 src=192.0.2.3 dst=192.0.2.1 sport=4100 dport=5000 packets=1 bytes=70 [ASSURED]' ;;
+  *) exit 1 ;;
+esac

@@ -329,3 +329,22 @@ test "management requests and answers round trip with scoped grants" {
     assert_eq(role.admits(Owner), role == Owner)
   }
 }
+
+///|
+test "network requests are viewer reads and preserve their JSON over transport" {
+  let data = "{\"kind\":\"dockhand.observations\",\"version\":1,\"start_ms\":1,\"end_ms\":2,\"hosts\":[],\"samples\":[]}"
+  for
+    req in [
+      @core.Request::Diagnose(peer="peer", side="b", relay_port=Some(65535)),
+      Diagnose(peer="peer", side="a", relay_port=None),
+      Replay(observations=data),
+    ] {
+    assert_eq(round_trip(req), req)
+    assert_eq(req.rule(), (Viewer, false))
+    assert_eq(@core.validate(req), None)
+  }
+  let answer = @core.Answer::Diagnosis(
+    report="{\"observations\":\{data},\"directions\":[],\"findings\":[]}",
+  )
+  assert_eq(round_trip(answer), answer)
+}

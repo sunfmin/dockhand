@@ -32,14 +32,19 @@ async fn answered(
   if @core.validate(request) is Some(error) {
     return error
   }
-  if request is Doctor {
-    return doctor()
-  }
   try {
+    match request {
+      Doctor => return doctor()
+      Diagnose(peer~, side~, relay_port~) =>
+        return @network.diagnose(observe(peer, side, relay_port))
+      Replay(observations~) => return @network.replay(observations)
+      _ => ()
+    }
     let store = open_store(db)
     defer store.close()
     match request {
-      Doctor => doctor()
+      Doctor | Diagnose(..) | Replay(..) =>
+        abort("handled before opening the store")
       Inventory(host~) => inventory(store, host)
       Environment(user~) => environment(store, user)
       Manage(change) => manage(store, caller, change)
