@@ -370,3 +370,9 @@ name = "retained-development-home"
 says = "Take root ownership of the directory, recheck the identity and work, then delete only the directory record."
 source = "docs/adr/0015-standard-accounts.md:13"
 check = ["test retirement rechecks the suspended identity work and home and repairs after deletion"]
+
+[[promise]]
+name = "report-user-visibility"
+says = "Only an owner receives per-UID resource and installation rows."
+source = "docs/adr/0019-machine-report.md:13"
+check = ["test served report limits UID details to the owner and requires authentication", "test Linux report preserves network and recovery when an account read or process probe fails"]

@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Only an owner receives per-UID resource and installation rows.",
+  "source": "docs/adr/0019-machine-report.md:13"
+}

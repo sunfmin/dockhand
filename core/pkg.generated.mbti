@@ -38,6 +38,10 @@ pub let here : Caller
 
 pub let host_verbs : ReadOnlyArray[(String, String)]
 
+pub fn linux_busy(String, String) -> Double raise
+
+pub fn mac_vitals(@json.Json) -> Map[String, @json.Json]
+
 pub fn mapping_port(String?, String?) -> Int32 raise
 
 pub let mapping_verbs : ReadOnlyArray[(String, String)]
@@ -54,11 +58,15 @@ pub fn[T : @json.ToJson] optional_json(T?) -> @json.Json
 
 pub fn peer_target(@json.Json, String, String) -> String?
 
+pub fn process_usage(@json.Json, Bool) -> (@json.Json, @json.Json) raise
+
 pub fn recovery(String, String, String) -> Result[String, String]
 
 pub let relay_verbs : ReadOnlyArray[(String, String)]
 
 pub fn request(@json.Json) -> Result[Request, Answer]
+
+pub fn resource(String, String, Bool) -> @json.Json raise
 
 pub fn rex_ids(@json.Json, Int32) -> FixedArray[String] raise
 
@@ -79,6 +87,8 @@ pub fn snapshot_of(@json.Json) -> Result[Snapshot, Answer]
 pub fn streak(Int32, Bool) -> Int32
 
 pub fn target(String, String) -> String?
+
+pub fn tool_receipt(@json.Json) -> @json.Json raise
 
 pub let unscoped : Grant
 
@@ -138,6 +148,7 @@ pub(all) enum Caller {
   Operator(name~ : String, role~ : Role, credential~ : String, grant~ : Grant)
 }
 pub fn Caller::refusal(Self, Request) -> Refusal?
+pub fn Caller::report_details(Self) -> Bool
 pub fn Caller::who(Self) -> String
 
 #derive(Eq, @debug.Debug)
@@ -338,6 +349,7 @@ pub fn RelaySite::manual(Self) -> String
 #derive(Eq, @debug.Debug)
 pub(all) enum Request {
   Doctor
+  Report
   Inventory(host~ : String?)
   Environment(user~ : String)
   Account(AccountCommand)

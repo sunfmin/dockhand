@@ -97,11 +97,17 @@ async fn collect_host(
   peer : String,
   side : String,
   relay_port : Int32?,
+  initial? : Result[String, String],
 ) -> (@network.Host, @discovery.View) {
   let start_ms = @env.now().to_double()
   let results = @async.all([
     tailscale_status,
-    rex_status,
+    () => {
+      match initial {
+        Some(result) => result
+        None => rex_status()
+      }
+    },
     () => {
       inspect_local("lsof", [
         "-nP", "-a", "-c", "tailscaled", "-c", "IPNExtension", "-iUDP", "-Fn",
