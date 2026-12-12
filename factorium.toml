@@ -18,3 +18,10 @@ regenerated = [".slimfit/baseline.json", ".docfit/baseline.json"]
 tasks = ". scripts/moon-path && tide-cli --version && slimfit --version && truefit --version && docfit --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all && tide-cli next --all"
 every = 86400
 limit = 600
+
+# Factorium cuts the promoted tip of master. The tap signs the Mac build
+# and the tag starts the Linux builds in .github/workflows/release.yml.
+[cut]
+steps = ["packaging/release.sh cut $FACTORIUM_VERSION"]
+formula = "sunfmin/tap/dockhand"
+limit = 2700

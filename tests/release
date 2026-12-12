@@ -1,0 +1,53 @@
+#!/bin/sh
+# Exercise the release boundary offline. The script puts this home's
+# .moon/bin first, so gh records arguments instead of contacting GitHub.
+set -eu
+cd "$(dirname "$0")/.."
+HOME=$(mktemp -d)
+export HOME
+trap 'rm -rf "$HOME"' EXIT
+mkdir -p "$HOME/.moon/bin"
+cat >"$HOME/.moon/bin/gh" <<'STUB'
+#!/bin/sh
+echo "$@" >>"$HOME/calls"
+case "$1 $2" in
+    "release view") test -f "$HOME/exists" ;;
+    "release create"|"release upload") test ! -f "$HOME/fail" ;;
+    "release edit") exit 0 ;;
+    *) exit 2 ;;
+esac
+STUB
+chmod +x "$HOME/.moon/bin/gh"
+
+dist=$HOME/dist
+mkdir "$dist"
+x86=dockhand-0.1.0-linux-x86_64.tar.gz
+arm=dockhand-0.1.0-linux-arm64.tar.gz
+echo x86 >"$dist/$x86"
+touch "$dist/stray.db"
+publish() {
+    packaging/release.sh publish v0.1.0 "$dist"
+}
+
+# A missing target must stop the upload before contacting GitHub.
+if publish 2>"$HOME/error"; then exit 1; fi
+grep -Fq "$arm" "$HOME/error"
+[ ! -f "$HOME/calls" ]
+
+echo arm >"$dist/$arm"
+publish
+grep -q '^release create v0.1.0 --verify-tag ' "$HOME/calls"
+grep -Fxq "release edit v0.1.0 --verify-tag --draft=false" "$HOME/calls"
+(cd "$dist" && sha256sum -c SHA256SUMS)
+[ "$(wc -l <"$dist/SHA256SUMS")" -eq 2 ]
+
+echo corrupt >>"$dist/$arm"
+if (cd "$dist" && sha256sum -c SHA256SUMS >/dev/null 2>&1); then exit 1; fi
+echo arm >"$dist/$arm"
+touch "$HOME/exists"
+publish
+grep -Fxq "release upload v0.1.0 --clobber -- $x86 $arm SHA256SUMS" "$HOME/calls"
+if grep -q stray "$HOME/calls"; then exit 1; fi
+
+touch "$HOME/fail"
+if publish; then exit 1; fi
