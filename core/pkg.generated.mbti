@@ -90,8 +90,6 @@ pub let user_verbs : ReadOnlyArray[(String, String)]
 
 pub fn valid_base(Int32) -> Bool
 
-pub fn valid_frame_size(Int32) -> Bool
-
 pub fn validate(Request) -> Answer?
 
 pub fn within_budget(Int32, Int32) -> Bool

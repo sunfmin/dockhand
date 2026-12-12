@@ -12,21 +12,15 @@ async fn Reservation::scan(
   r : Reservation,
   name : String,
   mode : String,
-) -> @core.Home {
+) -> (@core.Home, Int64) {
   let raw = r.system(name, "dev", extra=[home_script, mode])
-  let home : @core.Home = @json.from_json(@json.parse(raw))
+  let data = @json.parse(raw)
+  guard data is { "free": free, .. } else { fail("space") }
+  let home : @core.Home = @json.from_json(data)
   guard home.files >= 0L && home.bytes >= 0L && @core.checksum(home.hash) else {
     fail("scan")
   }
-  home
-}
-
-///|
-async fn open_parcel(path : String) -> @fs.File {
-  guard @fs.kind(path, follow_symlink=false) == Regular else {
-    fail("artifact")
-  }
-  @fs.open(path, mode=ReadOnly)
+  (home, @json.from_json(free))
 }
 
 ///|
@@ -75,33 +69,25 @@ async fn destination(
   m : @core.Manifest,
   fields : Map[String, Json],
 ) -> @core.Answer? {
-  if c.verb == "import" && r.phase == "prepared" {
-    let current = r.scan(c.name, "compare") catch {
-      _ =>
-        return Some(
-          move_error(
-            "Check destination ownership, permissions and links before resuming.",
-          ),
-        )
-    }
-    fields["before"] = Json::string(current.hash)
-    let free = r.system(c.name, "dev", extra=[
-      home_script,
-      "capacity",
-      (m.home.bytes - current.bytes).to_string(),
-    ])
-    if free != "enough" {
+  if r.phase == "prepared" && c.verb != "import" {
+    return Some(move_error("Finish import before comparison or activation."))
+  }
+  let (same, free) = r.scan(c.name, "compare") catch {
+    _ =>
+      return Some(
+        move_error(
+          "Check destination ownership, permissions and links before resuming.",
+        ),
+      )
+  }
+  if r.phase == "prepared" {
+    fields["before"] = Json::string(same.hash)
+    if free < m.home.bytes - same.bytes {
       return Some(
         move_error("Insufficient free space in the destination home."),
       )
     }
   } else {
-    if r.phase == "prepared" {
-      return Some(move_error("Finish import before comparison or activation."))
-    }
-    let same = r.scan(c.name, "compare") catch {
-      _ => return Some(move_error("Destination files or permissions differ."))
-    }
     let ready = dev.active == m.selection &&
       dev.desired == m.selection &&
       store.read(tx => selected(tx, dev.active)) == m.pins
@@ -194,8 +180,11 @@ async fn migrate(
   let input = if exporting && !exists {
     None
   } else {
+    guard exists && @fs.kind(path, follow_symlink=false) == Regular else {
+      return move_error("Missing or unsafe artifact. Check the transfer path.")
+    }
     Some(
-      open_parcel(path) catch {
+      @fs.open(path, mode=ReadOnly) catch {
         _ =>
           return move_error(
             "Missing or unsafe artifact. Check the transfer path.",
@@ -206,7 +195,7 @@ async fn migrate(
   defer (if input is Some(f) { f.close() })
   let observed = if exporting {
     Some(
-      r.scan(c.name, "scan") catch {
+      r.scan(c.name, "scan").0 catch {
         _ =>
           return move_error(
             "Unsafe or unreadable home data. Remove links, sockets and secrets from the transfer set.",
@@ -355,7 +344,7 @@ async fn migrate(
       store.write(dry_run=false, tx => record(tx, caller, request, effect))
       |> ignore
     } else {
-      guard r.scan(c.name, "compare") == m.home else { fail("readback") }
+      guard r.scan(c.name, "compare").0 == m.home else { fail("readback") }
       store.write(dry_run=false, finish_move) |> ignore
     }
     report(effect)

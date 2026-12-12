@@ -14,9 +14,8 @@ fn summary(request : @core.Request, plan : String?) -> Map[String, Json] {
   }
   if @core.validate(request) is None {
     match request {
-      Migrate(c) => fields["object"] = Json::string(c.name)
-      Dev(c) => fields["object"] = Json::string(c.name)
-      Account(c) => fields["object"] = Json::string(c.name)
+      Migrate({ name, .. }) | Dev({ name, .. }) | Account({ name, .. }) =>
+        fields["object"] = Json::string(name)
       Manage(change) => {
         fields["object"] = Json::string(change.host)
         fields["reason"] = Json::string(change.reason)

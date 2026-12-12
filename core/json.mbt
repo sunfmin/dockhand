@@ -17,24 +17,21 @@ fn fields(self : Request) -> Map[String, Json] {
 }
 
 ///|
+fn[T : ToJson] tagged(command : String, value : T) -> Map[String, Json] {
+  guard value.to_json() is Object(data) else {
+    abort("expected command object")
+  }
+  data["command"] = Json::string(command)
+  data
+}
+
+///|
 fn payload(self : Request) -> Map[String, Json] {
   match self {
     Environment(user~) =>
       { "command": "environment", "user": Json::string(user) }
-    Migrate(c) => {
-      guard ToJson::to_json(c) is Object(data) else {
-        abort("expected migration")
-      }
-      data["command"] = "migrate"
-      data
-    }
-    Dev(c) => {
-      guard ToJson::to_json(c) is Object(data) else {
-        abort("expected dev object")
-      }
-      data["command"] = "dev"
-      data
-    }
+    Migrate(c) => tagged("migrate", c)
+    Dev(c) => tagged("dev", c)
     Account(c) =>
       {
         "command": "user",

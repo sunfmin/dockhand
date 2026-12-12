@@ -755,7 +755,7 @@ test "home manifests reject unknown fields and invalid template revisions" {
   fields["extra"] = true
   assert_true((Some(c.manifest(valid)) catch { _ => None }) is None)
   for n in [-1, 0, 1500001] {
-    assert_false(@core.valid_frame_size(n))
+    assert_false(@core.within_budget(n, 1500000))
   }
-  assert_true(@core.valid_frame_size(1500000))
+  assert_true(@core.within_budget(1500000, 1500000))
 }

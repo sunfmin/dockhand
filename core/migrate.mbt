@@ -126,15 +126,6 @@ pub fn Migration::manifest(c : Migration, data : Json) -> Manifest raise {
 }
 
 ///|
-pub fn valid_frame_size(
-  n : Int32,
-) -> Bool where {
-  proof_ensure: result => result == (n > 0 && n <= 1500000),
-} {
-  n > 0 && n <= 1500000
-}
-
-///|
 pub fn Migration::recovery(c : Migration, fields : Map[String, Json]) -> Unit {
   if c.verb == "switch" {
     fields["undo"] = Json::string(c.line(verb="withdraw"))

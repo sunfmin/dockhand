@@ -116,8 +116,6 @@ let home_script : String =
   #|if op=='receive':
   #|    fcntl.flock(root,fcntl.LOCK_EX)
   #|    receive()
-  #|elif op=='capacity':
-  #|    print('enough' if shutil.disk_usage('.').free>=int(sys.argv[2]) else 'full')
   #|else:
   #|    walk('')
-  #|    if op!='send': print(json.dumps(dict(files=str(files),bytes=str(size),hash=digest.hexdigest())))
+  #|    if op!='send': print(json.dumps(dict(files=str(files),bytes=str(size),hash=digest.hexdigest(),free=str(shutil.disk_usage(".").free))))

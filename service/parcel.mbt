@@ -24,7 +24,7 @@ async fn parcel(
   let mut header = None
   while file.peek() is Some(_) {
     let prefix = file.read_exactly(4)
-    guard prefix is [i32be(n)] && @core.valid_frame_size(n) else {
+    guard prefix is [i32be(n)] && @core.within_budget(n, 1500000) else {
       fail("frame")
     }
     let token = file.read_exactly(n)
