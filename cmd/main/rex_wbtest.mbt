@@ -1,7 +1,13 @@
 ///|
 async fn rex_tools(root : String) -> Unit {
   let fake = @fs.read_text("tests/fake/rex")
-  for name in ["rex", "launchctl", "systemctl", "ps", "lsof"] {
+  let contents = root + "/Rex Server.rex/Contents"
+  @fs.mkdir(contents + "/MacOS", recursive=true)
+  @fs.write_text(contents + "/Info.plist", "sealed")
+  @fs.write_text(contents + "/MacOS/rex", fake, permission=0o700)
+  @fs.remove(root + "/rex")
+  @fs.symlink(root + "/rex", target=contents + "/MacOS/rex")
+  for name in ["codesign", "launchctl", "systemctl", "ps", "lsof"] {
     @fs.write_text(root + "/" + name, fake, permission=0o700)
   }
 }
@@ -306,5 +312,83 @@ async test "adding Rex to schema six preserves network transfer reservations" {
         ..
       },
     )
+  })
+}
+
+///|
+async test "Rex bypasses a broken flat copy and migrates only its exact legacy unit" {
+  rex_fixture((exe, root, env) => {
+    let preview = invoke(exe, env, ["rex", "install", "--dry-run"])
+    let hash = field(preview, "pin")
+    let bin = root + "/.local/share/dockhand/bin"
+    let flat = bin + "/rex-" + hash
+    let pin = flat + ".rex/Contents/MacOS/rex"
+    let unit = root + "/Library/LaunchAgents/org.dockhand.rex.plist"
+    @fs.mkdir(bin, recursive=true)
+    @fs.write_text(flat, @fs.read_text(root + "/rex"), permission=0o700)
+    let installed = apply_rex(exe, env, ["install"])
+    assert_eq(field(installed, "pin"), hash)
+    let plist = @fs.read_text(unit)
+    assert_true(plist.contains(pin))
+    assert_eq(@fs.read_binary(pin), @fs.read_binary(flat))
+    @fs.remove(flat + ".rex", recursive=true)
+    let legacy = plist.replace(old=pin, new=flat)
+    @fs.write_text(unit, legacy + " ")
+    invoke(exe, env, ["rex", "repair"], code=18) |> ignore
+    @fs.write_text(unit, legacy)
+    let source = root + "/Rex Server.rex/Contents/MacOS/rex"
+    let bytes = @fs.read_text(source)
+    @fs.write_text(source, bytes + "# changed")
+    invoke(exe, env, ["rex", "repair"], code=18) |> ignore
+    assert_eq(@fs.read_text(root + "/writes"), "start\n")
+    @fs.write_text(source, bytes)
+    apply_rex(exe, env, ["repair"]) |> ignore
+    assert_eq(@fs.read_text(unit), plist)
+    @fs.remove(root + "/Rex Server.rex", recursive=true)
+    assert_eq(field(apply_rex(exe, env, ["restart"]), "pin"), hash)
+  })
+}
+
+///|
+async test "Rex refuses broken seals escaping links and changed pins before stopping" {
+  rex_fixture((exe, root, env) => {
+    let source = root + "/Rex Server.rex/Contents"
+    let installed = apply_rex(exe, env, ["install"])
+    let bundle = root +
+      "/.local/share/dockhand/bin/rex-" +
+      field(installed, "pin") +
+      ".rex"
+    let contents = bundle + "/Contents"
+    let upgrade = ["rex", "upgrade"]
+    let plan = invoke(exe, env, upgrade)
+    @fs.write_text(source + "/Info.plist", "tampered")
+    let error = invoke(
+      exe,
+      env,
+      [..upgrade, "--confirm", field(plan, "plan_id")],
+      code=18,
+    )
+    assert_true(field(error, "error").contains("codesign"))
+    assert_false(error.stringify().contains("private"))
+    assert_false(error.stringify().contains(root))
+    @fs.write_text(source + "/Info.plist", "sealed")
+    @fs.symlink(source + "/.hidden", target=root + "/writes")
+    invoke(exe, env, upgrade, code=18) |> ignore
+    @fs.remove(source + "/.hidden")
+    @fs.rename(bundle, root + "/saved")
+    @fs.symlink(bundle, target=root + "/saved")
+    invoke(exe, env, ["rex", "restart"], code=18) |> ignore
+    @fs.remove(bundle)
+    @fs.rename(root + "/saved", bundle)
+    @fs.remove(contents + "/Info.plist")
+    invoke(exe, env, upgrade, code=18) |> ignore
+    @fs.write_text(contents + "/Info.plist", "sealed")
+    @fs.write_text(
+      contents + "/MacOS/rex",
+      "#!/bin/sh\ntouch \"$HOME/executed\"\n",
+    )
+    invoke(exe, env, ["rex", "restart"], code=18) |> ignore
+    assert_false(@fs.exists(root + "/executed"))
+    assert_eq(@fs.read_text(root + "/writes"), "start\n")
   })
 }

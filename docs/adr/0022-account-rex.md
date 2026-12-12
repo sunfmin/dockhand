@@ -6,7 +6,7 @@ Check Rex on preview, review and confirmation before reserving a UID or reopenin
 
 An administrator's Rex can resolve into a private home even through a link in Homebrew. A new UID may have no directory record yet. Search the clean account PATH in order and take the first trusted candidate. Require a root-owned regular file and real ancestor directories with mode 755 or 555 and no ACLs. Allow one root-owned absolute link in a protected directory. For resume also check execute access under the suspended UID.
 
-Verify the native architecture and the signed Rex Server identifier and team before running any candidate. These come from `codesign -dr -` on Rex Server. Copying just the binary out of its bundle failed signature verification because it lost its Info.plist. An administrator can install the intact bundle under /usr/local/libexec and link /usr/local/bin/rex to its Contents/MacOS/rex. Dockhand never installs it.
+Verify the native architecture and the signed Rex Server identifier and team before running any candidate. These come from `codesign -dr -` on Rex Server. Copying just the binary out of its bundle failed signature verification because it lost its Info.plist. An administrator can install the intact bundle under /usr/local/libexec and link /usr/local/bin/rex to its Contents/MacOS/rex. Dockhand never installs the shared copy. The private pin in ADR 0012 serves only its own account and cannot authorize activation.
 
 Check again at apply and launch the verified absolute path under the target UID. This keeps a different executable earlier on PATH from winning a second lookup. A protected installation may still change after confirmation. A late failure leaves the pending reservation for the same identity under ADR 0015.
 

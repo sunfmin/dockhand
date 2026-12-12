@@ -1,4 +1,24 @@
 {
+  "by": "truefit 0.1.46",
+  "cases": {
+    "no-autostart": "agree",
+    "private-start": "agree",
+    "regression-signed-pin": "agree",
+    "restore": "agree"
+  },
   "date": "2026-12-12",
+  "digest": "e4658ae6ef9363aa576c6f4dfb0c8d249c289c777c8ab37c8a60defe51069280",
+  "inputs": {
+    "service/manager.mbt": "263890a67fa1a95b55d16d715b5b521907496f5e7e7ab6856280207457883ac5",
+    "service/rex.mbt": "53d918f2bcd758447bccdf2477f489dfd7b99953a267e59f52ad5aaef5a9ca40",
+    "service/rex_manager.mbt": "95ec9f0268f9b6a3bdf45f822564e811551be6ad63a99696c6ccbc66def6d345",
+    "service/rex_observe.mbt": "caa7f2f969731758c9403e2f96d48a6a84d993b8e9006128dcf645d1810c8313",
+    "service/rex_pin.mbt": "4d3c0ccde3ad695c4c47eb01cee1b9fbcc25fa90985c7d4fde151d3f92b0340a",
+    "tests/contract_result.py": "eb0cc672e49760ea2cd80defd3e3bd0510c00029c69fd3ee0a26d9e6b1fb2757",
+    "tests/fake/rex": "ba058b6dd8c0b7070a7d327815be2aca321d0d98f89ae2f7bb4c90427b8acf52",
+    "tests/rex-contract": "c62135cbd702a62be79b5b4dfec5b9e0653f2d517c52483ea8f7a6e491c9362e",
+    "truefit.toml [[standin]]": "5b00fb4f45df2f2ccff323a37370a3e6ba4c618fb756b4c88289a58973312f0e"
+  },
+  "target": null,
   "version": "rex 1.0.1"
 }

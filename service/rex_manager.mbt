@@ -1,6 +1,6 @@
 ///|
 /// Pinned executables are immutable. A changed PATH cannot affect rollback.
-fn Manager::pin(self : Manager, hash : String) -> String raise {
+fn Manager::pin_base(self : Manager, hash : String) -> String raise {
   guard hash.length() == 64 &&
     hash.iter().all(c => c is ('0'..<='9' | 'a'..<='f')) else {
     fail("bad pin")
@@ -9,8 +9,17 @@ fn Manager::pin(self : Manager, hash : String) -> String raise {
 }
 
 ///|
-fn Manager::rex_unit(self : Manager, hash : String) -> String raise {
-  let exe = self.pin(hash)
+fn Manager::pin(self : Manager, hash : String) -> String raise {
+  self.pin_base(hash) + (if self.mac { ".rex" + REX_ENTRY } else { "" })
+}
+
+///|
+fn Manager::rex_unit(
+  self : Manager,
+  hash : String,
+  legacy~ : Bool = false,
+) -> String raise {
+  let exe = if legacy { self.pin_base(hash) } else { self.pin(hash) }
   if self.mac {
     (
       $|<?xml version="1.0" encoding="UTF-8"?>
@@ -44,37 +53,6 @@ async fn rex_version(path : String) -> String {
     fail("invalid version")
   }
   safe_rex_field(v)
-}
-
-///|
-async fn Manager::check_pin(self : Manager, hash : String) -> String {
-  let path = self.pin(hash)
-  guard @fs.kind(path, follow_symlink=false) == Regular &&
-    digest(@fs.read_binary(path)) == hash else {
-    fail("pin changed")
-  }
-  rex_version(path)
-}
-
-///|
-async fn Manager::stage_rex(
-  self : Manager,
-  hash : String,
-  source : String,
-  version : String,
-) -> Unit {
-  let path = self.pin(hash)
-  if !@fs.exists(path) {
-    let bytes = @fs.read_binary(source)
-    guard digest(bytes) == hash else { fail("changed candidate") }
-    @fs.mkdir(
-      self.home + "/.local/share/dockhand/bin",
-      recursive=true,
-      allow_existing=true,
-    )
-    atomic_file(path, bytes, 0o700)
-  }
-  guard self.check_pin(hash) == version else { fail("changed build") }
 }
 
 ///|
@@ -190,6 +168,7 @@ async fn Manager::rollback_rex(
     self.install_unit(None)
     self.ctl(["bootstrap", "gui/\{uid()}", self.desktop(before)])
   } else if pin != "" {
+    self.check_rex(self.pin(pin), pin) |> ignore
     self.install_unit(Some(self.rex_unit(pin)))
   } else {
     self.install_unit(None)

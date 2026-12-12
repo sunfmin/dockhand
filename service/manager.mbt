@@ -4,6 +4,7 @@ extern "c" fn uid() -> Int32 = "getuid"
 ///|
 priv struct Manager {
   mac : Bool
+  rex_cli : String
   home : String
   db : String
   dir : String
@@ -66,7 +67,7 @@ async fn manager(db : String, label~ : String = LABEL) -> Manager {
     }
   }
   let path = dir + "/" + label + (if mac { ".plist" } else { ".service" })
-  { mac, home, db, dir, label, path, }
+  { mac, home, db, dir, label, path, rex_cli: "rex", }
 }
 
 ///|
