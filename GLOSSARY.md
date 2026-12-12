@@ -23,3 +23,9 @@ Dockhand helps an operator check a development host or relay. It distinguishes w
 **Payload path** — The direct, UDP-forwarded or DERP transport observed carrying application bytes for a **directed flow** during a sampling interval.
 
 **VPN detour** — A physical route through a VPN endpoint on the way to the observed transport destination. It can occur on any **payload path**.
+
+**Enrollment** — The **serving machine** accepts responsibility for a set of duties on its own node. Discovering a peer says nothing about its enrollment.
+
+**Duty** — A managed function such as development, relay, proxy or Rex. Several duties can share a node.
+
+**Grant** — The authority associated with one operator credential on the **serving machine**. A remote grant identifies the calling node as well.

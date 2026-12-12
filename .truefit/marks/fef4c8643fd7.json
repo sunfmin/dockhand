@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Forwarding headers never grant authority.",
+  "source": "docs/adr/0005-enrollment.md:11"
+}

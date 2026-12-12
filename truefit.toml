@@ -92,3 +92,34 @@ name = "operator-access"
 says = "Every served command requires an operator credential and a role check on the decoded request."
 source = "docs/adr/0004-loopback-operators.md:3"
 check = ["test all served commands authenticate and enforce roles on decoded requests"]
+
+[[promise]]
+name = "local-enrollment"
+says = "Enrollment accepts only the current local node."
+source = "docs/adr/0005-enrollment.md:3"
+check = [
+  "test discovery grants no management and keeps equal names distinct",
+  "test grants restrict host duties and environment and revocation ends a pending plan",
+]
+
+[[promise]]
+name = "personal-environment"
+says = "A user sees only their own environment and Rex access."
+source = "docs/adr/0005-enrollment.md:5"
+check = ["test grants restrict host duties and environment and revocation ends a pending plan"]
+
+[[promise]]
+name = "socket-peer"
+says = "Forwarding headers never grant authority."
+source = "docs/adr/0005-enrollment.md:11"
+check = [
+  "contract tailscale",
+  "test a remote request needs the pinned socket peer and its own live bearer",
+  "test identity headers cannot replace peer checks and requests cannot run arbitrary commands",
+]
+
+[[promise]]
+name = "atomic-management-audit"
+says = "A management change and its audit evidence always commit together."
+source = "docs/adr/0005-enrollment.md:15"
+check = ["test enroll and undo compare revisions and expire on both transports"]
