@@ -388,3 +388,15 @@ name = "destination-acceptance"
 says = "Enable local environment grants only after matching the home, checking selected tools and observing a live login and authorized private Rex."
 source = "docs/adr/0020-home-migration.md:13"
 check = ["test migration binds a new identity and accepts only a verified login and private Rex before switching", "test a corrupt or conflicting move is refused and an interrupted import resumes without overwrites"]
+
+[[promise]]
+name = "local-observation-cannot-retire"
+says = "A successful local probe never approves retirement."
+source = "docs/adr/0021-legacy-handoff.md:3"
+check = ["test legacy inventory never approves retirement or initializes a store"]
+
+[[promise]]
+name = "stage-before-renewal"
+says = "Import only stages a binding with renewal disabled."
+source = "docs/adr/0021-legacy-handoff.md:7"
+check = ["test two schedulers follow managed UDP listeners and verify finite router leases"]

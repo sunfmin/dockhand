@@ -53,7 +53,7 @@ Read `dockhand relay --help` before handing off any listener. Install Dockhand a
 
 ## UDP mappings
 
-Start with `dockhand mapping --help`. The optional lease scheduler needs Python 3.9 or later with its standard library, `lsof`, and `route` on macOS or `ip` on Linux. The acting account must be able to inspect the daemon's IPv4 sockets. Retire any existing renewal job before authorizing handoff.
+Start with `dockhand mapping --help`. The optional lease scheduler needs Python 3.9 or later with its standard library, `lsof`, and `route` on macOS or `ip` on Linux. The acting account must be able to inspect the daemon's IPv4 sockets. Run `dockhand legacy` before takeover. Follow `dockhand mapping --help` to rehearse import, handoff and recovery. Preserve previous jobs until each replacement passes real-machine acceptance.
 
 ## Standard Mac accounts
 

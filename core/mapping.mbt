@@ -1,6 +1,9 @@
 ///|
 pub let mapping_verbs : ReadOnlyArray[(String, String)] = [
   ("inspect", "Read the live UDP binding and latest maintenance result."),
+  (
+    "import", "Stage the sole mapping observed under a previous job, without renewing.",
+  ),
   ("handoff", "Authorize the scheduler to maintain this binding."),
   ("release", "Stop renewal and let outstanding leases expire."),
 ]
@@ -39,4 +42,76 @@ pub fn mapping_port(port : String?, psid : String?) -> Int32 raise {
   }
   guard allowed_port(n, set) else { fail("invalid port") }
   n
+}
+
+///|
+/// Both endpoints must survive review. Even a matching old entry
+/// remains somebody else's until it expires.
+fn transferable(
+  absent : Bool,
+  vacant : Bool,
+  same : Bool,
+  ready : Bool,
+) -> Bool where {
+  proof_ensure: result => result == (absent && vacant && same && ready),
+} {
+  absent && vacant && same && ready
+}
+
+///|
+/// Project an observation into stable review evidence. Do not store
+/// gateway addresses, process IDs or a decreasing lease lifetime.
+pub fn import_binding(live : Json) -> Json? {
+  guard live
+    is {
+      "legacy": True,
+      "result": "observing",
+      "gateway_hash": String(hash),
+      "internal": inside,
+      "mappings": [
+        { "external": Number(p, ..), "lease": Number(seconds, ..), .. },
+      ],
+      ..
+    } &&
+    port_allowed(p.to_int(), true) &&
+    seconds > 0 else {
+    return None
+  }
+  Some({
+    "gateway_hash": Json::string(hash),
+    "internal": inside,
+    "external": ToJson::to_json(p.to_int()),
+  })
+}
+
+///|
+pub fn import_port(binding : Json) -> Int32 {
+  match binding {
+    { "external": Number(p, ..), .. } => p.to_int()
+    _ => -1
+  }
+}
+
+///|
+pub fn can_handoff(binding : Json, live : Json, ready : Bool) -> Bool {
+  guard live
+    is {
+      "gateway_hash": String(hash),
+      "internal": inside,
+      "target": target,
+      ..
+    } else {
+    return false
+  }
+  transferable(
+    live is { "legacy": False, .. },
+    live is { "result": "missing", "mappings": [], .. },
+    binding ==
+    {
+      "gateway_hash": Json::string(hash),
+      "internal": inside,
+      "external": target,
+    },
+    ready,
+  )
 }

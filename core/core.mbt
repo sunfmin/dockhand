@@ -8,6 +8,7 @@ pub let binary : String = "dockhand"
 pub(all) enum Request {
   /// `dockhand doctor`.
   Doctor
+  Legacy
   Report
   Inventory(host~ : String?)
   Environment(user~ : String)
@@ -213,7 +214,7 @@ pub fn Request::rule(self : Request) -> (Role, Bool) {
     | Rex(..)
     | Relay(..)
     | Service(..) => (Owner, true)
-    Mac(..) => (Owner, false)
+    Legacy | Mac(..) => (Owner, false)
     Migrate({ verb: "handoff" | "compare" | "verify", .. }) => (Owner, false)
     Migrate(_) => (Owner, true)
     Dev({ verb: "catalog" | "inspect", .. }) => (Owner, false)

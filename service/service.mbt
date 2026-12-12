@@ -77,6 +77,19 @@ async fn answered(
       }
       Mac(verb~, name~, confirm~, dry_run~) =>
         return mac(verb, name.unwrap_or(""), confirm, dry_run, caller, db)
+      Legacy => return legacy_check(db, version)
+      Mapping(verb="import", dry_run=true, ..) => {
+        guard @db.open_current(db, known=@core.migrations.length())
+          is Some(store) else {
+          return @core.Answer::refuse(
+            PlanChanged,
+            "Import requires a current account store.",
+            "Run dockhand legacy. Review scheduler installation or upgrade before import.",
+          )
+        }
+        defer store.close()
+        return mapping(store, caller, db, request)
+      }
       Report => return machine_report(caller, db, version)
       Doctor => return doctor()
       Diagnose(peer~, side~, relay_port~) =>
@@ -91,6 +104,7 @@ async fn answered(
       Mac(..)
       | Verify(..)
       | Restore(..)
+      | Legacy
       | Report
       | Doctor
       | Diagnose(..)

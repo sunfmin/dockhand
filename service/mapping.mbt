@@ -5,6 +5,7 @@ priv struct Lease {
   revision : Int64
   due : Int64
   failures : Int32
+  imported : Json
   last : Json
 }
 
@@ -12,7 +13,7 @@ priv struct Lease {
 fn lease(tx : @db.Tx, node : String) -> Lease raise {
   match
     tx.query(
-      "SELECT port,tag,revision,due,failures,last FROM udp_leases WHERE uid=? AND node=?",
+      "SELECT port,tag,revision,due,failures,last,imported FROM udp_leases WHERE uid=? AND node=?",
       [Int(uid()), Text(node)],
     ) {
     [r] =>
@@ -22,6 +23,7 @@ fn lease(tx : @db.Tx, node : String) -> Lease raise {
         revision: r.int64(2),
         due: r.int64(3),
         failures: r.int(4),
+        imported: @json.parse(r.text(6)),
         last: @json.parse(r.text(5)),
       }
     _ =>
@@ -31,6 +33,7 @@ fn lease(tx : @db.Tx, node : String) -> Lease raise {
         revision: 0L,
         due: 0L,
         failures: 0,
+        imported: Json::null(),
         last: Json::null(),
       }
   }
@@ -60,11 +63,15 @@ async fn mapping(
   guard request is Mapping(verb~, node~, port~, psid~, confirm~, dry_run~) else {
     abort("expected mapping")
   }
+  let m = manager(db)
+  let lock = if confirm is Some(_) { Some(account_lock(m.home)) } else { None }
+  defer (if lock is Some(f) { f.close() })
   let (before, cursor) = store.read(tx => (lease(tx, node), tx.cursor()))
   if verb == "inspect" {
     return report({
       "mapping": "inspect",
       "node": Json::string(node),
+      "imported": before.imported,
       "enabled": Json::boolean(before.port >= 0),
       "port": ToJson::to_json(before.port),
       "revision": ToJson::to_json(before.revision),
@@ -73,33 +80,82 @@ async fn mapping(
       "due": Json::number(before.due.to_double()),
       "last": before.last,
       "reachable": Json::null(),
-      "live": observe_mapping(store, manager(db), node, before, false),
+      "live": observe_mapping(store, m, node, before, false),
     })
   }
-  let target = if verb == "release" {
-    -1
-  } else {
-    @core.mapping_port(port, psid)
+  fn blocked(reason : String) {
+    @core.Answer::refuse(
+      PlanChanged,
+      reason,
+      "Run dockhand mapping inspect " +
+      node +
+      " and dockhand service status. Follow dockhand mapping --help before reviewing again.",
+    )
   }
-  let changed = target != before.port
+  let mut imported = before.imported
+  let target = match verb {
+    "release" => {
+      imported = Json::null()
+      -1
+    }
+    "import" => {
+      if imported is Null {
+        if before.port >= 0 {
+          return blocked("Renewal already enabled.")
+        }
+        let live = observe_mapping(store, m, node, before, false, redact=true)
+        guard @core.import_binding(live) is Some(binding) else {
+          return blocked(
+            "Need the previous job and one finite UDP mapping for this listener.",
+          )
+        }
+        imported = binding
+      }
+      before.port
+    }
+    _ if imported is Null => @core.mapping_port(port, psid)
+    _ => {
+      if port is Some(_) || psid is Some(_) {
+        return blocked("An import fixes the external port. Omit port and PSID.")
+      }
+      if before.port < 0 {
+        let unit = store.read(installed)
+        let ready = (unit.desired == "running" &&
+        unit.pending == "" &&
+        @fs.exists(m.path) &&
+        @fs.read_text(m.path) == m.unit(unit.build) &&
+        m.state() == "running") catch {
+          _ => false
+        }
+        let live = observe_mapping(store, m, node, before, false, redact=true)
+        if !@core.can_handoff(imported, live, ready) {
+          return blocked(
+            "Check scheduler, job absence, lease expiry, gateway and binding.",
+          )
+        }
+      }
+      @core.import_port(imported)
+    }
+  }
+  let changed = target != before.port || imported != before.imported
   let fields : Map[String, Json] = {
     "mapping": Json::string(verb),
+    "imported": imported,
     "node": Json::string(node),
     "port": ToJson::to_json(target),
     "revision": ToJson::to_json(before.revision),
     "changed": Json::boolean(changed),
   }
-  if changed {
+  if changed && verb == "import" {
+    fields["undo"] = [Json::string("dockhand mapping release " + node)]
+  } else if changed {
     fields["undo"] = Json::null()
-    fields["irreversible"] = "Router lease time and forwarded packets cannot be restored."
+    fields["irreversible"] = "Cleared import evidence, router lease time and forwarded packets cannot be restored."
   }
   let effect = Json::object(fields)
-  let lock = if confirm is Some(_) {
-    Some(account_lock(manager(db).home))
-  } else {
-    None
+  if dry_run {
+    return report(effect)
   }
-  defer (if lock is Some(f) { f.close() })
   let line = "dockhand mapping " +
     verb +
     " " +
@@ -123,10 +179,11 @@ async fn mapping(
       if changed {
         tx.execute(
           (
-            #|INSERT INTO udp_leases(uid,node,port,tag,revision) VALUES(?,?,?,lower(hex(randomblob(12))),1)
-            #|ON CONFLICT(uid,node) DO UPDATE SET port=excluded.port,revision=revision+1,due=0,failures=0
+            #|INSERT INTO udp_leases(uid,node,port,imported,tag,revision) VALUES(?,?,?,?,lower(hex(randomblob(12))),1)
+            #|ON CONFLICT(uid,node) DO UPDATE SET port=excluded.port,imported=excluded.imported,
+            #|revision=revision+1,due=0,failures=0,last='null'
           ),
-          [Int(uid()), Text(node), Int(target)],
+          [Int(uid()), Text(node), Int(target), Text(imported.stringify())],
         )
         tx.change(
           kind="mapping",

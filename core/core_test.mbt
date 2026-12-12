@@ -6,6 +6,9 @@ fn[T : ToJson + @json.FromJson] round_trip(value : T) -> T raise {
 
 ///|
 test "a request is its command under `command`" {
+  let inventory = @core.Request::Legacy
+  assert_eq(round_trip(inventory), inventory)
+  assert_eq(inventory.rule(), (Owner, false))
   let doctor = @core.Request::Doctor
   assert_eq(
     ToJson::to_json(doctor).stringify(),

@@ -387,7 +387,7 @@ async test "migration schema preserves existing accounts without claiming their 
     assert_true(
       answered(["--db", db, "db", "export"])
       is {
-        "version": 13,
+        "version": 14,
         "tables": {
           "accounts": [
             {

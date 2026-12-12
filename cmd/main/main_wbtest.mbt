@@ -665,6 +665,11 @@ async test "all served commands authenticate and enforce roles on decoded reques
         code == 0 ||
         code == 15 ||
         (
+          path == "/mapping/import" &&
+          code == 32 &&
+          fault_code(@json.parse(out)) == "plan_changed"
+        ) ||
+        (
           path.has_prefix("/relay-host/") &&
           code == 18 &&
           field(@json.parse(out), "error") ==
@@ -706,7 +711,7 @@ async test "all served commands authenticate and enforce roles on decoded reques
           )
         }
         assert_true(answer != out)
-      } else if path == "/report" {
+      } else if path is ("/report" | "/legacy") {
         assert_eq(status, code)
         assert_eq(
           report_without_clock(@json.parse(answer)),
@@ -733,7 +738,8 @@ async test "all served commands authenticate and enforce roles on decoded reques
         path.has_prefix("/migrate/") ||
         path.has_prefix("/user/") ||
         path
-        is ("/operator/issue"
+        is ("/legacy"
+        | "/operator/issue"
         | "/network/throughput"
         | "/operator/revoke"
         | "/enroll"
@@ -1234,7 +1240,7 @@ async test "concurrent first opens create one store and issue one credential" {
   assert_eq(field(first, "cursor"), "1")
   assert_false(first.stringify().contains("op_"))
   guard first is Object(fields) else { fail("no store") }
-  assert_eq(fields.get("version"), Some(13))
+  assert_eq(fields.get("version"), Some(14))
   let (code, answer) = ran(
     [..here, "operator", "issue", "--operator", "ops", "--role", "owner"],
   )
