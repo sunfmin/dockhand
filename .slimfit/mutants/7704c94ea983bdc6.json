@@ -1,0 +1,40 @@
+{
+  "tree": "907a68ddcd5049a904468f689e48b949875ab718+33cbf3ee466c677b",
+  "picker": "codex:01a268d6-2f31-7002-916e-787246f68027:default",
+  "author": "codex:04c96e92-ce4c-5524-b76b-3bbf7cfb2b4c:default",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/mapping.mbt:177:28: replace @fs.exists(m.path) && @fs.read_text(m.path) == m.unit(installed.build) with true in maintain [m-1174770cb2248494]",
+        "why": "The renewal fixture keeps the scheduler unit intact, leaving the refusal to renew after the unit goes missing or is replaced untested.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "core/user.mbt:100:35: replace c.verb == \"add\" with true in AccountCommand::recovery [m-9afe7d3ae6b30b16]",
+        "why": "The retirement preview checks that an irreversible explanation exists, so it could return the account-creation explanation without failing.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/lighthouse.mbt:106:30: replace site.provider != \"lighthouse\" with false in firewall [m-36e93e14686dca3b]",
+        "why": "The firewall preview fixture uses Lighthouse, leaving a VMISS preview free to report an unchecked rule instead of unknown policy.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "network/report.mbt:339:55: replace true with false in trial [m-3ba8de68ac5d7ffd]",
+        "why": "The replacement trials vary payload and attribution but omit duplicate JSON keys that could make the listener or target ambiguous.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "network/plan.mbt:196:8: replace t.at_ms > now with false in Entry::quality [m-089ee88a078d415f]",
+        "why": "The published fixtures add later payload samples but no later RTT probes, so post-publication probes could silently change the ranking reconstructed at publication.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 2735
+}

@@ -345,6 +345,14 @@ async test "migration and retirement preserve system Rex and DERP listener inten
       },
     )
     answered([..init, "--confirm", field(plan, "plan_id")]) |> ignore
+    let preview = answered([
+      "--db", db, "relay-host", "firewall", "41000", "--source", "11.0.0.3/32", "--dry-run",
+    ])
+    assert_true(
+      preview
+      is { "status": "unknown", "changed": False, "manual": String(help), .. } &&
+      help.contains("app.vmiss.com"),
+    )
     let retire = ["--db", db, "relay-host", "retire"]
     let result = answered(
       [..retire, "--confirm", field(answered(retire), "plan_id")],

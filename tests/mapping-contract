@@ -252,6 +252,9 @@ case "$*" in
 esac
 ''')
 assert cli('inspect','tailscale')['live']['result']=='verified'
+# Only the Darwin scheduler was installed. Linux can inspect but not renew.
+step(145000,'tailscale','wrong_unit')
+assert len(writes)==7
 change('release','tailscale')
 now=150000
 change('handoff','tailscale','--port','62271')

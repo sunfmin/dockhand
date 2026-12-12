@@ -147,7 +147,12 @@ fn switched_input() -> String {
 ///|
 async test "resume compares actual payload and VPN legs in each direction" {
   let exe = binary()
-  guard @json.parse(switched_input()) is Object(data) &&
+  // A loss after publication must not change the ranking used at publication.
+  let later = switched_input().replace(
+    old="\"rtt_ms\":24}",
+    new="\"rtt_ms\":24},{\"at_ms\":895000,\"rtt_ms\":-1}",
+  )
+  guard @json.parse(later) is Object(data) &&
     data.get("samples") is Some(Array(samples)) else {
     fail("fixture")
   }
@@ -188,6 +193,7 @@ async test "resume compares actual payload and VPN legs in each direction" {
     full
     is {
       "advertised": ["tokyo", "west"],
+      "evaluation": [_, { "name": "tokyo", "sent": 2, "lost": 0, .. }],
       "before": [{ "path": "west", .. }, { "path": "direct", .. }],
       "after": [
         { "path": "derp", "events": [{ "vpn": "detour", .. }], .. },
