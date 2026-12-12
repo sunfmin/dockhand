@@ -1,0 +1,10 @@
+{
+  "tree": "99d412b0e8872d3ee8427d0081d4108e49ba2a29+d1fba762150c532c",
+  "lines": 610,
+  "serves": "Maintain local UDP leases across listener and gateway changes",
+  "considered": "Reuse the Rex account lock, scheduler, approval transactions and failure streak. The diagnostic listing cannot verify ownership or perform a conditional renewal.",
+  "reviewer": "agy:b7fc0e04-d888-4676-bdbb-debf795fcdde:default",
+  "author": "codex:947d29f6-6ff4-52ec-b949-72700f45c6c0:default",
+  "cut": "core/mapping.mbt: delete single-use allowed_port and its tautological proof_ensure repeating the body verbatim by inlining the 3-line check into mapping_port; service/mapping.mbt: fold the redundant post-lock store.read(due_leases) into the immediately following store.read in maintain and hoist manager(db) out of the inner loop; service/gateway.mbt: drop the undocumented, unused out['binding'] assignments.",
+  "answer": "Hoisted the manager lookup, combined the post-lock reads and dropped binding. Kept the integer contract for moon prove and applied it to both computed and specified ports. The prover failed the implementation with the port set test omitted. Parsing optional decimal strings cannot carry that proof."
+}

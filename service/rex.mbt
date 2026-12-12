@@ -51,18 +51,7 @@ async fn rex(
   let m = manager(db, label=REX_LABEL) catch {
     _ => return rex_failed("Cannot locate the user manager.")
   }
-  let lock = if confirm is Some(_) {
-    let file = @fs.open(
-      m.home + "/.dockhand-rex.lock",
-      mode=ReadWrite,
-      create_mode=OpenOrCreate,
-      permission=0o600,
-    )
-    file.lock(Exclusive)
-    Some(file)
-  } else {
-    None
-  }
+  let lock = if confirm is Some(_) { Some(account_lock(m.home)) } else { None }
   defer (if lock is Some(f) { f.close() })
   let (old, cursor) = store.read(tx => (rex_intent(tx), tx.cursor()))
   let mut v = m.observe_rex() catch {

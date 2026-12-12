@@ -119,6 +119,7 @@ async fn local_tools(root : String) -> Unit {
   for
     name in [
       "rex", "tailscale", "optokens", "lsof", "upnpc", "sysctl", "conntrack", "iperf3",
+      "ip", "route",
     ] {
     @fs.write_text("\{root}/\{name}", script, permission=0o700)
   }

@@ -262,3 +262,21 @@ name = "relay-map"
 says = "The DERP map needs the reviewed pin and retained defaults."
 source = "docs/adr/0013-linux-relay.md:13"
 check = ["test the DERP map needs the reviewed pin and retained defaults"]
+
+[[promise]]
+name = "udp-handoff"
+says = "Only a confirmed handoff enables renewal."
+source = "docs/adr/0014-udp-leases.md:7"
+check = ["test only reviewed handoff enables lease maintenance", "test served mapping handoff binds the credential and revision", "test all served commands authenticate and enforce roles on decoded requests"]
+
+[[promise]]
+name = "udp-conflicts"
+says = "Never replace a conflicting entry."
+source = "docs/adr/0014-udp-leases.md:7"
+check = ["test two schedulers follow managed UDP listeners and verify finite router leases", "test MAP-E only accepts allocated UDP ports and owner requests round trip"]
+
+[[promise]]
+name = "udp-evidence"
+says = "A confirmed mapping never establishes reachability."
+source = "docs/adr/0014-udp-leases.md:15"
+check = ["test two schedulers follow managed UDP listeners and verify finite router leases"]

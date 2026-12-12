@@ -103,4 +103,12 @@ pub let migrations : Array[String] = [
     #|);
     #|INSERT INTO relay VALUES(1,0,'[]','');
   ),
+  (
+    #|CREATE TABLE udp_leases (
+    #| uid INTEGER NOT NULL, node TEXT NOT NULL, port INTEGER NOT NULL,
+    #| tag TEXT NOT NULL, revision INTEGER NOT NULL, due INTEGER NOT NULL DEFAULT 0,
+    #| failures INTEGER NOT NULL DEFAULT 0, last TEXT NOT NULL DEFAULT 'null',
+    #| PRIMARY KEY(uid,node)
+    #|);
+  ),
 ]
