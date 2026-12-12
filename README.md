@@ -54,3 +54,7 @@ Start with `dockhand mapping --help`. The optional lease scheduler needs Python 
 ## Standard Mac accounts
 
 Use `dockhand user --help` from a protected root installation with trusted system tools, externally authenticated SSH and Rex available to standard users. Removal requires suspension and retains the private home.
+
+## Development tools
+
+Run `dockhand dev --help` to compose versioned packages for an active standard Mac account. Install Python 3.9 or later and curl on the system path. Supply approved relocatable archives through the user's cache or a public HTTPS source.

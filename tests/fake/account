@@ -77,6 +77,17 @@ case "$tool" in
     target=${6#HOME=}
     [[ $3 == "#$(cat ".$target/owner")" && $7 == "USER=${target##*/}" ]] || exit 1
     [[ ${10} == DEV_PORT_BASE=* && ${11} == DEV_PORT_END=* ]] || exit 1
+    if [[ ${13} == python3 ]]; then
+      [[ ${14} == -I && ${15} == -S && ${16} == -c ]] || exit 1
+      # No real loopback probes. A file stands in for the account's listener.
+      script='import socket,os
+def connect(address,timeout):
+    assert address == ("127.0.0.1",int(os.environ["DEV_PORT_BASE"])+98)
+    return open("listener")
+socket.create_connection=connect
+'
+      exec /usr/bin/env -i HOME="$HOME$target" PATH="$HOME$target/bin:/usr/bin:/bin" "$7" "$8" "$9" "${10}" "${11}" python3 -I -S -c "$script${17}" "${@:18}"
+    fi
     [[ ${13} == /bin/bash && ${14} == -c ]] || exit 1
     [[ ${15} == *'rex server start --socket-mode 0600 --json'* ]] || exit 1
     /bin/mkdir -p ".$target/bin"

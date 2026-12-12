@@ -35,3 +35,9 @@ Dockhand helps an operator check a development host or relay. It distinguishes w
 **Patrol** — A recurring check of a **machine** and its current **view**. A missed patrol leaves a gap in the record.
 
 **Probe path** — The route reported for a reply to one probe. It is a **candidate path** for application traffic.
+
+**Tool pin** — An executable name and an exact version. A package supplies a pin for one machine.
+
+**Template revision** — An immutable named set of **tool pins**.
+
+**Selection** — The **template revisions** requested for one account and its choice of personal proxy for downloads.

@@ -592,7 +592,14 @@ async test "all served commands authenticate and enforce roles on decoded reques
         "/preflight" => ["preview", "--dry-run"]
         "/mapping/inspect" => ["tailscale"]
         p if p.has_prefix("/mapping/") => ["tailscale", "--dry-run"]
-        "/user/inspect" => ["sample"]
+        "/dev/define" => ["base@2", "--pin", "jq@1.7", "--dry-run"]
+        "/dev/source" =>
+          [
+            "jq@1.7", "--bytes", "5", "--sha256", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "--dry-run",
+          ]
+        "/dev/apply" => ["sample", "--template", "base@1", "--dry-run"]
+        "/dev/inspect" | "/user/inspect" => ["sample"]
         "/user/remove" => ["sample", "--keep-home", "--dry-run"]
         p if p.has_prefix("/user/") => ["sample", "--dry-run"]
         "/rex/ls" | "/rex/inspect" => []
@@ -631,7 +638,11 @@ async test "all served commands authenticate and enforce roles on decoded reques
         (code == 18 && path is ("/mac/check" | "/mac/profile" | "/mac/apply")) ||
         (
           code == 18 &&
-          (path.has_prefix("/rex/") || path.has_prefix("/user/")) &&
+          (
+            path.has_prefix("/rex/") ||
+            path.has_prefix("/user/") ||
+            path.has_prefix("/dev/")
+          ) &&
           fault_code(@json.parse(out)) == "job_failed"
         ) ||
         (
@@ -674,6 +685,7 @@ async test "all served commands authenticate and enforce roles on decoded reques
       if path.has_prefix("/mac/") ||
         path.has_prefix("/mapping/") ||
         path.has_prefix("/rex/") ||
+        path.has_prefix("/dev/") ||
         path.has_prefix("/user/") ||
         path
         is ("/operator/issue"
@@ -1177,7 +1189,7 @@ async test "concurrent first opens create one store and issue one credential" {
   assert_eq(field(first, "cursor"), "1")
   assert_false(first.stringify().contains("op_"))
   guard first is Object(fields) else { fail("no store") }
-  assert_eq(fields.get("version"), Some(10))
+  assert_eq(fields.get("version"), Some(11))
   let (code, answer) = ran(
     [..here, "operator", "issue", "--operator", "ops", "--role", "owner"],
   )

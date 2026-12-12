@@ -1,0 +1,18 @@
+#!/bin/bash
+set -eu
+[[ $1 == -q && $2 == -fsS && $3 == --max-time && $5 == --max-filesize && $7 == --proto && $8 == =https ]] || exit 1
+shift 8
+[[ -z ${HTTPS_PROXY-}${https_proxy-}${DOCKHAND_OPERATOR_TOKEN-} ]] || exit 1
+echo "$1" >> transfers
+if [[ $1 == --proxy ]]; then
+  [[ $2 == "http://127.0.0.1:$((DEV_PORT_BASE+98))" && -e listener ]] || exit 1
+  shift 2
+fi
+[[ $1 == -o && $3 == https://example.invalid/* ]] || exit 1
+if [[ -e interrupt ]]; then
+  echo ready > interrupted
+  sleep 1
+  exit 1
+fi
+if [[ -e fail ]]; then echo private-diagnostic >&2; exit 1; fi
+cp "${3##*/}" "$2"

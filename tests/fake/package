@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+"""Write a small relocatable package for the real installer."""
+import hashlib, io, json, pathlib, sys, tarfile
+
+home, name, version = sys.argv[1:]
+script = b'''#!/bin/sh
+test -z "$DOCKHAND_OPERATOR_TOKEN$HTTPS_PROXY$https_proxy" || exit 1
+case "$*" in
+  'login status') echo private-diagnostic >&2; test -e "$HOME/authenticated";;
+  '--version'|'version') echo "vVERSION";;
+  *) exit 1;;
+esac
+'''.replace(b'VERSION',version.encode())
+archive = pathlib.Path(home)/name
+with tarfile.open(archive,'w:gz') as tar:
+    info=tarfile.TarInfo('bin/'+name)
+    info.mode=0o755
+    info.size=len(script)
+    tar.addfile(info,io.BytesIO(script))
+data=archive.read_bytes()
+digest=hashlib.sha256(data).hexdigest()
+print(json.dumps(dict(sha256=digest,size=str(len(data)))))

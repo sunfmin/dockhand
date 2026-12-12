@@ -79,13 +79,9 @@ async fn Reservation::system(
 }
 
 ///|
-async fn account(
-  store : @db.Store,
-  caller : @core.Caller,
-  db : String,
-  c : @core.AccountCommand,
-) -> @core.Answer {
-  let lock = if c.confirm is Some(_) {
+/// Serialize account transitions with confirmed development changes.
+async fn users_lock(db : String, confirm : String?) -> @fs.File? {
+  if confirm is Some(_) {
     let f = @fs.open(
       @fs.realpath(db) + ".users.lock",
       mode=ReadWrite,
@@ -97,6 +93,16 @@ async fn account(
   } else {
     None
   }
+}
+
+///|
+async fn account(
+  store : @db.Store,
+  caller : @core.Caller,
+  db : String,
+  c : @core.AccountCommand,
+) -> @core.Answer {
+  let lock = users_lock(db, c.confirm)
   defer (if lock is Some(f) { f.close() })
   let (prior, cursor) = store.read(tx => (reservation(tx, c), tx.cursor()))
   guard prior is Some(r) else {

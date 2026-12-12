@@ -22,7 +22,11 @@ pub let binary : String
 
 pub fn canonical(String) -> String
 
+pub fn compose(Array[String]) -> Result[Array[String], String]
+
 pub fn derp_map(Route, @json.Json) -> String
+
+pub let dev_verbs : ReadOnlyArray[(String, String)]
 
 pub fn endpoint(String) -> String?
 
@@ -35,6 +39,8 @@ pub let mapping_verbs : ReadOnlyArray[(String, String)]
 pub fn may_stop(Bool, Bool, Bool) -> Bool
 
 pub let migrations : Array[String]
+
+pub fn observation(@json.Json, Array[Package]) -> Observation? raise
 
 pub fn[T : @json.FromJson] optional_from(@json.Json?, path? : @json.DecodeContext) -> T? raise @json.JsonDecodeError
 
@@ -75,6 +81,8 @@ pub let user_verbs : ReadOnlyArray[(String, String)]
 pub fn valid_base(Int32) -> Bool
 
 pub fn validate(Request) -> Answer?
+
+pub fn within_budget(Int32, Int32) -> Bool
 
 // Errors
 
@@ -142,6 +150,23 @@ pub(all) enum DbVerb {
   Export
 }
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct DevCommand {
+  verb : String
+  name : String
+  pins : FixedArray[String]
+  templates : FixedArray[String]
+  sha256 : String
+  bytes : Int32
+  url : String
+  cents : Int32
+  download : Int32
+  proxy : Bool
+  dry_run : Bool
+  confirm : String?
+}
+pub fn DevCommand::line(Self) -> String
+
 #derive(Eq, @debug.Debug)
 pub struct ExitCode {
   code : Int32
@@ -206,11 +231,29 @@ pub(all) struct Listed {
 pub impl @json.FromJson for Listed
 pub impl @json.ToJson for Listed
 
+#derive(@json.FromJson, @json.ToJson)
+pub struct Observation {
+  state : String
+  writable : Bool
+  proxy : String
+  rows : FixedArray[ToolState]
+}
+pub fn Observation::plan(Self, Array[Package], Int32) -> (@json.Json, Array[String], String) raise
+
 #derive(Eq, @debug.Debug)
 pub(all) enum OperatorVerb {
   Issue(operator~ : String, role~ : Role, contact~ : String, grant~ : Grant, dry_run~ : Bool)
   Revoke(operator~ : String, credential~ : String?, confirm~ : String?, dry_run~ : Bool)
   List(reveal~ : Bool)
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct Package {
+  pin : String
+  bytes : Int32
+  sha256 : String
+  url : String
+  cents : Int32
 }
 
 #derive(Eq, @debug.Debug)
@@ -267,6 +310,7 @@ pub(all) enum Request {
   Inventory(host~ : String?)
   Environment(user~ : String)
   Account(AccountCommand)
+  Dev(DevCommand)
   Manage(Change)
   Incidents(id~ : String?)
   Relay(verb~ : String, route~ : Route, confirm~ : String?, dry_run~ : Bool)
@@ -351,6 +395,13 @@ pub fn Route::line(Self, String) -> String
 pub fn Route::listen(Self) -> String
 pub fn Route::rules(Self) -> String
 
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct Selection {
+  templates : FixedArray[String]
+  proxy : Bool
+}
+pub fn Selection::apply_line(Self, String) -> String
+
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Snapshot {
   kind : String
@@ -359,6 +410,15 @@ pub(all) struct Snapshot {
   duties : String
   revision : Int64
   cursor : Int64
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub struct ToolState {
+  pin : String
+  step : String
+  observed : String
+  cached : Bool
+  login : String
 }
 
 // Type aliases

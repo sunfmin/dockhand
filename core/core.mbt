@@ -11,6 +11,7 @@ pub(all) enum Request {
   Inventory(host~ : String?)
   Environment(user~ : String)
   Account(AccountCommand)
+  Dev(DevCommand)
   Manage(Change)
   Incidents(id~ : String?)
   Relay(verb~ : String, route~ : Route, confirm~ : String?, dry_run~ : Bool)
@@ -205,6 +206,8 @@ pub fn Request::rule(self : Request) -> (Role, Bool) {
     | Relay(..)
     | Service(..) => (Owner, true)
     Mac(..) => (Owner, false)
+    Dev({ verb: "catalog" | "inspect", .. }) => (Owner, false)
+    Dev(_) => (Owner, true)
     Account({ verb: "inspect", .. }) => (Owner, false)
     Account(_) => (Owner, true)
     Manage(_) => (Admin, true)
@@ -732,6 +735,7 @@ pub fn Request::preview(self : Request) -> Bool {
     | Rex(dry_run~, ..)
     | Relay(dry_run~, ..)
     | Service(dry_run~, ..)
+    | Dev({ dry_run, .. })
     | Account({ dry_run, .. })
     | Manage({ dry_run, .. })
     | Preflight(dry_run~, ..)
@@ -807,6 +811,7 @@ pub fn validate(request : Request) -> Answer? {
       }
     }
     Account(c) => c.invalid()
+    Dev(c) => c.invalid()
     Manage(change) => change.invalid()
     Incidents(id=Some(id)) if !incident_id(id) =>
       Some(Answer::usage("Use an ID from dockhand incidents."))

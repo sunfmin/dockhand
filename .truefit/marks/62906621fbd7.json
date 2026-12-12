@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Never fall through to a direct download after a proxy failure.",
+  "source": "docs/adr/0016-development-tools.md:9"
+}

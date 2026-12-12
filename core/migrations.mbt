@@ -118,4 +118,16 @@ pub let migrations : Array[String] = [
     #|  pending TEXT NOT NULL, revision INTEGER NOT NULL
     #|);
   ),
+  (
+    #|CREATE TABLE templates (name TEXT PRIMARY KEY, pins TEXT NOT NULL);
+    #|INSERT INTO templates VALUES
+    #| ('base@1','["jq@1.7.1"]'),('agent@1','["jq@1.7.1","codex@0.80.0"]'),
+    #| ('web@1','["jq@1.7.1","node@22.14.0"]'),('go@1','["go@1.24.0"]'),
+    #| ('rust@1','["rustc@1.85.0","cargo@1.85.0"]'),('moonbit@1','["moon@0.1.20261207"]');
+    #|CREATE TABLE packages (pin TEXT PRIMARY KEY, spec TEXT NOT NULL);
+    #|CREATE TABLE development (
+    #| name TEXT PRIMARY KEY REFERENCES accounts(name), revision INTEGER NOT NULL,
+    #| desired TEXT NOT NULL, active TEXT NOT NULL, result TEXT NOT NULL
+    #|);
+  ),
 ]

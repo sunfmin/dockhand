@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Switch the current link only after all pins verify.",
+  "source": "docs/adr/0016-development-tools.md:13"
+}
