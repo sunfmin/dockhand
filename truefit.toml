@@ -6,3 +6,31 @@
 sources = ["docs/adr/*.md"]
 # moon test -v prints `[module] test <file>:<line> ("<name>") ok` for each test.
 tests = ". scripts/moon-path && moon test --target native -v 2>&1 | sed -n 's/.*(\"\\(.*\\)\") ok$/\\1/p'"
+
+[[promise]]
+name = "observed-payload"
+says = "Only positive application payload deltas establish a payload path."
+source = "docs/adr/0001-directed-path-evidence.md:5"
+check = [
+  "test probes and candidates alone never prove payload",
+  "test asymmetric Rex traffic stays separate from the system node and other sockets",
+  "test the timeline preserves a switch from UDP to DERP",
+]
+
+[[promise]]
+name = "vpn-legs"
+says = "Confirm a VPN detour only when both physical legs carry traffic through the specified VPN endpoint in the same event and interval."
+source = "docs/adr/0001-directed-path-evidence.md:7"
+check = [
+  "test a detour needs both directed legs through the same VPN endpoint",
+  "test mismatched legs and unrelated traffic cannot complete a detour",
+]
+
+[[promise]]
+name = "distinct-attempts"
+says = "Count each attempt only once across sources."
+source = "docs/adr/0001-directed-path-evidence.md:11"
+check = [
+  "test overlapping labels count once and failures stay out of latency",
+  "test overlapping probe and request views with different bounds count once",
+]
