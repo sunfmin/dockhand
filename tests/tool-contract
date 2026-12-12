@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Compare consumed fields or failure classes. Never print raw tool output."""
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+from contract_result import report
+
+program, case = sys.argv[1:]
+fake = Path(program).parent.name == "fake"
+env = dict(PATH=os.environ["PATH"], HOME=os.getcwd(), LC_ALL="C")
+fault = os.getenv("TRUEFIT_FAULT")
+
+
+def call(tool, *args, data=None):
+    if fake:
+        path = Path.cwd() / tool
+        path.symlink_to(program)
+    else:
+        path = {"df": "/bin/df", "sqlite3": "/usr/bin/sqlite3"}.get(tool, program)
+    return subprocess.run([path, *args], input=data, env=env, timeout=10,
+                          capture_output=True)
+
+
+def cloud():
+    home = Path("empty")
+    home.mkdir()
+    env["HOME"] = str(home.absolute())
+    if fake:
+        region, instance = "ap-test", "lhins-test"
+        env.update(TENCENTCLOUD_SECRET_ID="test", TENCENTCLOUD_SECRET_KEY="private")
+        if fault:
+            Path("offline").touch()
+    else:
+        region, instance = os.environ["DOCKHAND_TEST_REGION"], os.environ["DOCKHAND_TEST_INSTANCE"]
+        for key in ("TENCENTCLOUD_SECRET_ID", "TENCENTCLOUD_SECRET_KEY"):
+            env[key] = os.environ[key]
+    action = "DescribeInstances" if case == "instance" else "DescribeInstancesTrafficPackages"
+    result = call("tccli", "lighthouse", action, "--region", region,
+                  "--InstanceIds", json.dumps([instance]))
+    if result.returncode:
+        return "unavailable"
+    if case == "instance":
+        row, = json.loads(result.stdout)["InstanceSet"]
+        return row["InstanceId"] == instance and bool(row["PublicAddresses"])
+    return "available"
+
+
+def observe():
+    if case in ("instance", "traffic-denied"):
+        return cloud()
+    if case == "udp-busy":
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.bind(("127.0.0.1", 0))
+            if fault:
+                Path("busy").touch()
+            result = call("ss", "-Hanu", "sport", "=", ":" + str(sock.getsockname()[1]))
+            return result.returncode, bool(result.stdout.strip())
+    if case == "proxy-refused":
+        # A reserved, non-listening port. Never consult DNS or a live proxy.
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+            if fault:
+                env["DEV_PORT_BASE"] = str(port - 98)
+                Path("listener").touch()
+                Path("fail").touch()
+                Path("archive").write_bytes(b"test")
+            result = call("curl", "-q", "-fsS", "--max-time", "3", "--max-filesize", "4",
+                          "--proto", "=https", "--proxy", f"http://127.0.0.1:{port}",
+                          "-o", "out", "https://example.invalid/archive")
+            return bool(result.returncode), Path("out").exists()
+    if case == "agent-absent":
+        if fault:
+            Path("os").write_text("Darwin")
+        label = "org.dockhand.scheduler" if fake else f"org.dockhand.test.{os.getpid()}"
+        result = call("launchctl", "print", f"gui/{os.getuid()}/{label}")
+        return result.returncode, b"state = running" in result.stdout
+    if case in ("backend", "missing-key"):
+        data = b"{}" if case == "missing-key" else b'{"BackendState":"Running"}'
+        result = call("plutil", "-extract", "BackendState", "raw", "-o", "-", "-", data=data)
+        return bool(result.returncode), result.stdout.strip() == b"Running"
+    if case == "readonly-missing":
+        result = call("sqlite3", "-readonly", "absent.db", "SELECT 1")
+        return bool(result.returncode), Path("absent.db").exists()
+    if case == "disk":
+        result = call("df", "-Pk", "/")
+        row = result.stdout.splitlines()[-1].split()
+        return result.returncode, int(row[1]) > 0, int(row[3]) >= 0
+    if case == "sample":
+        result = call("hostvitals", "now", "--seconds", "1", "--top", "1")
+        data = json.loads(result.stdout)
+        host, rows = data["host"], data["processes"]
+        return (result.returncode, 0 <= host["cpu"]["idle_percent"] <= 100,
+                host["cpu"]["logical_cores"] > 0, host["load_average"][0] >= 0,
+                host["memory"]["total_bytes"] > 0, 0 <= host["memory"]["free_percent"] <= 100,
+                bool(rows) and all(isinstance(p["uid"], int) and isinstance(p["name"], str)
+                                   and p["resident_bytes"] >= 0 and
+                                   (p["cpu_percent"] is None or p["cpu_percent"] >= 0)
+                                   for p in rows))
+    raise ValueError()
+
+
+try:
+    expected = {
+        "instance": True, "traffic-denied": "unavailable", "udp-busy": (0, True),
+        "proxy-refused": (True, False), "agent-absent": (113, False),
+        "backend": (False, True), "missing-key": (True, False),
+        "readonly-missing": (True, False), "disk": (0, True, True),
+        "sample": (0, True, True, True, True, True, True),
+    }
+    report(observe(), expected[case])
+except Exception:
+    sys.exit("invalid observation")

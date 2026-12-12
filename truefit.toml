@@ -5,7 +5,7 @@
 [promises]
 sources = ["docs/adr/*.md"]
 # moon test -v prints `[module] test <file>:<line> ("<name>") ok` for each test.
-tests = ". scripts/moon-path && moon test --target native -v 2>&1 | sed -n 's/.*(\"\\(.*\\)\") ok$/\\1/p'"
+tests = "scripts/promise-tests"
 
 [[promise]]
 name = "observed-payload"
@@ -36,7 +36,7 @@ check = [
 ]
 
 [contract]
-standins = ["tests/fake/*"]
+standins = ["tests/fake/**/*"]
 
 [[standin]]
 name = "tailscale"
@@ -138,7 +138,7 @@ check = ["test local status projects metadata and counters without disclosing id
 name = "system-udp-listeners"
 says = "Keep the distinct unconnected UDP ports from successful probes only."
 source = "docs/adr/0006-network-observations.md:26"
-check = ["test system UDP combines only verified listeners from successful backend probes", "test a stalled daemon times out without losing independent readings"]
+check = ["contract lsof", "test system UDP combines only verified listeners from successful backend probes", "test a stalled daemon times out without losing independent readings"]
 
 [[promise]]
 name = "snapshot-uncertainty"
@@ -198,13 +198,13 @@ why_forever = true
 name = "local-authority"
 says = "The store owns the schedule and every approval."
 source = "docs/adr/0009-local-scheduler.md:3"
-check = ["test served service plans reject another credential and stale approval", "test concurrent boots isolate a third failure and reverify only an approved recovery"]
+check = ["contract manager", "test served service plans reject another credential and stale approval", "test concurrent boots isolate a third failure and reverify only an approved recovery"]
 
 [[promise]]
 name = "mac-preserve-access"
 says = "Setup never stops a daemon or takes over a remote session."
 source = "docs/adr/0010-mac-acceptance.md:7"
-check = ["test Hexnode bootstrap resumes without taking over remote access"]
+check = ["contract mac", "test Hexnode bootstrap resumes without taking over remote access"]
 
 [[promise]]
 name = "mac-live-grant"
@@ -309,6 +309,7 @@ check = [
   "test interrupted provisioning keeps the allocation and resumes only its own identity",
   "test migration binds a new identity and accepts only a verified login and private Rex before switching",
   "contract rex",
+  "contract account",
 ]
 
 [[promise]]
@@ -316,6 +317,7 @@ name = "account-process-list"
 says = "Accept decimal digits or the exact value `-2` in each UID column."
 source = "docs/adr/0015-standard-accounts.md:19"
 check = [
+  "contract account",
   "test user add dry-run checks both Mac UIDs and rejects incomplete process lists",
   "test retirement rechecks the suspended identity work and home and repairs after deletion",
 ]
@@ -330,13 +332,13 @@ check = ["test retirement rechecks the suspended identity work and home and repa
 name = "relay-onboarding"
 says = "A verified personal login alone establishes no UDP forwarding."
 source = "docs/adr/0016-relay-host.md:3"
-check = ["test Ubuntu and AlmaLinux resume personal login without implying UDP", "test relay host intent resumes across local and authenticated commands"]
+check = ["contract relay-host", "test Ubuntu and AlmaLinux resume personal login without implying UDP", "test relay host intent resumes across local and authenticated commands"]
 
 [[promise]]
 name = "relay-capacity"
 says = "Missing measurements stay unknown."
 source = "docs/adr/0016-relay-host.md:7"
-check = ["test Lighthouse capacity isolates optokens and preserves unknown readings"]
+check = ["contract lighthouse", "test Lighthouse capacity isolates optokens and preserves unknown readings"]
 
 [[promise]]
 name = "relay-firewall"
@@ -390,7 +392,7 @@ check = ["test development requests keep owner review and reject credentials or 
 name = "personal-proxy"
 says = "Never fall through to a direct download after a proxy failure."
 source = "docs/adr/0018-development-tools.md:9"
-check = ["test a personal proxy never falls through to direct and failed downloads resume from verified tools"]
+check = ["contract dev-curl", "test a personal proxy never falls through to direct and failed downloads resume from verified tools"]
 
 [[promise]]
 name = "development-activation"
@@ -408,7 +410,7 @@ check = ["test retirement rechecks the suspended identity work and home and repa
 name = "report-user-visibility"
 says = "Only an owner receives per-UID resource and installation rows."
 source = "docs/adr/0019-machine-report.md:13"
-check = ["test served report limits UID details to the owner and requires authentication", "test Linux report preserves network and recovery when an account read or process probe fails"]
+check = ["contract vitals", "test served report limits UID details to the owner and requires authentication", "test Linux report preserves network and recovery when an account read or process probe fails"]
 
 [[promise]]
 name = "portable-home"
@@ -433,3 +435,199 @@ name = "stage-before-renewal"
 says = "Import only stages a binding with renewal disabled."
 source = "docs/adr/0021-legacy-handoff.md:7"
 check = ["test two schedulers follow managed UDP listeners and verify finite router leases"]
+
+# The dispatchers below impersonate several executables. Name the tested
+# calls in the cases. A green case says nothing about the other branches.
+[[standin]]
+name = "account"
+run = ["tests/mac-contract", "tests/fake/account"]
+real = ["tests/mac-contract", "/bin/ps"]
+version = ["sw_vers", "-productVersion"]
+ready = ["sh", "-c", 'test "$(uname)" = Darwin']
+needs = "macOS ps, ls and readlink"
+faults = ["private-only"]
+
+[[standin.case]]
+name = "target-in-both-columns"
+args = ["ps-target"]
+
+[[standin.case]]
+name = "regression-nobody-and-target"
+args = ["ps-nobody"]
+ready = ["tests/mac-contract", "ready", "ps-nobody"]
+needs = "a visible -2 -2 ps row, alongside the caller"
+
+[[standin.case]]
+name = "target-effective-with-nobody"
+args = ["ps-effective"]
+ready = ["tests/mac-contract", "ready", "ps-effective"]
+needs = "a visible process with caller effective UID and real UID -2"
+
+[[standin.case]]
+name = "target-real-with-nobody"
+args = ["ps-real"]
+ready = ["tests/mac-contract", "ready", "ps-real"]
+needs = "a visible process with effective UID -2 and caller real UID"
+
+[[standin.case]]
+name = "regression-private-rex-missing-from-clean-path"
+args = ["private-rex"]
+fault = "private-only"
+ready = ["tests/mac-contract", "ready", "private-rex"]
+needs = "Rex in the caller's private home and no Rex on the clean account PATH"
+
+[[standin]]
+name = "lsof"
+run = ["tests/mac-contract", "tests/fake/local-tools"]
+real = ["tests/mac-contract", "/usr/sbin/lsof"]
+version = ["sw_vers", "-productVersion"]
+ready = ["sh", "-c", 'test "$(uname)" = Darwin']
+needs = "macOS lsof and permission to inspect one's own UDP socket"
+faults = ["partial-match"]
+
+[[standin.case]]
+name = "regression-one-loopback-listener"
+args = ["local-udp"]
+fault = "partial-match"
+
+[[standin.case]]
+name = "regression-one-system-backend"
+args = ["system-udp"]
+fault = "partial-match"
+ready = ["tests/mac-contract", "ready", "system-udp"]
+needs = "visible UDP listeners from exactly one of tailscaled and IPNExtension"
+
+[[standin]]
+name = "dev-curl"
+run = ["tests/tool-contract", "tests/fake/dev-curl"]
+real = ["tests/tool-contract", "curl"]
+version = ["curl", "--version"]
+faults = ["proxy-refused"]
+
+[[standin.case]]
+name = "no-output-on-proxy-refusal"
+args = ["proxy-refused"]
+fault = "proxy-refused"
+
+[[standin]]
+name = "mac"
+run = ["tests/tool-contract", "tests/fake/mac"]
+real = ["tests/tool-contract", "/usr/bin/plutil"]
+version = ["sw_vers", "-productVersion"]
+needs = "macOS plutil with raw JSON extraction"
+faults = ["missing-key"]
+
+[[standin.case]]
+name = "backend-state"
+args = ["backend"]
+
+[[standin.case]]
+name = "no-backend-state"
+args = ["missing-key"]
+fault = "missing-key"
+
+[[standin]]
+name = "manager"
+run = ["tests/tool-contract", "tests/fake/manager"]
+real = ["tests/tool-contract", "/bin/launchctl"]
+version = ["sw_vers", "-productVersion"]
+ready = ["sh", "-c", '/bin/launchctl print gui/$(id -u) >/dev/null 2>&1']
+needs = "a macOS GUI login for the calling UID"
+faults = ["absent"]
+
+[[standin.case]]
+name = "missing-gui-job"
+args = ["agent-absent"]
+fault = "absent"
+
+[[standin]]
+name = "vitals"
+run = ["tests/tool-contract", "tests/fake/vitals"]
+real = ["tests/tool-contract", "hostvitals"]
+version = ["hostvitals", "--version"]
+needs = "macOS hostvitals, df and sqlite3"
+faults = ["unreadable"]
+
+[[standin.case]]
+name = "host-and-process-fields"
+args = ["sample"]
+
+[[standin.case]]
+name = "disk-blocks"
+args = ["disk"]
+
+[[standin.case]]
+name = "missing-private-database"
+args = ["readonly-missing"]
+fault = "unreadable"
+
+[[standin]]
+name = "relay-host"
+run = ["tests/tool-contract", "tests/fake/relay-host"]
+real = ["tests/tool-contract", "ss"]
+version = ["ss", "-V"]
+ready = ["sh", "-c", 'test "$(uname)" = Linux && command -v ss']
+needs = "Linux iproute2 in the disposable relay lab of ADR 0013"
+faults = ["busy"]
+
+[[standin.case]]
+name = "bound-udp-port"
+args = ["udp-busy"]
+fault = "busy"
+
+[[standin]]
+name = "lighthouse"
+run = ["tests/tool-contract", "tests/fake/lighthouse"]
+real = ["tests/tool-contract", "tccli"]
+ready = ["sh", "-c", 'test -n "$DOCKHAND_TEST_REGION" && test -n "$DOCKHAND_TEST_INSTANCE" && test -n "$TENCENTCLOUD_SECRET_ID" && test -n "$TENCENTCLOUD_SECRET_KEY"']
+needs = "authorized read-only test tenant, DOCKHAND_TEST_REGION and DOCKHAND_TEST_INSTANCE with tccli credentials"
+faults = ["denied"]
+
+[[standin.case]]
+name = "describe-one-test-instance"
+args = ["instance"]
+
+[[standin.case]]
+name = "traffic-unavailable"
+args = ["traffic-denied"]
+fault = "denied"
+ready = ["sh", "-c", 'test "$DOCKHAND_TEST_TRAFFIC_DENIED" = 1']
+needs = "a test principal denied traffic package reads, DOCKHAND_TEST_TRAFFIC_DENIED=1"
+
+[[promise]]
+name = "probe-launch"
+says = "Serialize only the launch step so another probe cannot inherit the writer."
+source = "docs/adr/0006-network-observations.md:24"
+check = ["test a stalled daemon times out without losing independent readings"]
+
+[[promise]]
+name = "probe-streams"
+says = "Drain both streams and wait for each process concurrently within the existing deadlines."
+source = "docs/adr/0006-network-observations.md:24"
+check = ["test a probe drains both full pipes before its deadline", "test a stalled daemon times out without losing independent readings"]
+why = "One mutex covers pipe creation through spawn. After release each pipe has one reader and a separate buffer. Neither reader waits on the other or the child. The task group joins all three under one deadline, so completion order cannot change the result."
+why_forever = true
+
+[[promise]]
+name = "operator-installs-rex"
+says = "Dockhand never installs it."
+source = "docs/adr/0022-account-rex.md:9"
+check = ["contract account", "test activation requires trusted shared Rex before reserving a UID or creating a home"]
+
+[[promise]]
+name = "release-tag-proof"
+says = "Both publishers check the live tag, signer and age within the cut limit."
+source = "docs/adr/0023-release-acceptance.md:5"
+check = ["test test_publishers_require_current_signed_tag"]
+
+[[promise]]
+name = "release-personal-pairing"
+says = "Never automate personal pairing."
+source = "docs/adr/0023-release-acceptance.md:13"
+check = ["test test_unpaired_server_stops_trial", "test Rex hands login to the owner and repairs disabled networking"]
+
+[[promise]]
+name = "release-trial-retirement"
+says = "Retire only the new trial identities and discard their isolated state."
+source = "docs/adr/0023-release-acceptance.md:15"
+check = ["test test_trial_retirement_refuses_foreign_identity", "test test_cleanup_discards_only_the_reserved_workspace"]

@@ -31,7 +31,7 @@ Jobs need `/bin/sh` and `getconf` on PATH. SQLite is bundled. See the [agent ski
 
 ## Develop
 
-With the MoonBit toolchain pinned in [.moon-version](.moon-version), run `. scripts/moon-path && moon build --target native --release cmd/main`. Run `./gate.sh` for the landing checks. Read `tide-cli help all` before changing the CLI or upgrading the generated runtime. Factorium cuts releases automatically from `master`.
+With the MoonBit toolchain pinned in [.moon-version](.moon-version), run `. scripts/moon-path && moon build --target native --release cmd/main`. Run `./scripts/fast` with Python 3.11+. For real regressions follow ADR 0024. Read `tide-cli help all` before changing the CLI or upgrading the generated runtime. Factorium cuts releases automatically from `master`.
 
 ## Local scheduler
 

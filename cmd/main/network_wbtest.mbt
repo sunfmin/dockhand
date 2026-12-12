@@ -392,3 +392,29 @@ async test "a stalled daemon times out without losing independent readings" {
     msg=r.stdout_text(),
   )
 }
+
+///|
+/// More than a pipe buffer on either stream. Waiting before reading, or
+/// reading one stream through EOF before starting the other, would stall.
+async test "a probe drains both full pipes before its deadline" {
+  let root = @fs.tmpdir(prefix="dockhand-pipes-")
+  defer @fs.remove(root, recursive=true)
+  local_tools(root)
+  @fs.write_text(
+    "\{root}/tailscale",
+    (
+      #|#!/bin/sh
+      #|/usr/bin/head -c 262144 /dev/zero >&2
+      #|/usr/bin/head -c 262144 /dev/zero | /usr/bin/tr '\000' ' '
+      #|echo '{"BackendState":"Running","CurrentTailnet":{"StableID":"net"},"Self":{"ID":"first"},"Peer":{}}'
+    ),
+  )
+  let result = invoke(binary(), { "HOME": root, "PATH": root }, [
+    "network", "diagnose", "desk",
+  ])
+  assert_true(
+    result
+    is { "observations": { "hosts": [{ "tailscale": "running", .. }], .. }, .. },
+    msg=result.stringify(),
+  )
+}

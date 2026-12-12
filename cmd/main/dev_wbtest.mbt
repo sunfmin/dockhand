@@ -63,7 +63,7 @@ async fn archive(
   network~ : Bool = false,
 ) -> (String, String) {
   let p = @process.run(
-    "tests/fake/package",
+    "tests/make-package",
     [home, name, observed.unwrap_or(version)],
     stdout=Collect,
     stderr=Collect,

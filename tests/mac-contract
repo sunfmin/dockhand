@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Project macOS observations before anything reaches Truefit's records."""
+import os
+from pathlib import Path
+import re
+import shutil
+import socket
+import subprocess
+import sys
+from contract_result import report
+
+program, case = sys.argv[1:]
+ready = program == "ready"
+fake = not ready and Path(program).parent.name == "fake"
+uid = str(os.getuid())
+clean = "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin"
+
+
+def run(tool, *args):
+    if fake:
+        path = Path.cwd() / tool
+        if not path.exists():
+            path.symlink_to(program)
+    else:
+        path = program if Path(program).name == tool else shutil.which(tool, path=clean)
+    result = subprocess.run([path, *args], capture_output=True, timeout=5,
+                            env=dict(PATH=clean, HOME=os.getcwd(), LC_ALL="C"))
+    return result.returncode, result.stdout.decode(errors="replace")
+
+
+def processes():
+    pairs = {"ps-target": [uid, uid], "ps-nobody": ["-2", "-2"],
+             "ps-effective": [uid, "-2"], "ps-real": ["-2", uid]}
+    target = pairs[case]
+    if fake:
+        Path("work").write_text(f"0 0\n{uid} {uid}\n" + " ".join(target) + "\n")
+    code, out = run("ps", "-ax", "-o", "uid=,ruid=")
+    rows = [row.split() for row in out.splitlines()]
+    if ready:
+        sys.exit(0 if target in rows else 1)
+    valid = bool(rows) and all(len(row) == 2 and all(
+        re.fullmatch(r"[0-9]+|-2", value) for value in row) for row in rows)
+    return code, valid, [uid, uid] in rows, target in rows
+
+
+def private_rex():
+    # Compare what the invoking user can find with what is available to
+    # a new UID. Never execute a candidate or impersonate another user.
+    if fake:
+        Path("missing").touch()
+        admin = "/Users/admin/rex"
+        home = "/Users/admin/"
+    else:
+        admin = shutil.which("rex")
+        home = os.path.expanduser("~/")
+    if ready:
+        sys.exit(0 if admin and os.path.realpath(admin).startswith(home)
+                 and not shutil.which("rex", path=clean) else 1)
+    if not admin:
+        return "no caller Rex"
+    code, info = run("ls", "-ldnef", admin)
+    private = code == 0 and bool(info) and os.path.realpath(admin).startswith(home)
+    visible = any(run("ls", "-ldnef", directory + "/rex")[0] == 0
+                  for directory in clean.split(":"))
+    return private, visible
+
+
+def listeners():
+    names = ["tailscaled", "IPNExtension"]
+    scope = []
+    if case == "local-udp" and not fake:
+        # Same selection on a disposable socket. Restrict both names to
+        # this process even when another process uses the same interpreter.
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.bind(("127.0.0.1", 0))
+        scope = ["-p", str(os.getpid())]
+        code, name = run("ps", *scope, "-o", "ucomm=")
+        if code or not name.strip():
+            return "no process name"
+        names = [name.strip(), "noDockhand"]
+
+    def probe(*commands):
+        args = [arg for name in commands for arg in ("-c", name)]
+        code, out = run("lsof", "-nP", "-a", *scope, *args, "-iUDP", "-Fn")
+        listener = any(re.fullmatch(r"n[^>]+:([0-9]+)", row)
+                       and 0 < int(row.rsplit(":", 1)[1]) <= 65535
+                       for row in out.splitlines() if "->" not in row)
+        return code, listener
+
+    single = sorted(probe(name) for name in names)
+    if ready:
+        sys.exit(0 if sum(found for _, found in single) == 1 else 1)
+    return probe(*names), single
+
+
+if ready and sys.platform != "darwin":
+    sys.exit(1)
+if case.startswith("ps-"):
+    report(processes(), (0, True, True, True))
+elif case == "private-rex":
+    report(private_rex(), (True, False))
+elif case in ("local-udp", "system-udp"):
+    report(listeners(), ((1, True), [(0, True), (1, False)]))
+else:
+    sys.exit("unknown observation")
