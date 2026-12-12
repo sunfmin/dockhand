@@ -8,7 +8,7 @@ import sys
 from contract_result import report
 
 program, case = sys.argv[1:]
-node = dict(name='a', type='http', server='127.0.0.1', port='invalid' if os.getenv('TRUEFIT_FAULT')=='invalid-node-port' else 9999)
+node = dict(name='a', type='http', server='127.0.0.1', port=9999 if case=='valid' else 'invalid')
 cfg = {'port':30098,'external-controller':'127.0.0.1:30099','secret':'synthetic',
        'authentication':['holder:synthetic'],'allow-lan':False,'bind-address':'127.0.0.1',
        'proxies':[node],'proxy-groups':[dict(name='manual',type='select',proxies=['a'])],
