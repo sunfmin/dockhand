@@ -590,6 +590,8 @@ async test "all served commands authenticate and enforce roles on decoded reques
         "/verify" => [archive]
         "/restore" => [archive, "--host", "net-a/self", "--dry-run"]
         "/preflight" => ["preview", "--dry-run"]
+        "/mapping/inspect" => ["tailscale"]
+        p if p.has_prefix("/mapping/") => ["tailscale", "--dry-run"]
         "/user/inspect" => ["sample"]
         "/user/remove" => ["sample", "--keep-home", "--dry-run"]
         p if p.has_prefix("/user/") => ["sample", "--dry-run"]
@@ -670,6 +672,7 @@ async test "all served commands authenticate and enforce roles on decoded reques
         )
       }
       if path.has_prefix("/mac/") ||
+        path.has_prefix("/mapping/") ||
         path.has_prefix("/rex/") ||
         path.has_prefix("/user/") ||
         path
@@ -1174,7 +1177,7 @@ async test "concurrent first opens create one store and issue one credential" {
   assert_eq(field(first, "cursor"), "1")
   assert_false(first.stringify().contains("op_"))
   guard first is Object(fields) else { fail("no store") }
-  assert_eq(fields.get("version"), Some(9))
+  assert_eq(fields.get("version"), Some(10))
   let (code, answer) = ran(
     [..here, "operator", "issue", "--operator", "ops", "--role", "owner"],
   )

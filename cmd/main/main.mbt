@@ -13,6 +13,7 @@ enum Command {
   Environment
   Mac
   Network
+  Mapping
   User
   Rex
   Service
@@ -199,6 +200,7 @@ impl @help.Command for Command with fn help(self) {
       )
     Relay => relay_help()
     Mac => mac_help()
+    Mapping => mapping_help()
     User => user_help()
     Rex => rex_help()
     Service => service_help()
@@ -527,6 +529,7 @@ fn manual() -> @help.Help[Command] {
       Environment,
       Mac,
       Network,
+      Mapping,
       User,
       Rex,
       Service,
@@ -698,6 +701,20 @@ async fn main {
           Mac(
             verb=value(args, "verb"),
             name=given(args, "name"),
+            confirm=given(args, "confirm"),
+            dry_run=flag(args, "dry-run"),
+          ),
+          args,
+        ),
+      )
+    Run(Mapping, args) =>
+      finish(
+        carry(
+          Mapping(
+            verb=value(args, "verb"),
+            node=value(args, "node"),
+            port=given(args, "port"),
+            psid=given(args, "psid"),
             confirm=given(args, "confirm"),
             dry_run=flag(args, "dry-run"),
           ),
@@ -1199,6 +1216,43 @@ fn rex_help() -> @help.CommandHelp {
       ),
       @help.Arg::option("confirm", help="Reviewed plan ID."),
       @help.Arg::flag("dry-run", help="Preview without saving or applying."),
+    ],
+  )
+}
+
+///|
+fn mapping_help() -> @help.CommandHelp {
+  @help.CommandHelp::new(
+    "mapping",
+    group="Run by the operator",
+    text=(
+      #|Manage UDP leases on the local or serving machine. Owner only. Commands are synchronous. Use one store and scheduler per account. Start with dockhand mapping inspect tailscale or dockhand mapping inspect rex. Check dockhand service status. Install or upgrade the scheduler separately.
+      #|
+      #|After retiring the previous renewal job, try dockhand mapping handoff rex --dry-run. Omit --dry-run for plan, plan_id, plan_expires and confirm. Run the returned line on the same store with the same credential. If plan_changed review again. Handoff authorizes ongoing writes when the previous job is absent. Only a Dockhand-managed Rex server qualifies. Release with dockhand mapping release rex through the same review.
+      #|
+      #|The preview and result give {"mapping":"handoff","node":"rex","port":0,"revision":"0","changed":true,"undo":null,"irreversible":"…"}. Minus one disables renewal. Zero follows the IPv4 listener. A fixed external port follows internal changes after the previous lease expires. Use --psid only for a known 4:8:4 MAP-E allocation. Without a fixed port it selects the top allowed port. Release stops renewal. Router time and packets already forwarded cannot be restored. A repeated intent returns changed false.
+      #|
+      #|Inspect returns enabled, port, revision, cursor, due (Unix ms), failures, last (previous scheduler observation or null), reachable (always null) and live. Live reports pid, internal port, target external port, gateway, protocols, legacy job status and result. External and lease (seconds) describe a matching enabled target. Mappings lists all observed ports for this listener or null for incomplete enumeration. Scheduler events replace the gateway address with gateway_hash. Use changes --kind lease --since CURSOR to follow attempts. Check both ends with network replay after repair. An advertised port or mapping alone cannot establish reachability.
+      #|
+      #|For unavailable check Python 3.9 or later, route on macOS or ip on Linux, lsof and daemon visibility. For wrong_unit verify the installed scheduler uses this store. Missing means the router returned no entry for the queried external port. Verified means read back with the expected owner and a finite lease. For observing check the previous manager job. For conflict wait for expiry or choose another port. Only UPnP with verified finite leases supports maintenance. NAT-PMP and PCP probes are read-only.
+    ),
+    args=[
+      @help.Arg::positional(
+        "verb",
+        help="Mapping operation.",
+        values=@core.mapping_verbs.iter().collect(),
+      ),
+      @help.Arg::positional("node", help="tailscale or rex."),
+      @help.Arg::option(
+        "port",
+        help="Handoff only. auto or an external UDP port from 1024 to 65535.",
+      ),
+      @help.Arg::option(
+        "psid",
+        help="Handoff only. Decimal MAP-E port set ID from 0 to 255.",
+      ),
+      @help.Arg::option("confirm", help="Reviewed plan ID."),
+      @help.Arg::flag("dry-run", help="Preview without changing intent."),
     ],
   )
 }
