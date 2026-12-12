@@ -11,6 +11,7 @@ enum Command {
   Enroll
   Unenroll
   Environment
+  Mac
   Network
   Service
   Incidents
@@ -193,6 +194,7 @@ impl @help.Command for Command with fn help(self) {
           #|Answers {"incidents":[{"id":"1","object":"rex","action":"status","opened":100,"resolved":null,"job":"3","reason":"timeout"}],"cursor":"4"}. Times are Unix ms. A null resolution means paused. Follow with changes --kind incident --since 4 --follow. After cursor_expired read incidents again.
         ),
       )
+    Mac => mac_help()
     Service => service_help()
     Changes =>
       @help.CommandHelp::new(
@@ -517,6 +519,7 @@ fn manual() -> @help.Help[Command] {
       Enroll,
       Unenroll,
       Environment,
+      Mac,
       Network,
       Service,
       Incidents,
@@ -656,6 +659,18 @@ async fn main {
           )
       }
     Run(Incidents, args) => finish(carry(Incidents(id=None), args))
+    Run(Mac, args) =>
+      finish(
+        carry(
+          Mac(
+            verb=value(args, "verb"),
+            name=given(args, "name"),
+            confirm=given(args, "confirm"),
+            dry_run=flag(args, "dry-run"),
+          ),
+          args,
+        ),
+      )
     Run(Service, args) if value(args, "verb") == "run" &&
       value(args, "server") != "" =>
       finish(

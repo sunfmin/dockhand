@@ -1,0 +1,9 @@
+{
+  "tree": "d4100792c02b6d5f5d7d6565674935c530e63563+d1fba762150c532c",
+  "lines": 537,
+  "serves": "Resumable Hexnode bootstrap and Mac acceptance",
+  "considered": "Use one script for preinstall and installed steps. Reuse the existing SQLite owner review, launchd status, system discovery and Rex health probes. Avoid a second installer, credential path or state file.",
+  "reviewer": "agy:50febc41-e70c-4caf-bb5a-2a548b51b284:default",
+  "author": "codex:030f865f-644a-58ae-8943-380e70593098:default",
+  "as_is": "One Bash script serves bootstrap, check, and apply with daemon_program shared into profile/TCC verification, Manager::state is extracted to launchd_agent for reuse alongside existing reviewed/inspect_local/tailscale_status/discovery/health helpers, and the remaining lines are required CLI/transport wiring, strict validation, distinct macOS checks/repairs, and the .mobileconfig XML template."
+}

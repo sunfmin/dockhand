@@ -13,7 +13,8 @@ async fn inspect_local(
   args : Array[String],
 ) -> Result[String, String] {
   let env = @env.get_env_vars()
-  let deadline = if program is ("upnpc" | "iperf3") || args is ["ping", ..] {
+  let deadline = if program is ("upnpc" | "/bin/bash" | "iperf3") ||
+    args is ["ping", ..] {
     READ_MS
   } else {
     PROBE_MS

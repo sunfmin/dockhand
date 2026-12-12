@@ -34,3 +34,7 @@ With the MoonBit toolchain pinned in [.moon-version](.moon-version), run `. scri
 ## Local scheduler
 
 Run `dockhand service --help` before installing the optional per-user scheduler. It requires a launchd GUI session on macOS or a systemd user manager on Linux. For unattended Linux boots use an account whose manager already starts at boot. The scheduler runs independently of `dockhand serve`.
+
+## Mac setup
+
+See `dockhand mac --help` for the standalone Hexnode bootstrap, installed repairs and permission checks. Use an approved open source Tailscale system daemon and keep console access during setup.

@@ -229,6 +229,7 @@ pub(all) enum Request {
   Environment(user~ : String)
   Manage(Change)
   Incidents(id~ : String?)
+  Mac(verb~ : String, name~ : String?, confirm~ : String?, dry_run~ : Bool)
   Service(verb~ : String, id~ : String?, confirm~ : String?, dry_run~ : Bool)
   History(History)
   Throughput(node~ : String, key~ : String, confirm~ : String?, dry_run~ : Bool)
