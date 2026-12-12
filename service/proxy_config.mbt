@@ -5,7 +5,11 @@ let proxy_config : String =
   #|def subscription():
   #|    url = capture('optokens','get','dockhand','--field','MIHOMO_SUBSCRIPTION',timeout=25).strip()
   #|    require(urllib.parse.urlsplit(url).scheme == 'https')
-  #|    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+  #|    class SecureRedirect(urllib.request.HTTPRedirectHandler):
+  #|        def redirect_request(self,req,fp,code,msg,headers,newurl):
+  #|            require(newurl.startswith('https://'))
+  #|            return super().redirect_request(req,fp,code,msg,headers,newurl)
+  #|    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}),SecureRedirect)
   #|    with opener.open(urllib.request.Request(url,headers={'User-Agent':'mihomo'}),timeout=12) as response:
   #|        require(response.geturl().startswith('https://'))
   #|        raw = response.read(2097153)

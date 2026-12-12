@@ -5,7 +5,7 @@ extern "C" fn exec_proxy(script : Bytes, args : Bytes) -> Unit = "dockhand_proxy
 ///|
 fn proxy_script() -> String {
   let boot = Json::string(proxy_boundary + "\n" + proxy_boot).stringify()
-  [proxy_boundary, "boot = " + boot, proxy_config, proxy_manager, proxy_cli].join(
+  [proxy_boundary, "boot = " + boot, proxy_config, proxy_manager, proxy_admin, proxy_cli].join(
     "\n",
   )
 }

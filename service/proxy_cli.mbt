@@ -13,6 +13,8 @@ let proxy_cli : String =
   #|
   #|def command(args):
   #|    global fix
+  #|    if args == ['status','--all']:
+  #|        return summary()
   #|    identity()
   #|    require(root.resolve()==root and private.resolve()==private)
   #|    if args == ['status'] and not private.exists():

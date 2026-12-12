@@ -3,7 +3,7 @@ let proxy_boundary : String =
   #|import base64, fcntl, hashlib, http.client, json, os, plistlib, pwd, re, socket
   #|import stat, subprocess, sys, tempfile, time
   #|from pathlib import Path
-  #|home = Path(os.environ['HOME'])
+  #|home = Path(os.environ.get('HOME','/'))
   #|root = home/'.dockhand'
   #|private = root/'proxy'
   #|active, pending = private/'active', private/'pending'
@@ -72,13 +72,13 @@ let proxy_boundary : String =
   #|    path_ok(path)
   #|    return read(path)
   #|
-  #|def owner(number):
+  #|def owner(number,who=uid):
   #|    lines = capture('lsof','-nP','-a','-iTCP:'+str(number),'-sTCP:LISTEN','-Fpun',
   #|                    codes=(0,1)).splitlines()
   #|    if not lines:
   #|        return None
   #|    pid, = [int(s[1:]) for s in lines if s.startswith('p')]
-  #|    require([s for s in lines if s.startswith('u')] == ['u'+str(uid)])
+  #|    require([s for s in lines if s.startswith('u')] == ['u'+str(who)])
   #|    require([s for s in lines if s.startswith('n')] == ['n'+host+':'+str(number)])
   #|    return pid
   #|
@@ -89,9 +89,9 @@ let proxy_boundary : String =
   #|            s.bind((host,number))
   #|            s.listen()
   #|
-  #|def job(name):
+  #|def job(name,who=uid):
   #|    jobs = []
-  #|    for kind in (domain,'gui/'+str(uid)):
+  #|    for kind in ('user/'+str(who),'gui/'+str(who)):
   #|        p = subprocess.run(['launchctl','print',kind+'/'+name], env=clean,
   #|                           timeout=4, capture_output=True)
   #|        if p.returncode == 0:
