@@ -14,11 +14,19 @@ from http.server import BaseHTTPRequestHandler
 class LocalStatus(BaseHTTPRequestHandler):
     """Isolate daemon failures while exercising the installed CLI itself."""
 
+    def do_POST(self):
+        if case == "ping" and self.path.split("?")[0] == "/localapi/v0/ping":
+            self.send_response_only(200)
+            self.end_headers()
+            self.wfile.write(b'{"NodeName":"desk","NodeIP":"100.64.0.2",'
+                             b'"DERPRegionID":1,"DERPRegionCode":"test","LatencySeconds":0.060}')
+
     def do_GET(self):
         if self.path != "/localapi/v0/status":
             self.send_error(404)
             return
         code, body = {
+            "ping": (200, b'{"BackendState":"Running","Self":{"ID":"self"}}'),
             "logged-out": (200, b'{"BackendState":"NeedsLogin"}'),
             "denied": (403, b"access denied"),
             "unavailable": (500, b"unavailable"),
@@ -31,18 +39,23 @@ class LocalStatus(BaseHTTPRequestHandler):
 
 def run():
     args = ["status", "--json"]
-    if case in ("running", "whois") or "TRUEFIT_FAULT" in os.environ:
+    if case in ("running", "whois") or (case != "ping" and "TRUEFIT_FAULT" in os.environ):
         return subprocess.run([program, *args], capture_output=True, timeout=10)
     with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
         path = tmp + "/daemon"
+        if case == "ping":
+            args = ["ping", "--c=1", "--until-direct=false", "--timeout=1s", "100.64.0.2"]
+            open(tmp + "/relay", "w").close()
         with socketserver.UnixStreamServer(path, LocalStatus) as server:
-            server.timeout = 10
-            threading.Thread(target=server.handle_request, daemon=True).start()
+            threading.Thread(target=server.serve_forever, daemon=True).start()
             return subprocess.run([program, "--socket=" + path, *args],
+                                  env={**os.environ, "HOME": tmp},
                                   capture_output=True, timeout=10)
 
 
 def shape(result):
+    if case == "ping":
+        return "derp" if result.stdout.endswith(b" via DERP(test) in 60ms\n") else "invalid"
     if result.returncode:
         error = result.stderr.lower()
         return "denied" if b"access denied" in error or b"permission denied" in error else "unavailable"

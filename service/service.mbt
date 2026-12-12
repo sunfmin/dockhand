@@ -78,7 +78,7 @@ async fn answered(
         return mac(verb, name.unwrap_or(""), confirm, dry_run, caller, db)
       Doctor => return doctor()
       Diagnose(peer~, side~, relay_port~) =>
-        return @network.diagnose(observe(peer, side, relay_port))
+        return @network.diagnose(collect_host(peer, side, relay_port).0)
       Replay(observations~) => return @network.replay(observations)
       _ => ()
     }
@@ -87,6 +87,9 @@ async fn answered(
     match request {
       Mac(..) | Verify(..) | Restore(..) | Doctor | Diagnose(..) | Replay(..) =>
         abort("handled before opening the store")
+      Throughput(node~, key~, confirm~, dry_run~) =>
+        throughput(store, caller, node, key, confirm, dry_run)
+      History(q) => store.read(tx => measurements(tx, q))
       Incidents(id~) => store.read(tx => history(tx, id))
       Service(verb="check", id=Some(object), ..) =>
         report({

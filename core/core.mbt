@@ -14,6 +14,8 @@ pub(all) enum Request {
   Incidents(id~ : String?)
   Mac(verb~ : String, name~ : String?, confirm~ : String?, dry_run~ : Bool)
   Service(verb~ : String, id~ : String?, confirm~ : String?, dry_run~ : Bool)
+  History(History)
+  Throughput(node~ : String, key~ : String, confirm~ : String?, dry_run~ : Bool)
   Diagnose(peer~ : String, side~ : String, relay_port~ : Int32?)
   Replay(observations~ : String)
   /// `dockhand changes [--since <cursor>] [--follow]`: a stream, whose
@@ -174,10 +176,14 @@ pub fn Role::parse(code : String) -> Role? {
 /// them does not compile. Revealing personal fields takes `Owner`.
 pub fn Request::rule(self : Request) -> (Role, Bool) {
   match self {
-    Doctor | Diagnose(..) | Replay(..) | Inventory(..) | Changes(..) =>
-      (Viewer, false)
+    Doctor
+    | History(_)
+    | Diagnose(..)
+    | Replay(..)
+    | Inventory(..)
+    | Changes(..) => (Viewer, false)
     Incidents(..) | Service(verb="status" | "check", ..) => (Viewer, false)
-    Mac(verb="apply", ..) | Service(..) => (Owner, true)
+    Mac(verb="apply", ..) | Throughput(..) | Service(..) => (Owner, true)
     Mac(..) => (Owner, false)
     Manage(_) => (Admin, true)
     Environment(..) => (User, false)
@@ -697,7 +703,8 @@ pub fn Answer::exit_code(
 /// A preview never appends an audit row or starts a runner.
 pub fn Request::preview(self : Request) -> Bool {
   match self {
-    Restore(dry_run~, ..)
+    Throughput(dry_run~, ..)
+    | Restore(dry_run~, ..)
     | Mac(dry_run~, ..)
     | Service(dry_run~, ..)
     | Manage({ dry_run, .. })
@@ -775,6 +782,20 @@ pub fn validate(request : Request) -> Answer? {
       Some(
         Answer::usage(
           "Check --host, --duties and --peer in dockhand operator --help. Keep secrets out of contact.",
+        ),
+      )
+    Throughput(node~, key~, confirm~, dry_run~) if !valid_host(node) ||
+      !identifier(key) ||
+      (dry_run && confirm is Some(_)) =>
+      Some(
+        Answer::usage(
+          "Use network throughput tailnet/node --key ID and choose either --dry-run or --confirm.",
+        ),
+      )
+    History(q) if !q.valid() =>
+      Some(
+        Answer::usage(
+          "Use network history with a node or all, a valid path and increasing Unix ms bounds. Align hourly windows to UTC hours.",
         ),
       )
     Diagnose(peer~, side~, relay_port~) if peer.trim().is_empty() ||

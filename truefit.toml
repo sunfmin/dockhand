@@ -55,6 +55,10 @@ name = "whois-stable-id"
 args = ["whois"]
 
 [[standin.case]]
+name = "single-relayed-ping"
+args = ["ping"]
+
+[[standin.case]]
 name = "needs-login"
 args = ["logged-out"]
 fault = "logged-out"
@@ -201,3 +205,15 @@ name = "mac-live-grant"
 says = "Only a matching live grant satisfies Full Disk Access."
 source = "docs/adr/0010-mac-acceptance.md:13"
 check = ["test Mac acceptance requires live screen grants and the current daemon requirement"]
+
+[[promise]]
+name = "observed-history"
+says = "Only observed samples contribute to hourly totals."
+source = "docs/adr/0011-local-network-history.md:3"
+check = ["test patrol samples current minutes and probe windows once across boots and thirty days", "test an empty history has no loss, latency or throughput denominator"]
+
+[[promise]]
+name = "bounded-throughput"
+says = "Only a confirmed owner request can start a throughput test."
+source = "docs/adr/0011-local-network-history.md:9"
+check = ["test only a confirmed throughput request spends the local budget once", "test all served commands authenticate and enforce roles on decoded requests", "test an interrupted transfer keeps the key and excludes a competing confirmation"]

@@ -34,3 +34,35 @@ test "replay joins reverse counters and compares Rex listeners on the same side 
   let extra = data.replace_all(old="\"tx_bytes\":8", new="\"private\":8")
   assert_eq(@network.replay(extra).exit_code().get(), 35)
 }
+
+///|
+test "only timed out sends count as loss and a submillisecond reply still counts" {
+  for
+    result in [
+      Err("denied"),
+      Ok("invalid"),
+      Ok("pong from a via DERP(test) in -1ms"),
+    ] {
+    let r = @network.probe("net/n", result)
+    assert_true(r.rtt_ms is None && r.state != "lost")
+  }
+  let reply = @network.probe(
+    "net/n",
+    Ok("pong from a via peer-relay(test) in 0s"),
+  )
+  assert_eq((reply.path, reply.rtt_ms), ("relay", Some(0.0)))
+  for
+    text in [
+      (
+        #|{"end":{"sum_received":{"bytes":1048577,"seconds":1}}}
+      ),
+      (
+        #|{"end":{"sum_received":{"bytes":1,"seconds":0}}}
+      ),
+      (
+        #|{"end":{"sum_sent":{"bytes":1000,"seconds":1}}}
+      ),
+    ] {
+    assert_eq(@network.transfer("net/n", Ok(text)).state, "invalid")
+  }
+}
