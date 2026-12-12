@@ -1,0 +1,9 @@
+{
+  "tree": "36216e4508903853da05ae376538bb10c4bd5af8+3f2a806d2d790b38",
+  "lines": 1099,
+  "serves": "Bootstrap the Dockhand CLI with tide-cli",
+  "considered": "Checked origin/HEAD for reusable code and weighed trimming the generated CLI, parser, help and tests.",
+  "reviewer": "codex:/root/growth:gpt-6",
+  "author": "codex:/root:gpt-6",
+  "as_is": "origin/HEAD contains only README.md, all ten MoonBit files match tide-cli skeleton 19, and the only custom release logic is a compiler pin. Cutting generated source would forfeit automatic upgrades."
+}
