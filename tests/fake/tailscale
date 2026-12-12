@@ -1,0 +1,17 @@
+#!/bin/sh
+# Minimal projection of status --json with synthetic labels and addresses.
+set -eu
+if [ -n "${DOCKHAND_TEST_CALLS:-}" ]; then
+  printf '%s\n' "$*" >>"$DOCKHAND_TEST_CALLS"
+fi
+[ "$#" = 2 ] && [ "$1" = status ] && [ "$2" = --json ] || exit 64
+case "${TRUEFIT_FAULT:-}" in
+  denied) echo "Access denied: access denied" >&2; exit 1 ;;
+  unavailable) echo "failed to connect to local tailscaled" >&2; exit 1 ;;
+  logged-out) echo '{"BackendState":"NeedsLogin","Self":null,"Peer":null}' ;;
+  '') printf '%s\n' '{
+    "BackendState":"Running","CurrentTailnet":{"StableID":"net-a"},
+    "Self":{"ID":"self","HostName":"desk","Online":true,"TailscaleIPs":["100.64.0.1","fd00::1"]},
+    "Peer":{"nodekey:example":{"ID":"peer","HostName":"desk","Online":false,"TailscaleIPs":["100.64.0.2","fd00::2"],"Relay":"example"}}}' ;;
+  *) exit 64 ;;
+esac

@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Compare the consumed CLI shape without emitting network or account data."""
+import ipaddress
+import json
+import os
+import socketserver
+import subprocess
+import sys
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler
+
+
+class LocalStatus(BaseHTTPRequestHandler):
+    """Isolate daemon failures while exercising the installed CLI itself."""
+
+    def do_GET(self):
+        if self.path != "/localapi/v0/status":
+            self.send_error(404)
+            return
+        code, body = {
+            "logged-out": (200, b'{"BackendState":"NeedsLogin"}'),
+            "denied": (403, b"access denied"),
+            "unavailable": (500, b"unavailable"),
+        }[case]
+        self.send_response_only(code)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def run():
+    args = ["status", "--json"]
+    if case == "running" or "TRUEFIT_FAULT" in os.environ:
+        return subprocess.run([program, *args], capture_output=True, timeout=10)
+    with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
+        path = tmp + "/daemon"
+        with socketserver.UnixStreamServer(path, LocalStatus) as server:
+            server.timeout = 10
+            threading.Thread(target=server.handle_request, daemon=True).start()
+            return subprocess.run([program, "--socket=" + path, *args],
+                                  capture_output=True, timeout=10)
+
+
+def shape(result):
+    if result.returncode:
+        error = result.stderr.lower()
+        return "denied" if b"access denied" in error or b"permission denied" in error else "unavailable"
+    status = json.loads(result.stdout)
+    if status["BackendState"] == "NeedsLogin":
+        return "logged-out"
+    network = status["CurrentTailnet"]["StableID"]
+    if status["BackendState"] != "Running" or not isinstance(network, str) or not network.strip():
+        return "invalid"
+    peers = status["Peer"]
+    if not isinstance(peers, dict) or not peers:
+        return "missing peers"
+    for row in [status["Self"], *peers.values()]:
+        if not isinstance(row["ID"], str) or not row["ID"].strip():
+            return "invalid ID"
+        if not isinstance(row["HostName"], str) or not isinstance(row["Online"], bool):
+            return "invalid node"
+        if not isinstance(row["TailscaleIPs"], list):
+            return "invalid addresses"
+        for address in row["TailscaleIPs"]:
+            ipaddress.ip_address(address)
+    return "running"
+
+
+program, case = sys.argv[1:]
+result = run()
+try:
+    answer = shape(result)
+except (ValueError, KeyError, TypeError):
+    answer = "invalid"
+print(answer)
+sys.exit(result.returncode)

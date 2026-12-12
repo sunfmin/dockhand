@@ -1,0 +1,102 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "dockhand/discovery"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn in_window(Int64, since_ms~ : Int64, now_ms~ : Int64) -> Bool
+
+pub fn merge(Array[View], links~ : Array[SameMachine], since_ms~ : Int64, now_ms~ : Int64) -> Snapshot
+
+pub fn status(source~ : String, at_ms~ : Int64, exit_code~ : Int32, stdout~ : String, stderr~ : String) -> View
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub struct AccessPath {
+  observation : Observation
+  sighting : Sighting
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Evidence {
+  LocalService
+  Confirmed
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Node {
+  key : NodeKey
+  name : String?
+  presence : Presence
+  paths : FixedArray[AccessPath]
+}
+
+#derive(Eq, Hash, @debug.Debug)
+pub(all) struct NodeKey {
+  tailnet : String
+  id : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Observation {
+  source : String
+  at_ms : Int64
+  scope : Scope
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Presence {
+  Unknown
+  Offline
+  Online
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SameMachine {
+  a : NodeKey
+  b : NodeKey
+  evidence : Evidence
+  source : String
+  at_ms : Int64
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Scope {
+  Visible(String)
+  LoggedOut
+  Denied
+  Unavailable
+  Invalid
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Sighting {
+  key : NodeKey
+  is_self : Bool
+  name : String?
+  presence : Presence
+  addresses : FixedArray[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Snapshot {
+  attempts : FixedArray[Observation]
+  nodes : FixedArray[Node]
+  links : FixedArray[SameMachine]
+}
+pub fn Snapshot::presence(Self, NodeKey) -> Presence
+
+#derive(Eq, @debug.Debug)
+pub struct View {
+  observation : Observation
+  sightings : FixedArray[Sighting]
+}
+pub fn View::unavailable(source~ : String, at_ms~ : Int64, denied~ : Bool) -> Self
+
+// Type aliases
+
+// Traits
