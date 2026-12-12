@@ -7,7 +7,7 @@ let account_script : String =
   #|umask 077
   #|[[ $(uname -s) == Darwin && $(id -u) == 0 ]] || exit 1
   #|mode=$1 name=$2 base=$3 guid=$4 inode=$5 state=$6 pending=$7
-  #|uid=$((300+base/100))
+  #|uid=$8
   #|home=/Users/$name
   #|stage=/Users/.dockhand-$guid
   #|[[ -z $guid || $guid =~ ^[A-F0-9-]{36}$ ]] || exit 1
@@ -36,10 +36,7 @@ let account_script : String =
   #|  $1=="root" && $2=="0" {root=1}
   #|  ($2==u || tolower($1)==n) && $1!=n {bad=1}
   #|  END {exit !root || bad}' <<<"$inventory"
-  #|present=false
-  #|if grep -Fxq "$name" <<<"$local_names"; then
-  #|  present=true
-  #|fi
+  #|grep -Fxq "$name" <<<"$local_names" && present=true || present=false
   #|read_record() {
   #|  record=$(dscl . -read "$home" RecordName GeneratedUID "$@")
   #|  grep -Fxq "RecordName: $name" <<<"$record"
@@ -47,6 +44,7 @@ let account_script : String =
   #|}
   #|standard() {
   #|  local groups rights
+  #|  read_record UniqueID PrimaryGroupID NFSHomeDirectory UserShell
   #|  grep -Fxq "UniqueID: $uid" <<<"$record"
   #|  grep -Fxq "PrimaryGroupID: 20" <<<"$record"
   #|  grep -Fxq "NFSHomeDirectory: $home" <<<"$record"
@@ -62,18 +60,13 @@ let account_script : String =
   #|    read_record
   #|    awk -v n="$name" -v u="$uid" '$1==n && NF>1 && $2!=u {exit 1}' <<<"$inventory"
   #|  else
-  #|    read_record UniqueID PrimaryGroupID NFSHomeDirectory UserShell
   #|    standard
   #|    case "$state:$pending" in
-  #|      active:|active:suspend) shell=/bin/zsh ;;
-  #|      suspended:*) shell=/usr/bin/false ;;
+  #|      active:) grep -Fxq 'UserShell: /bin/zsh' <<<"$record" ;;
+  #|      active:suspend|suspended:resume) grep -Eq '^UserShell: (/bin/zsh|/usr/bin/false)$' <<<"$record" ;;
+  #|      suspended:|suspended:remove) grep -Fxq 'UserShell: /usr/bin/false' <<<"$record" ;;
   #|      *) exit 1 ;;
   #|    esac
-  #|    if [[ $pending == resume || $pending == suspend ]]; then
-  #|      grep -Eq '^UserShell: (/bin/zsh|/usr/bin/false)$' <<<"$record"
-  #|    else
-  #|      grep -Fxq "UserShell: $shell" <<<"$record"
-  #|    fi
   #|  fi
   #|else
   #|  [[ $state == absent || $state == removed || $pending == remove ]] || exit 1
@@ -125,7 +118,6 @@ let account_script : String =
   #|      set_field PrimaryGroupID 20
   #|      set_field NFSHomeDirectory "$home"
   #|      set_field UniqueID "$uid"
-  #|      read_record UniqueID PrimaryGroupID NFSHomeDirectory UserShell
   #|      standard
   #|      if [[ $info == absent ]]; then mv -n "$stage" "$home"; fi
   #|      if [[ $(stat_home "$home") == "Directory 0 700 $inode" ]]; then
@@ -151,7 +143,6 @@ let account_script : String =
   #|      exec rex server start --socket-mode 0600 --json
   #|    ' dockhand "$pending" | plutil -extract endpoint raw -o - -)
   #|    [[ $endpoint == "unix://$home/Library/Application%20Support/rex/server.sock" ]] || exit 1
-  #|    read_record UniqueID PrimaryGroupID NFSHomeDirectory UserShell
   #|    standard
   #|    set_field UserShell /bin/zsh ;;
   #|  suspend)
@@ -162,7 +153,6 @@ let account_script : String =
   #|    if $present; then
   #|      chown 0:0 "$home"
   #|      [[ $(stat_home "$home") == "Directory 0 700 $inode" ]] || exit 1
-  #|      read_record UniqueID PrimaryGroupID NFSHomeDirectory UserShell
   #|      standard
   #|      grep -Fxq "UserShell: /usr/bin/false" <<<"$record"
   #|      [[ $(work) == idle ]] || exit 1

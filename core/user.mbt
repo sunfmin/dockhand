@@ -77,10 +77,8 @@ pub fn AccountCommand::target(
   state : String,
   pending : String,
 ) -> String? {
-  if pending != "" && c.verb != pending {
-    return None
-  }
   match (c.verb, state) {
+    (verb, _) if pending != "" && verb != pending => None
     ("add", "absent" | "active") | ("resume", "suspended" | "active") =>
       Some("active")
     ("suspend", "active" | "suspended") => Some("suspended")
@@ -94,12 +92,9 @@ pub fn AccountCommand::recovery(
   c : AccountCommand,
   fields : Map[String, Json],
 ) -> Unit {
-  let prefix = "dockhand user "
   match c.verb {
-    "resume" | "suspend" => {
-      let inverse = if c.verb == "resume" { "suspend" } else { "resume" }
-      fields["undo"] = Json::string(prefix + inverse + " " + c.name)
-    }
+    "resume" => fields["undo"] = Json::string("dockhand user suspend " + c.name)
+    "suspend" => fields["undo"] = Json::string("dockhand user resume " + c.name)
     _ => {
       fields["undo"] = Json::null()
       fields["irreversible"] = if c.verb == "add" {

@@ -14,7 +14,7 @@ async fn account_tools(root : String) -> Unit {
   for
     name in [
       "uname", "id", "dscl", "ps", "netstat", "stat", "mkdir", "mv", "chown", "plutil",
-      "sudo",
+      "sudo", "uuidgen",
     ] {
     @fs.write_text(root + "/" + name, fake, permission=0o700)
   }
@@ -56,7 +56,15 @@ async test "standard accounts isolate homes port blocks and Rex across suspensio
     let first = apply_user(exe, env, ["add", "sample"])
     assert_true(
       first
-      is { "target": "active", "home": "/Users/sample", "port_end": 30099, .. },
+      is {
+        "before": "absent",
+        "state": "active",
+        "pending": "",
+        "target": "active",
+        "home": "/Users/sample",
+        "port_end": 30099,
+        ..
+      },
     )
     assert_true(
       invoke(exe, env, ["user", "add", "sample"]) is { "changed": False, .. },
@@ -297,6 +305,33 @@ async test "served account changes require the reviewing owner and a current res
           answered([..owner, "user", "inspect", "sample"])
           is { "state": "active", .. },
         )
+        let grant = answered(
+          [
+            ..owner, "operator", "issue", "--operator", "sample", "--role", "user",
+            "--host", "net-a/self", "--duties", "dev,rex",
+          ],
+        )
+        let view = [
+          "--server",
+          s.url,
+          "@credential",
+          field(grant, "token"),
+          "environment",
+          "sample",
+        ]
+        answered(
+          reviewed_command(
+            [
+              ..owner, "enroll", "net-a/self", "--duties", "dev,rex", "--reason",
+              "setup",
+            ],
+          ),
+        )
+        |> ignore
+        assert_true(answered(view) is { "dev": True, "rex": True, .. })
+        answered(reviewed_command([..owner, "user", "suspend", "sample"]))
+        |> ignore
+        assert_true(answered(view) is { "dev": False, "rex": False, .. })
         assert_false(
           answered([..s.here, "db", "export"]).stringify().contains(second),
         )

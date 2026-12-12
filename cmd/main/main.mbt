@@ -677,17 +677,13 @@ async fn main {
           args,
         ),
       )
-    Run(User, args) => {
-      let port_base = match given(args, "port-base") {
-        None => None
-        Some(text) => Some(whole(text).unwrap_or(0))
-      }
+    Run(User, args) =>
       finish(
         carry(
           Account({
             verb: value(args, "verb"),
             name: value(args, "name"),
-            port_base,
+            port_base: given(args, "port-base").map(t => whole(t).unwrap_or(0)),
             keep_home: flag(args, "keep-home"),
             dry_run: flag(args, "dry-run"),
             confirm: given(args, "confirm"),
@@ -695,7 +691,6 @@ async fn main {
           args,
         ),
       )
-    }
     Run(Rex, args) =>
       finish(
         carry(

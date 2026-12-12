@@ -3,8 +3,9 @@
 set -eu
 cd "$HOME"
 tool=${0##*/}
-echo "$tool $1" >>calls
+echo "$tool ${1-}" >>calls
 case "$tool" in
+  uuidgen) printf '00000000-0000-4000-8000-%06d%06d\n' "$RANDOM" "$RANDOM" ;;
   uname) echo Darwin ;;
   id)
     if [[ $# == 1 ]]; then echo 0

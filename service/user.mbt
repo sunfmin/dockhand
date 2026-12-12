@@ -56,24 +56,26 @@ fn account_error(reason : String) -> @core.Answer {
 }
 
 ///|
+fn Reservation::uid(r : Reservation) -> Int32 {
+  300 + r.base / 100
+}
+
+///|
 async fn Reservation::system(
   r : Reservation,
   name : String,
   mode : String,
 ) -> String {
-  guard mac_probe(account_script, [
-      mode,
-      name,
-      r.base.to_string(),
-      r.guid,
-      r.home_id,
-      r.state,
-      r.pending,
-    ])
-    is Some(output) else {
-    return "unknown"
-  }
-  output
+  mac_probe(account_script, [
+    mode,
+    name,
+    r.base.to_string(),
+    r.guid,
+    r.home_id,
+    r.state,
+    r.pending,
+    r.uid().to_string(),
+  ]).unwrap_or("unknown")
 }
 
 ///|
@@ -112,7 +114,7 @@ async fn account(
   let fields : Map[String, Json] = {
     "user": Json::string(c.verb),
     "name": Json::string(c.name),
-    "uid": ToJson::to_json(300 + r.base / 100),
+    "uid": ToJson::to_json(r.uid()),
     "home": Json::string(home),
     "port_base": ToJson::to_json(r.base),
     "port_end": ToJson::to_json(r.base + 99),
@@ -225,8 +227,12 @@ async fn account(
     pending: "",
     revision: next.revision + 1L,
   }
-  guard next.system(c.name, "apply") == "applied" &&
-    after.system(c.name, "probe") is ("idle" | "busy") else {
+  let observed = if next.system(c.name, "apply") == "applied" {
+    after.system(c.name, "probe")
+  } else {
+    "unknown"
+  }
+  guard observed == "idle" || (target == "active" && observed == "busy") else {
     return account_error(
       "Incomplete account change. The reservation and home are protected.",
     )
@@ -243,6 +249,11 @@ async fn account(
       from=Some(Json::string(r.state)),
       to=Some(Json::string(target)),
     )
+    fields["before"] = Json::string(r.state)
+    fields["state"] = Json::string(after.state)
+    fields["pending"] = ""
+    fields["revision"] = ToJson::to_json(after.revision)
+    fields["busy"] = Json::boolean(observed == "busy")
     fields["identity"] = Json::string(after.guid)
     fields["home_id"] = Json::string(after.home_id)
     record(tx, caller, request, effect)
