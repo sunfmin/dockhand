@@ -1,0 +1,61 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "dockhand/network"
+
+import {
+  "dockhand/core",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn diagnose(Host) -> @core.Answer
+
+pub fn findings(Host, check_peer~ : Bool) -> Array[@core.Finding]
+
+pub fn project(side~ : String, start_ms~ : Double, end_ms~ : Double, peer~ : String, status~ : Result[String, String], rex~ : String, system_udp~ : Result[String, String], rex_udp~ : Result[String, String], router~ : Result[String, String], forwarding~ : Result[String, String], relay_port~ : Int32?, conntrack~ : Result[String, String]) -> Host
+
+pub fn replay(String) -> @core.Answer
+
+pub fn rex_status(Result[String, String]) -> (String, Int32?)
+
+// Errors
+
+// Types and methods
+#derive(@json.FromJson, @json.ToJson)
+type Bundle
+
+#derive(@json.FromJson, @json.ToJson)
+pub struct Host {
+  side : String
+  start_ms : Double
+  end_ms : Double
+  tailscale : String
+  peer : String
+  active : Bool?
+  endpoint : Int32?
+  tx_bytes : Double?
+  rx_bytes : Double?
+  advertised : Array[Int32]
+  system_udp : Array[Int32]?
+  rex : String
+  rex_udp : Array[Int32]?
+  mappings : Array[Mapping]?
+  forwarding : Bool?
+  relay_port : Int32?
+  connections : Int32?
+  translated_ports : Array[Int32]?
+  original_bytes : Double?
+  reply_bytes : Double?
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub struct Mapping {
+  external : Int32
+  internal : Int32
+}
+
+#derive(@json.FromJson, @json.ToJson)
+type Row
+
+// Type aliases
+
+// Traits

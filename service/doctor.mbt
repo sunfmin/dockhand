@@ -1,6 +1,6 @@
 ///|
 /// The local programs needed for network inspection and operator access.
-/// Neither the doctor nor a diagnostic job reads their accounts.
+/// No account details are returned.
 let dependencies : ReadOnlyArray[String] = ["tailscale", "rex", "optokens"]
 
 ///|
@@ -32,13 +32,16 @@ fn missing(name : String) -> @core.Finding {
 }
 
 ///|
-/// Check every dependency without opening the store or starting a program.
+/// Read local network health without opening the store.
 async fn doctor() -> @core.Answer {
   let findings = []
   for name in dependencies {
     if executable(name) is None {
       findings.push(missing(name))
     }
+  }
+  if findings.length() < dependencies.length() {
+    findings.append(@network.findings(observe("", "a", None), check_peer=false))
   }
   Doctor(findings=FixedArray::from_array(findings))
 }

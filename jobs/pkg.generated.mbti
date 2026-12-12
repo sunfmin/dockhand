@@ -26,11 +26,17 @@ pub fn requeue_lost(@db.Store) -> Array[String] raise
 
 pub async fn run(@db.Store, String?, pid~ : Int32, async (Job, @json.Json) -> @json.Json) -> Array[String]
 
+pub fn snapshot(@db.Tx, String) -> (State, String) raise
+
 pub async fn spawn(String, Array[String]) -> Unit
 
 pub fn state(@db.Store, String) -> State raise
 
 pub let tables : String
+
+pub fn transition(@db.Tx, State, Bool) -> State raise
+
+pub fn would_change(State, Bool) -> Bool
 
 // Errors
 #derive(Eq, @debug.Debug)

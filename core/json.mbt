@@ -19,7 +19,44 @@ fn fields(self : Request) -> Map[String, Json] {
 ///|
 fn payload(self : Request) -> Map[String, Json] {
   match self {
+    Environment(user~) =>
+      { "command": "environment", "user": Json::string(user) }
+    Manage(c) => {
+      let fields : Map[String, Json] = {
+        "command": if c.duties == "" {
+          "unenroll"
+        } else {
+          "enroll"
+        },
+        "host": Json::string(c.host),
+        "reason": Json::string(c.reason),
+        "confirm": optional_json(c.confirm),
+        "if_revision": optional_json(c.revision),
+        "dry_run": Json::boolean(c.dry_run),
+      }
+      if c.duties != "" {
+        fields["duties"] = Json::string(c.duties)
+      }
+      fields
+    }
+    Inventory(host=None) => { "command": "ls" }
+    Inventory(host=Some(host)) =>
+      { "command": "inspect", "host": Json::string(host) }
     Doctor => { "command": "doctor" }
+    Diagnose(peer~, side~, relay_port~) =>
+      {
+        "command": "network",
+        "verb": "diagnose",
+        "peer": Json::string(peer),
+        "side": Json::string(side),
+        "relay_port": optional_json(relay_port),
+      }
+    Replay(observations~) =>
+      {
+        "command": "network",
+        "verb": "replay",
+        "observations": parsed(observations),
+      }
     Changes(since~, follow~, change_kind~, limit~) =>
       {
         "command": "changes",
@@ -29,10 +66,11 @@ fn payload(self : Request) -> Map[String, Json] {
         "follow": Json::boolean(follow),
       }
     Db(Export) => { "command": "db", "verb": "export" }
-    Preflight(key~, dry_run~) =>
+    Preflight(key~, confirm~, dry_run~) =>
       {
         "command": "preflight",
         "key": Json::string(key),
+        "confirm": optional_json(confirm),
         "dry_run": Json::boolean(dry_run),
       }
     Job(List) => { "command": "job", "verb": "list" }
@@ -47,27 +85,32 @@ fn payload(self : Request) -> Map[String, Json] {
         "id": Json::string(id),
         "timeout": optional_json(timeout),
       }
-    Job(Cancel(id~, dry_run~)) =>
+    Job(Cancel(id~, confirm~, dry_run~)) =>
       {
         "command": "job",
         "verb": "cancel",
         "id": Json::string(id),
+        "confirm": optional_json(confirm),
         "dry_run": Json::boolean(dry_run),
       }
-    Job(Resume(id~, dry_run~)) =>
+    Job(Resume(id~, confirm~, dry_run~)) =>
       {
         "command": "job",
         "verb": "resume",
         "id": Json::string(id),
+        "confirm": optional_json(confirm),
         "dry_run": Json::boolean(dry_run),
       }
-    Operator(Issue(operator~, role~, contact~, dry_run~)) =>
+    Operator(Issue(operator~, role~, contact~, grant~, dry_run~)) =>
       {
         "command": "operator",
         "verb": "issue",
         "operator": Json::string(operator),
         "role": ToJson::to_json(role),
         "contact": Json::string(contact),
+        "host": Json::string(grant.host),
+        "duties": Json::string(grant.duties),
+        "peer": Json::string(grant.peer),
         "dry_run": Json::boolean(dry_run),
       }
     Operator(Revoke(operator~, credential~, confirm~, dry_run~)) =>
@@ -136,7 +179,39 @@ fn decode(object : Map[String, Json]) -> Request raise {
     fail("a request names its command")
   }
   match command {
+    "environment" if object.get("user") is Some(String(user)) =>
+      Environment(user~)
+    "enroll" | "unenroll" if object.get("host") is Some(String(host)) &&
+      object.get("reason") is Some(String(reason)) =>
+      Manage({
+        host,
+        reason,
+        duties: if command == "unenroll" {
+          ""
+        } else {
+          guard object.get("duties") is Some(String(d)) && d != "" else {
+            fail("expected duties")
+          }
+          d
+        },
+        confirm: optional_from(object.get("confirm")),
+        revision: optional_from(object.get("if_revision")),
+        dry_run: object.get("dry_run") is Some(True),
+      })
+    "ls" => Inventory(host=None)
+    "inspect" if object.get("host") is Some(String(host)) =>
+      Inventory(host=Some(host))
     "doctor" => Doctor
+    "network" if object.get("verb") is Some(String("diagnose")) &&
+      object.get("peer") is Some(String(peer)) =>
+      Diagnose(
+        peer~,
+        side=optional_from(object.get("side")).unwrap_or("a"),
+        relay_port=optional_from(object.get("relay_port")),
+      )
+    "network" if object.get("verb") is Some(String("replay")) &&
+      object.get("observations") is Some(data) =>
+      Replay(observations=data.stringify())
     "changes" =>
       Changes(
         since=optional_from(object.get("since")),
@@ -146,7 +221,11 @@ fn decode(object : Map[String, Json]) -> Request raise {
       )
     "db" if object.get("verb") is Some(String("export")) => Db(Export)
     "preflight" if object.get("key") is Some(String(key)) =>
-      Preflight(key~, dry_run=object.get("dry_run") is Some(True))
+      Preflight(
+        key~,
+        confirm=optional_from(object.get("confirm")),
+        dry_run=object.get("dry_run") is Some(True),
+      )
     "job" if object.get("verb") is Some(String(verb)) =>
       Job(job_verb(verb, object))
     "operator" if object.get("verb") is Some(String(verb)) =>
@@ -168,9 +247,28 @@ fn job_verb(verb : String, object : Map[String, Json]) -> JobVerb raise {
     "show" => Show(id~)
     "wait" => Wait(id~, timeout=optional_from(object.get("timeout")))
     "follow" => Follow(id~)
-    "cancel" => Cancel(id~, dry_run=object.get("dry_run") is Some(True))
-    "resume" => Resume(id~, dry_run=object.get("dry_run") is Some(True))
+    "cancel" =>
+      Cancel(
+        id~,
+        confirm=optional_from(object.get("confirm")),
+        dry_run=object.get("dry_run") is Some(True),
+      )
+    "resume" =>
+      Resume(
+        id~,
+        confirm=optional_from(object.get("confirm")),
+        dry_run=object.get("dry_run") is Some(True),
+      )
     _ => fail("no verb `job \{verb}`")
+  }
+}
+
+///|
+fn grant_of(object : Map[String, Json]) -> Grant raise @json.JsonDecodeError {
+  {
+    host: optional_from(object.get("host")).unwrap_or(""),
+    duties: optional_from(object.get("duties")).unwrap_or(""),
+    peer: optional_from(object.get("peer")).unwrap_or(""),
   }
 }
 
@@ -192,6 +290,7 @@ fn operator_verb(
       Issue(
         operator~,
         role=@json.from_json(role),
+        grant=grant_of(object),
         contact=match contact {
           Some(String(contact)) => contact
           _ => ""
@@ -243,13 +342,19 @@ pub impl @json.FromJson for Personal with fn from_json(json, path) {
 
 ///|
 pub impl ToJson for Listed with fn to_json(self) {
-  {
+  let fields : Map[String, Json] = {
     "credential": Json::string(self.credential),
     "operator": Json::string(self.operator),
     "role": ToJson::to_json(self.role),
     "contact": ToJson::to_json(self.contact),
     "issued": Json::number(self.issued.to_double()),
   }
+  if self.grant != unscoped {
+    fields["host"] = Json::string(self.grant.host)
+    fields["duties"] = Json::string(self.grant.duties)
+    fields["peer"] = Json::string(self.grant.peer)
+  }
+  Json::object(fields)
 }
 
 ///|
@@ -268,6 +373,7 @@ pub impl @json.FromJson for Listed with fn from_json(json, path) {
     credential,
     operator,
     role: @json.from_json(role, path~),
+    grant: grant_of(object),
     contact: @json.from_json(contact, path~),
     issued: issued.to_int64(),
   }
@@ -327,6 +433,7 @@ pub impl @json.FromJson for Fault with fn from_json(json, path) {
 /// An answer prints its fields alone, with no tag naming it.
 pub impl ToJson for Answer with fn to_json(self) {
   match self {
+    Report(report~) | Diagnosis(report~) => parsed(report)
     Doctor(findings~) => { "findings": ToJson::to_json(findings) }
     Serving(url~) => { "serving": ToJson::to_json(url) }
     Changes(changes~, cursor~) =>
@@ -404,7 +511,14 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
   guard json is Object(object) else {
     raise path.error("an answer is an object")
   }
-  if object.get("findings") is Some(findings) {
+  if object.contains("management") ||
+    object.contains("environment") ||
+    object.get("nodes") is Some(Array(_)) {
+    Report(report=json.stringify())
+  } else if object.get("observations") is Some(Object(_)) &&
+    object.get("directions") is Some(Array(_)) {
+    Diagnosis(report=json.stringify())
+  } else if object.get("findings") is Some(findings) {
     Doctor(findings=@json.from_json(findings, path~))
   } else if object.get("serving") is Some(String(url)) {
     Serving(url~)
