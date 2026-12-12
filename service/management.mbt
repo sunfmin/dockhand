@@ -193,12 +193,11 @@ async fn manage(
         // The preview exercises the same insertion in a rolled-back write.
         let id = change.confirm.unwrap_or("preview")
         let copy = key.archive(tx, previous)
-        tx.execute("INSERT INTO rollbacks VALUES(?,?)", [Text(id), Text(copy)])
-        guard tx.query("SELECT archive FROM rollbacks WHERE plan=?", [Text(id)])
-          is [row] &&
-          row.text(0) == copy else {
-          fail("rollback copy unavailable")
-        }
+        let saved = tx.query(
+          "INSERT INTO rollbacks VALUES(?,?) RETURNING plan",
+          [Text(id), Text(copy)],
+        )
+        guard saved is [_] else { fail("rollback copy unavailable") }
         if !change.dry_run {
           fields["rollback"] = Json::string(id)
         }

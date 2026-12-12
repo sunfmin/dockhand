@@ -34,8 +34,6 @@ pub fn sealed_token(@json.Json) -> Result[String, Answer]
 
 pub fn snapshot_of(@json.Json) -> Result[Snapshot, Answer]
 
-pub fn supported_schema(Int32, Int32) -> Bool
-
 pub let unscoped : Grant
 
 pub fn validate(Request) -> Answer?

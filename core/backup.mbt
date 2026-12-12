@@ -17,7 +17,7 @@ pub(all) struct Snapshot {
 
 ///|
 /// An authenticated snapshot may still require a newer schema.
-pub fn supported_schema(
+fn supported_schema(
   schema : Int32,
   latest : Int32,
 ) -> Bool where {

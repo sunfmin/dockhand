@@ -47,7 +47,14 @@ async fn answered(
           Ok(pair) => pair
         }
         guard request is Restore(host~, confirm~, dry_run~, ..) else {
-          return verification(snapshot)
+          let fields : Json = {
+            "verified": true,
+            "schema": ToJson::to_json(snapshot.schema),
+            "duties": Json::string(snapshot.duties),
+            "revision": ToJson::to_json(snapshot.revision),
+            "cursor": ToJson::to_json(snapshot.cursor),
+          }
+          return Report(report=fields.stringify())
         }
         let store = open_store(db)
         defer store.close()
@@ -174,9 +181,8 @@ pub async fn handle(
   // A rejected archive is an input failure, before any store operation.
   // Even opening a destination for audit would create or migrate it.
   if request is Restore(..) &&
-    answer is Refused(faults~, ..) &&
-    faults.length() > 0 &&
-    faults[0].code
+    answer is Refused(faults=[{ code, .. }, ..], ..) &&
+    code
     is (BadInput | BadCredential | UnknownKind | UnknownVersion | UnknownField) {
     return answer
   }

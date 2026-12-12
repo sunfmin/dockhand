@@ -34,7 +34,6 @@ fn stage(snapshot : @core.Snapshot) -> Unit raise {
   defer temp.close()
   for i, step in @core.migrations {
     temp.exec_script(step)
-    temp.exec_script("PRAGMA user_version = \{i+1}")
     if i + 1 == snapshot.schema {
       temp.execute(
         "INSERT INTO management(host,duties,revision) VALUES('local',?,?)",
@@ -64,15 +63,6 @@ fn missing_key() -> @core.Answer {
 }
 
 ///|
-fn invalid_archive() -> @core.Answer {
-  @core.Answer::refuse(
-    BadInput,
-    "Cannot authenticate or validate the backup.",
-    "Use an intact backup and the original DOCKHAND_BACKUP_KEY in dockhand optokens.",
-  )
-}
-
-///|
 /// Authenticated plaintext is still untrusted. Expose neither parser nor
 /// provider diagnostics, including on a failure before staging.
 async fn checked_archive(
@@ -97,7 +87,14 @@ async fn checked_archive(
       }
     }
   } catch {
-    _ => Err(invalid_archive())
+    _ =>
+      Err(
+        @core.Answer::refuse(
+          BadInput,
+          "Cannot authenticate or validate the backup.",
+          "Use an intact backup and the original DOCKHAND_BACKUP_KEY in dockhand optokens.",
+        ),
+      )
   }
 }
 
@@ -149,18 +146,4 @@ async fn backup(
     }
     @core.Answer::Report(report=key.archive(tx, state))
   })
-}
-
-///|
-/// Verification leaves the destination unopened. A restore uses the same
-/// identity, plan and revision checks as an enrollment change.
-fn verification(snapshot : @core.Snapshot) -> @core.Answer {
-  let fields : Json = {
-    "verified": true,
-    "schema": ToJson::to_json(snapshot.schema),
-    "duties": Json::string(snapshot.duties),
-    "revision": ToJson::to_json(snapshot.revision),
-    "cursor": ToJson::to_json(snapshot.cursor),
-  }
-  Report(report=fields.stringify())
 }

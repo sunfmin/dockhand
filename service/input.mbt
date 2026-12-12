@@ -61,7 +61,7 @@ async fn read(source : &@io.BinaryReader) -> Result[Json, @core.Answer] {
         @core.Answer::refuse(
           BadInput,
           "Expected one JSON object.",
-          "Supply the original JSON object from the producing command.",
+          "Run dockhand help api, dockhand network --help or dockhand backup --help for the input format.",
         ),
       )
   }
