@@ -78,28 +78,11 @@ async fn Manager::stage_rex(
 }
 
 ///|
-async fn Manager::start_rex(self : Manager, hash : String) -> Unit {
-  @fs.mkdir(self.dir, recursive=true, allow_existing=true)
-  atomic_file(self.rex_path(), @utf8.encode(self.rex_unit(hash)), 0o600)
-  if self.mac {
-    self.ctl(["bootstrap", "gui/\{uid()}", self.rex_path()])
-  } else {
-    self.ctl(["daemon-reload"])
-    self.ctl(["enable", "--now", REX_LABEL + ".service"])
-  }
-}
-
-///|
 /// Only the standard desktop job has a known, restorable plist.
 fn Manager::desktop(self : Manager, before : @core.RexView) -> String raise {
   let label = "com.superlogical.rex.server." + before.endpoint_hash
   guard self.mac && before.manager == label else { fail("unknown owner") }
-  self.home +
-  "/Library/Application Support/rex/servers/" +
-  before.endpoint_hash +
-  "/" +
-  label +
-  ".plist"
+  self.rex_dir(before) + "/" + label + ".plist"
 }
 
 ///|
@@ -108,11 +91,7 @@ async fn Manager::stop_rex(self : Manager, before : @core.RexView) -> Unit {
   if before.manager == "" {
     return
   }
-  if self.mac {
-    self.ctl(["bootout", "gui/\{uid()}/\{before.manager}"])
-  } else {
-    self.ctl(["disable", "--now", REX_LABEL + ".service"])
-  }
+  self.unload(before.manager)
   for i = 0; i < 20; i = i + 1 {
     let now = self.observe_rex()
     if now.socket == "absent" && now.manager == "" {
@@ -166,10 +145,7 @@ async fn Manager::backup_rex(
   if v.endpoint_hash == "" {
     return ""
   }
-  let dir = self.home +
-    (if self.mac { "/Library/Application Support" } else { "/.local/state" }) +
-    "/rex/servers/" +
-    v.endpoint_hash
+  let dir = self.rex_dir(v)
   let snapshot = dir + "/snapshot"
   if !@fs.exists(snapshot) {
     guard v.sessions.is_empty() else { fail("missing snapshot") }
@@ -197,7 +173,8 @@ async fn Manager::rollback_rex(
   ticket : String,
 ) -> Unit {
   let now = self.observe_rex()
-  if now.manager == REX_LABEL && now.verified() && !now.busy() {
+  if now.manager == REX_LABEL &&
+    (now.socket == "absent" || (now.verified() && !now.busy())) {
     self.stop_rex(now)
   }
   guard self.observe_rex().socket == "absent" else { fail("occupied") }
@@ -210,12 +187,12 @@ async fn Manager::rollback_rex(
     @fs.rename(dir + "/snapshot", snapshot)
   }
   if before.manager != "" && before.manager != REX_LABEL {
-    @fs.remove(self.rex_path(), allow_missing=true)
+    self.install_unit(None)
     self.ctl(["bootstrap", "gui/\{uid()}", self.desktop(before)])
   } else if pin != "" {
-    self.start_rex(pin)
+    self.install_unit(Some(self.rex_unit(pin)))
   } else {
-    @fs.remove(self.rex_path(), allow_missing=true)
+    self.install_unit(None)
     return
   }
   self.accept_rex(before, before.manager, before.version, rollback=true)

@@ -80,6 +80,10 @@ async test "Rex protects live work and binds a forced restart to one reviewed in
     )
     let args = ["rex", "restart", "--force"]
     let plan = invoke(exe, env, args)
+    @fs.write_text(root + "/ps", "#!/bin/sh\nexit 1\n")
+    let refused = invoke(exe, env, args, code=18)
+    assert_true(field(refused, "error").contains("work"))
+    @fs.write_text(root + "/ps", @fs.read_text("tests/fake/rex"))
     let confirm = [..args, "--confirm", field(plan, "plan_id")]
     @fs.write_text(root + "/pid", "82 1.0\n")
     invoke(exe, env, confirm, code=32) |> ignore

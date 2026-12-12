@@ -39,8 +39,11 @@ async fn rex_json(args : Array[String]) -> Json {
 }
 
 ///|
-fn Manager::rex_path(self : Manager) -> String {
-  self.dir + "/" + REX_LABEL + (if self.mac { ".plist" } else { ".service" })
+fn Manager::rex_dir(self : Manager, v : @core.RexView) -> String {
+  self.home +
+  (if self.mac { "/Library/Application Support" } else { "/.local/state" }) +
+  "/rex/servers/" +
+  v.endpoint_hash
 }
 
 ///|
@@ -131,8 +134,11 @@ async fn Manager::observe_rex(self : Manager) -> @core.RexView {
     return empty
   }
   let socket = endpoint.replace_all(old="%20", new=" ")
-  let bound = socket.has_prefix("unix:///") &&
-    (!self.mac || socket == "unix://" + self.rex_socket()) &&
+  guard socket.strip_prefix("unix://") is Some(path) && path.has_prefix("/") else {
+    return empty
+  }
+  let name = "n" + path.to_owned()
+  let bound = (!self.mac || path == self.rex_socket()[:]) &&
     inspect_local("lsof", [
       "-nP",
       "-a",
@@ -148,11 +154,7 @@ async fn Manager::observe_rex(self : Manager) -> @core.RexView {
     sockets
     .split("\n")
     .any(line => {
-      line == "n" + socket[7:].to_owned() ||
-      (
-        !self.mac &&
-        line.has_prefix("n" + socket[7:].to_owned() + " type=STREAM")
-      )
+      line == name || (!self.mac && line.has_prefix(name + " type=STREAM"))
     })
   let network = match ts {
     { "state": "running", .. } => "running"
@@ -199,8 +201,7 @@ async fn Manager::observe_rex(self : Manager) -> @core.RexView {
       rex_read("ps", ["-ax", "-o", "pid=,ppid=,comm="]),
       pid,
     )
-    guard rex_status() is Ok(check) &&
-      @json.parse(check)
+    guard rex_json(["server", "status"])
       is { "instance_id": String(same), "session_count": Number(n, ..), .. } &&
       same == instance &&
       n == count else {
@@ -214,21 +215,7 @@ async fn Manager::observe_rex(self : Manager) -> @core.RexView {
 
 ///|
 async fn Manager::rex_logs(self : Manager, v : @core.RexView) -> Json {
-  let path = if v.manager == REX_LABEL {
-    self.home + "/.local/share/dockhand/rex.log"
-  } else {
-    self.home +
-    "/Library/Application Support/rex/servers/" +
-    v.endpoint_hash +
-    ".log"
-  }
-  let result = if self.mac &&
-    @fs.exists(path) &&
-    @fs.kind(path, follow_symlink=false) == Regular {
-    inspect_local("tail", ["-n", "40", path])
-  } else if self.mac {
-    inspect_local("rex", ["--autostart=false", "server", "logs", "-n", "40"])
-  } else {
+  let result = if !self.mac {
     inspect_local("journalctl", [
       "--user",
       "-u",
@@ -237,6 +224,17 @@ async fn Manager::rex_logs(self : Manager, v : @core.RexView) -> Json {
       "40",
       "--no-pager",
     ])
+  } else {
+    let path = if v.manager == REX_LABEL {
+      self.home + "/.local/share/dockhand/rex.log"
+    } else {
+      self.rex_dir(v) + ".log"
+    }
+    if @fs.exists(path) && @fs.kind(path, follow_symlink=false) == Regular {
+      inspect_local("tail", ["-n", "40", path])
+    } else {
+      inspect_local("rex", ["--autostart=false", "server", "logs", "-n", "40"])
+    }
   }
   guard result is Ok(text) else { return Json::null() }
   let levels = text

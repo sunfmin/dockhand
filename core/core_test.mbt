@@ -468,6 +468,13 @@ test "Rex acceptance checks every session and the new process independently of i
   }
   let next = { ..old, instance: "new", pid: 11, manager_pid: 11, version: "2", }
   assert_true(next.replaces(old, "agent", "2"))
+  assert_true(old.busy())
+  let idle = { ..old, sessions: [], }
+  assert_false(idle.busy())
+  assert_true({ ..idle, connections: 1, }.busy())
+  let programs = @core.rex_programs("12 11 task\n11 10 shell\n10 1 rex\n", 10)
+  assert_true({ ..idle, programs, }.busy())
+  assert_eq(programs.length(), 2)
   for
     bad in [
       { ..next, sessions: ["one", "other"], },
@@ -480,6 +487,7 @@ test "Rex acceptance checks every session and the new process independently of i
       { ..next, connections: -1, },
       { ..next, version: "1", },
       { ..next, pairing: "unavailable", },
+      { ..next, network: "disabled", },
       { ..next, endpoint_hash: "other", },
     ] {
     assert_false(bad.replaces(old, "agent", "2"))

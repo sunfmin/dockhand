@@ -48,7 +48,7 @@ async fn rex(
   confirm : String?,
   dry_run : Bool,
 ) -> @core.Answer {
-  let m = manager(db) catch {
+  let m = manager(db, label=REX_LABEL) catch {
     _ => return rex_failed("Cannot locate the user manager.")
   }
   let lock = if confirm is Some(_) {
@@ -68,7 +68,7 @@ async fn rex(
   let mut v = m.observe_rex() catch {
     _ => return rex_failed("Malformed Rex observation.")
   }
-  let unit = @fs.exists(m.rex_path())
+  let unit = @fs.exists(m.path)
   let reading = verb is ("ls" | "inspect")
   if reading {
     let info : Map[String, Json] = {
@@ -120,8 +120,8 @@ async fn rex(
     }
     return rex_failed("Cannot verify the local socket, service PID and work.")
   }
-  let file = if unit && @fs.kind(m.rex_path(), follow_symlink=false) == Regular {
-    @fs.read_text(m.rex_path())
+  let file = if unit && @fs.kind(m.path, follow_symlink=false) == Regular {
+    @fs.read_text(m.path)
   } else {
     ""
   }
@@ -265,7 +265,7 @@ async fn rex(
       stopped = true
       backup = m.backup_rex(if v.pid == 0 { expected } else { v }, ticket)
       guard m.observe_rex().socket == "absent" else { fail("socket acquired") }
-      m.start_rex(hash)
+      m.install_unit(Some(m.rex_unit(hash)))
       after = m.accept_rex(expected, REX_LABEL, version)
     }
     if after.network == "login_required" {

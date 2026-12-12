@@ -7,6 +7,7 @@ priv struct Manager {
   home : String
   db : String
   dir : String
+  label : String
   path : String
 }
 
@@ -40,7 +41,7 @@ async fn command(
 }
 
 ///|
-async fn manager(db : String) -> Manager {
+async fn manager(db : String, label~ : String = LABEL) -> Manager {
   let home = @env.get_env_var("HOME").unwrap_or("")
   let mac = match command("uname", ["-s"]).stdout_text().trim() {
     "Darwin" => true
@@ -64,8 +65,8 @@ async fn manager(db : String) -> Manager {
       fail("unsafe unit path")
     }
   }
-  let path = dir + "/" + LABEL + (if mac { ".plist" } else { ".service" })
-  { mac, home, db, dir, path, }
+  let path = dir + "/" + label + (if mac { ".plist" } else { ".service" })
+  { mac, home, db, dir, label, path, }
 }
 
 ///|
@@ -219,6 +220,39 @@ async fn Manager::stage(self : Manager, exe : String, build : String) -> Unit {
 }
 
 ///|
+async fn Manager::unload(self : Manager, label : String) -> Unit {
+  self.ctl(
+    if self.mac {
+      ["bootout", "gui/\{uid()}/\{label}"]
+    } else {
+      ["disable", "--now", label + ".service"]
+    },
+  )
+}
+
+///|
+async fn Manager::install_unit(self : Manager, unit : String?) -> Unit {
+  if unit is Some(contents) {
+    @fs.mkdir(self.dir, recursive=true, allow_existing=true)
+    atomic_file(self.path, @utf8.encode(contents), 0o600)
+  } else {
+    @fs.remove(self.path, allow_missing=true)
+  }
+  if !self.mac {
+    self.ctl(["daemon-reload"])
+  }
+  if unit is Some(_) {
+    self.ctl(
+      if self.mac {
+        ["bootstrap", "gui/\{uid()}", self.path]
+      } else {
+        ["enable", "--now", self.label + ".service"]
+      },
+    )
+  }
+}
+
+///|
 /// Stop also removes the launch-at-login entry. The pinned executable
 /// stays installed until uninstall. A retry converges from any prefix.
 async fn Manager::apply(
@@ -227,35 +261,10 @@ async fn Manager::apply(
   build : String,
 ) -> Unit {
   let running = target == "running"
-  let domain = "gui/\{uid()}"
-  let label = LABEL + ".service"
   if self.state() != "stopped" {
-    self.ctl(
-      if self.mac {
-        ["bootout", domain + "/" + LABEL]
-      } else {
-        ["disable", "--now", label]
-      },
-    )
+    self.unload(self.label)
   }
-  if running {
-    @fs.mkdir(self.dir, recursive=true, allow_existing=true)
-    atomic_file(self.path, @utf8.encode(self.unit(build)), 0o600)
-  } else {
-    @fs.remove(self.path, allow_missing=true)
-  }
-  if !self.mac {
-    self.ctl(["daemon-reload"])
-  }
-  if running {
-    self.ctl(
-      if self.mac {
-        ["bootstrap", domain, self.path]
-      } else {
-        ["enable", "--now", label]
-      },
-    )
-  }
+  self.install_unit(if running { Some(self.unit(build)) } else { None })
   for retry = 0; retry < 20; retry = retry + 1 {
     if self.state() == (if running { "running" } else { "stopped" }) {
       return

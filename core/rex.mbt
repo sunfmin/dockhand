@@ -17,7 +17,7 @@ pub fn may_stop(
 ) -> Bool where {
   proof_ensure: result => result == (verified && (!busy || force)),
 } {
-  verified && (!busy || force)
+  verified && !(busy && !force)
 }
 
 ///|
@@ -45,7 +45,7 @@ pub fn rex_programs(
   table : String,
   pid : Int32,
 ) -> FixedArray[RexProgram] raise {
-  let children : Map[Int32, Array[(Int32, String)]] = Map([])
+  let children : Map[Int32, Array[RexProgram]] = Map([])
   let mut found = false
   for line in table.split("\n") {
     if line.trim().is_empty() {
@@ -71,17 +71,23 @@ pub fn rex_programs(
     if !children.contains(parent) {
       children[parent] = []
     }
-    children[parent].push((id, if identifier(name) { name } else { "other" }))
+    children[parent].push({
+      pid: id,
+      program: if identifier(name) {
+        name
+      } else {
+        "other"
+      },
+    })
   }
   guard found else { fail("server exited") }
   let queue = [pid]
   let rows = []
   for i = 0; i < queue.length(); i = i + 1 {
-    for (child, name) in children.get(queue[i]).unwrap_or([]) {
-      guard !queue.contains(child) else { fail("invalid process tree") }
-      queue.push(child)
-      let row : RexProgram = { pid: child, program: name, }
-      rows.push(row)
+    for child in children.get(queue[i]).unwrap_or([]) {
+      guard !queue.contains(child.pid) else { fail("invalid process tree") }
+      queue.push(child.pid)
+      rows.push(child)
     }
   }
   FixedArray::from_array(rows)
@@ -145,7 +151,7 @@ pub fn RexView::replaces(
   (before.node == "" || v.node == before.node) &&
   before.sessions.all(s => v.sessions.contains(s)) &&
   (
-    v.pairing == "ready" ||
+    (v.network == "running" && v.node != "" && v.pairing == "ready") ||
     (rollback && before.network == v.network) ||
     (
       before.node == "" &&
