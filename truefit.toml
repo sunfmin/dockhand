@@ -141,3 +141,15 @@ name = "evidenced-direct-rule"
 says = "Recommend a scoped DIRECT rule only for a confirmed VPN detour."
 source = "docs/adr/0006-network-observations.md:7"
 check = ["test replay separates asymmetric payload from counters and requires both VPN legs for DIRECT"]
+
+[[promise]]
+name = "verified-recovery"
+says = "Only a fresh successful check resolves an incident."
+source = "docs/adr/0008-local-scheduler.md:11"
+check = ["test concurrent boots isolate a third failure and reverify only an approved recovery"]
+
+[[promise]]
+name = "idle-upgrade"
+says = "An upgrade also requires an idle queue and a runnable previous build."
+source = "docs/adr/0008-local-scheduler.md:7"
+check = ["test only an idle upgrade with rollback may replace a pinned service"]

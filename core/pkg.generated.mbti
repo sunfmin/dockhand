@@ -18,6 +18,8 @@ pub let binary : String
 
 pub fn canonical(String) -> String
 
+pub fn delay_ms(Int32) -> Int64
+
 pub let here : Caller
 
 pub let migrations : Array[String]
@@ -26,7 +28,17 @@ pub fn[T : @json.FromJson] optional_from(@json.Json?, path? : @json.DecodeContex
 
 pub fn[T : @json.ToJson] optional_json(T?) -> @json.Json
 
+pub fn recovery(String, String, String) -> @json.Json
+
 pub fn request(@json.Json) -> Result[Request, Answer]
+
+pub fn service_verb(String) -> Bool
+
+pub let service_verbs : ReadOnlyArray[(String, String)]
+
+pub fn streak(Int32, Bool) -> Int32
+
+pub fn target(String, String) -> String?
 
 pub let unscoped : Grant
 
@@ -200,6 +212,8 @@ pub(all) enum Request {
   Inventory(host~ : String?)
   Environment(user~ : String)
   Manage(Change)
+  Incidents(id~ : String?)
+  Service(verb~ : String, id~ : String?, confirm~ : String?, dry_run~ : Bool)
   Diagnose(peer~ : String, side~ : String, relay_port~ : Int32?)
   Replay(observations~ : String)
   Changes(since~ : String?, follow~ : Bool, change_kind~ : String?, limit~ : Int32)

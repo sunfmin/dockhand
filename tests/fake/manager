@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+case "${0##*/}" in
+  uname) cat "$HOME/os"; exit ;;
+  launchctl) ;;
+  systemctl) [ "$1" = --user ]; shift ;;
+esac
+state=$HOME/active
+case "$1" in
+  print) [ -f "$state" ] || exit 113; echo 'state = running'; exit ;;
+  show) if [ -f "$state" ]; then echo 'ActiveState=active'; echo 'UnitFileState=enabled'
+        else echo 'ActiveState=inactive'; echo 'UnitFileState=disabled'; fi; exit ;;
+esac
+echo "$*" >>"$HOME/writes"
+case "$1" in
+  daemon-reload) ;;
+  enable|bootstrap)
+    if [ -f "$HOME/fail" ]; then rm "$HOME/fail"; exit 1; fi
+    touch "$state" ;;
+  disable|bootout) rm -f "$state" ;;
+  *) exit 64 ;;
+esac

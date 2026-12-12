@@ -30,3 +30,7 @@ Jobs need `/bin/sh` and a `getconf` executable on PATH. SQLite is bundled. See `
 ## Develop
 
 With the MoonBit toolchain pinned in [.moon-version](.moon-version), run `. scripts/moon-path && moon build --target native --release cmd/main`. Run `./gate.sh` for the landing checks. Read `tide-cli help all` before changing the CLI or upgrading the generated runtime. Factorium cuts releases automatically from `master`.
+
+## Local scheduler
+
+Run `dockhand service --help` before installing the optional per-user scheduler. It requires a launchd GUI session on macOS or a systemd user manager on Linux. For unattended Linux boots use an account whose manager already starts at boot. The scheduler runs independently of `dockhand serve`.
