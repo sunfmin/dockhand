@@ -42,3 +42,7 @@ See `dockhand mac --help` for the standalone Hexnode bootstrap, installed repair
 ## Rex
 
 Run `dockhand rex --help` before managing a user's default server. This requires Rex on PATH, `ps`, `lsof` and the account's launchd GUI session or systemd user manager. Begin with `dockhand rex inspect`. Run login and pairing directly as the account holder.
+
+## Linux relay
+
+Read `dockhand relay --help` before handing off any listener. Install Dockhand at a stable, root-owned path. UDP requires systemd, nftables, conntrack, iproute2 and existing IPv4 forwarding. Use Tailscale for peer evidence. DERP requires a compatible derper at `/usr/local/bin/derper`, optokens available to the system manager, OpenSSL, curl, Bash and base64. No command changes ACLs or enables forwarding. See the [isolated relay test](docs/adr/0013-linux-relay.md).

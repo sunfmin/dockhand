@@ -12,6 +12,7 @@ pub(all) enum Request {
   Environment(user~ : String)
   Manage(Change)
   Incidents(id~ : String?)
+  Relay(verb~ : String, route~ : Route, confirm~ : String?, dry_run~ : Bool)
   Mac(verb~ : String, name~ : String?, confirm~ : String?, dry_run~ : Bool)
   Rex(verb~ : String, force~ : Bool, confirm~ : String?, dry_run~ : Bool)
   Service(verb~ : String, id~ : String?, confirm~ : String?, dry_run~ : Bool)
@@ -184,9 +185,14 @@ pub fn Request::rule(self : Request) -> (Role, Bool) {
     | Inventory(..)
     | Changes(..) => (Viewer, false)
     Incidents(..) | Service(verb="status" | "check", ..) => (Viewer, false)
+    Relay(verb="report", ..) => (Viewer, true)
+    Relay(verb="ls" | "inspect", ..) => (Owner, false)
     Rex(verb="inspect" | "ls", ..) => (Owner, false)
-    Mac(verb="apply", ..) | Throughput(..) | Rex(..) | Service(..) =>
-      (Owner, true)
+    Mac(verb="apply", ..)
+    | Throughput(..)
+    | Rex(..)
+    | Relay(..)
+    | Service(..) => (Owner, true)
     Mac(..) => (Owner, false)
     Manage(_) => (Admin, true)
     Environment(..) => (User, false)
@@ -710,6 +716,7 @@ pub fn Request::preview(self : Request) -> Bool {
     | Restore(dry_run~, ..)
     | Mac(dry_run~, ..)
     | Rex(dry_run~, ..)
+    | Relay(dry_run~, ..)
     | Service(dry_run~, ..)
     | Manage({ dry_run, .. })
     | Preflight(dry_run~, ..)
@@ -746,6 +753,19 @@ pub fn validate(request : Request) -> Answer? {
     Restore(confirm=Some(id), ..) | Backup(rollback=Some(id), ..) if !identifier(
         id,
       ) => Some(Answer::usage("Use the ID from the restore answer."))
+    Relay(verb~, route~, dry_run~, confirm~) if !route.valid(
+        verb,
+        dry_run || confirm is Some(_),
+      ) ||
+      (
+        confirm is Some(id) &&
+        (dry_run || !identifier(id) || verb is ("sync" | "report"))
+      ) =>
+      Some(
+        Answer::usage(
+          "Check relay verb, address, port, identity and review flags in dockhand relay --help.",
+        ),
+      )
     Mac(verb~, name~, confirm~, dry_run~) => {
       let valid = match (verb, name) {
         ("profile", None) => true

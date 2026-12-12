@@ -1,0 +1,67 @@
+#!/bin/bash
+# Install only in a new, disposable VM with no published ports. Destroy
+# the whole guest after running both phases of tests/relay-linux.
+set -euC
+cd /root
+test -f disposable-relay-lab
+systemd-detect-virt --vm --quiet
+! command -v optokens || exit 1
+! command -v tailscale || exit 1
+test ! -e /etc/systemd/system/relay-lab.service
+test ! -e /root/.local/share/dockhand/dockhand.db
+umask 077
+# Have derper mint its own server key with no externally reachable socket.
+timeout 1 derper -c /root/CONFIG -a 127.0.0.1:4567 -stun=false -http-port -1 >/dev/null 2>&1 || test $? = 124
+test -s CONFIG
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3 -subj /CN=11.0.0.1 -addext subjectAltName=IP:11.0.0.1 -keyout KEY -out CERT 2>/dev/null
+openssl x509 -in CERT -outform DER|sha256sum | cut -c1-64 >pin
+cat >/usr/local/bin/optokens <<'SH'
+#!/bin/sh
+[ "$2" = "dockhand-derp-$(cat /root/pin)" ] || exit 1
+case "$4" in CERT|KEY|CONFIG) base64 -w0 "/root/$4";; *) exit 1;;esac
+SH
+chmod 755 /usr/local/bin/optokens
+cat >/usr/local/bin/tailscale <<'SH'
+#!/bin/sh
+case "$*" in
+  "debug netmap") cat /root/lab-view ;;
+  *) exit 1 ;;
+esac
+SH
+chmod 755 /usr/local/bin/tailscale
+cat >net <<'NET'
+#!/bin/bash
+set -eu
+sysctl -qw net.ipv4.ip_forward=1
+for i in 1 2; do
+ ip netns add lab$i
+ ip link add v$i type veth peer name eth0 netns lab$i
+ ip addr add 10.1.$i.1/24 dev v$i
+ ip link set v$i up
+ ip -n lab$i addr add 10.1.$i.2/24 dev eth0
+ ip -n lab$i link set lo up
+ ip -n lab$i link set eth0 up
+ ip -n lab$i route add default via 10.1.$i.1
+done
+ip addr add 11.0.0.1/32 dev v1
+for j in 2 3; do
+ ip -n lab2 addr add 11.0.0.$j/32 dev eth0
+ ip route add 11.0.0.$j via 10.1.2.2
+done
+ip route add unreachable 11.0.0.0/24
+nft add table ip other_lab
+nft 'add chain ip other_lab pre { type nat hook prerouting priority -100; policy accept; }'
+nft add rule ip other_lab pre ip daddr 11.0.0.1 udp dport 41111 dnat to 11.0.0.2:31000
+NET
+cat >/etc/systemd/system/relay-lab.service <<'UNIT'
+[Unit]
+Before=dockhand-relay.service dockhand-derp.service
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /root/net
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now relay-lab

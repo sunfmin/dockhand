@@ -297,7 +297,7 @@ async test "adding Rex to schema six preserves network transfer reservations" {
     assert_true(
       answered([..here, "db", "export"])
       is {
-        "version": 7,
+        "version": 8,
         "tables": {
           "rex": [],
           "transfers": [{ "request_key": "reserved", "state": "running", .. }],
