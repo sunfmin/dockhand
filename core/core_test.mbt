@@ -589,6 +589,31 @@ test "MAP-E only accepts allocated UDP ports and owner requests round trip" {
 }
 
 ///|
+test "import requires an unprivileged port and handoff needs fresh gateway evidence" {
+  fn observation(port : Json) -> Json {
+    {
+      "legacy": true,
+      "result": "observing",
+      "gateway_hash": "router",
+      "internal": 4200,
+      "mappings": [{ "external": port, "lease": 60 }],
+    }
+  }
+  assert_eq(@core.import_binding(observation(1023)), None)
+  guard @core.import_binding(observation(1024)) is Some(binding) else {
+    fail("expected a binding at the first unprivileged port")
+  }
+  let missing_gateway : Json = {
+    "legacy": false,
+    "result": "missing",
+    "mappings": [],
+    "internal": 4200,
+    "target": 1024,
+  }
+  assert_false(@core.can_handoff(binding, missing_gateway, true))
+}
+
+///|
 test "account verbs round trip and refuse other roles and unsafe names" {
   for (verb, _) in @core.user_verbs {
     let c : @core.AccountCommand = {

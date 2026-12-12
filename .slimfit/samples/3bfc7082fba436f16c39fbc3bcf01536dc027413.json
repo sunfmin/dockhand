@@ -1,0 +1,29 @@
+{
+  "tip": "3bfc7082fba436f16c39fbc3bcf01536dc027413",
+  "from": "f6833d73272e7757312e08160085d2b2aca1b6c9",
+  "pool": 82,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "core/legacy.mbt:30:17: replace false with true in replacements [m-78138a83fb561292]",
+        "outcome": "killed"
+      },
+      {
+        "name": "core/mapping.mbt:56:55: replace && with || in transferable [m-1dbd2d07a3b30490]",
+        "outcome": "survived"
+      },
+      {
+        "name": "service/mapping.mbt:121:10: replace before.port < 0 with false in mapping [m-22877784d655798d]",
+        "outcome": "killed"
+      },
+      {
+        "name": "service/legacy.mbt:38:6: replace @db.open_current(db, known=@core.migrations.length()) is Some(s) with false in legacy_check [m-77628933db93ae74]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "core/mapping.mbt:56:34: replace == with != in transferable [m-a5e6d0a6285cfb6f]",
+        "outcome": "survived"
+      }
+    ]
+  }
+}

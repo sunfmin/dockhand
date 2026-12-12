@@ -1,0 +1,40 @@
+{
+  "tree": "3bfc7082fba436f16c39fbc3bcf01536dc027413+65dec494266af812",
+  "picker": "agy:eb167a8e-6266-4223-b06c-e2337ad0aa16:default",
+  "author": "codex:2950c6aa-ed66-54f6-a7a4-71bbc720ca1f:default",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "core/mapping.mbt:76:30: replace true with false in import_binding [m-df76754e0bdeaab6]",
+        "why": "Tests only exercise import_binding with external port 6200 and never check boundary ports that distinguish port_allowed's boolean flag.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "core/mapping.mbt:104:12: replace false with true in can_handoff [m-3e30349217f4d0a2]",
+        "why": "No test calls can_handoff with an unavailable or incomplete live payload lacking gateway_hash, internal, or target, so returning true on guard failure is untested.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/legacy.mbt:34:8: replace os == \"Linux\" with true in legacy_check [m-9b6a79cf609db8b8]",
+        "why": "The Darwin legacy test uses a wildcard pattern and never asserts that relay_units remains null on macOS.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/mapping.mbt:103:12: replace before.port >= 0 with false in mapping [m-8c9a73f40ea8f399]",
+        "why": "No test invokes mapping import when renewal is already enabled without a prior import, leaving the before.port >= 0 refusal guard unexercised.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/mapping.mbt:118:10: replace port is Some(_) || psid is Some(_) with false in mapping [m-acddd60078c1f1ca]",
+        "why": "mapping-contract tests blocked('handoff','rex','--port','6200') while the legacy job is still present and checks only exit code and fix text, so can_handoff masks removal of the port/psid guard.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 458
+}
