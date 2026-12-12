@@ -30,6 +30,7 @@ pub(all) enum Request {
   Throughput(node~ : String, key~ : String, confirm~ : String?, dry_run~ : Bool)
   Diagnose(peer~ : String, side~ : String, relay_port~ : Int32?)
   Replay(observations~ : String)
+  Plan(paths~ : String)
   /// `dockhand changes [--since <cursor>] [--follow]`: a stream, whose
   /// events `--follow` emits.
   Changes(
@@ -192,6 +193,7 @@ pub fn Request::rule(self : Request) -> (Role, Bool) {
     | History(_)
     | Diagnose(..)
     | Replay(..)
+    | Plan(..)
     | Inventory(..)
     | Changes(..) => (Viewer, false)
     Incidents(..) | Service(verb="status" | "check", ..) => (Viewer, false)

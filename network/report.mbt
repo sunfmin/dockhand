@@ -172,7 +172,7 @@ fn flow(node : String, side : String, a : Int32, b : Int32) -> @evidence.Flow {
 }
 
 ///|
-fn sample(r : Row) -> @evidence.Sample? {
+fn sample(r : Row, entries~ : Array[String]? = None) -> @evidence.Sample? {
   guard r.source is ("a" | "b" | "relay") &&
     r.side is ("a" | "b") &&
     r.node is ("system" | "rex") &&
@@ -185,7 +185,9 @@ fn sample(r : Row) -> @evidence.Sample? {
   let flow = flow(r.node, r.side, r.a_port, r.b_port)
   let path : @evidence.Path? = match r.path {
     "direct" => Some(Direct)
-    "udp" => Some(UdpForward("relay"))
+    "udp" if entries is None => Some(UdpForward("udp"))
+    name if entries is Some(names) && names.contains(name) =>
+      Some(UdpForward(name))
     "derp" => Some(Derp("derp"))
     "unknown" => None
     _ => return None
@@ -258,7 +260,7 @@ fn direction(
   for e in r.events {
     let actual = match e.actual {
       Some(Direct) => "direct"
-      Some(UdpForward(_)) => "udp"
+      Some(UdpForward(name)) => name
       Some(Derp(_)) => "derp"
       None => "unknown"
     }

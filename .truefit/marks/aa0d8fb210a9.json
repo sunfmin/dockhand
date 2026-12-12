@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "The planner never writes to a service.",
+  "source": "docs/adr/0017-relay-selection.md:3"
+}

@@ -137,6 +137,8 @@ fn payload(self : Request) -> Map[String, Json] {
         "side": Json::string(side),
         "relay_port": optional_json(relay_port),
       }
+    Plan(paths~) =>
+      { "command": "network", "verb": "plan", "paths": parsed(paths) }
     Replay(observations~) =>
       {
         "command": "network",
@@ -408,6 +410,8 @@ fn decode(object : Map[String, Json]) -> Request raise {
         side=optional_from(object.get("side")).unwrap_or("a"),
         relay_port=optional_from(object.get("relay_port")),
       )
+    "network" if object.get("verb") is Some(String("plan")) &&
+      object.get("paths") is Some(data) => Plan(paths=data.stringify())
     "network" if object.get("verb") is Some(String("replay")) &&
       object.get("observations") is Some(data) =>
       Replay(observations=data.stringify())
@@ -725,7 +729,8 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
   guard json is Object(object) else {
     raise path.error("an answer is an object")
   }
-  if object.get("kind") is Some(String("dockhand.backup")) ||
+  if object.get("kind") is Some(String("dockhand.path_plan")) ||
+    object.get("kind") is Some(String("dockhand.backup")) ||
     object.contains("verified") ||
     object.contains("incidents") ||
     object.contains("relay_host") ||

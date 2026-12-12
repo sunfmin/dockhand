@@ -35,3 +35,5 @@ Dockhand helps an operator check a development host or relay. It distinguishes w
 **Patrol** — A recurring check of a **machine** and its current **view**. A missed patrol leaves a gap in the record.
 
 **Probe path** — The route reported for a reply to one probe. It is a **candidate path** for application traffic.
+
+**Relay entry** — A public UDP endpoint that forwards to one **node**. Several entries may offer **candidate paths** to the same node.

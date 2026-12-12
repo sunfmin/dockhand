@@ -1,0 +1,9 @@
+{
+  "tree": "dd1277aa50ce1669707b0bbf8a5496de20f9b626+d1fba762150c532c",
+  "lines": 546,
+  "serves": "Select measured relay entries and plan reversible changes for Rex and system nodes",
+  "considered": "Reused network replay and the existing relay and Rex guards. Kept the planner read-only so it needs no parallel store or cross-machine execution service.",
+  "reviewer": "agy:dd7f3117-0750-4277-ab88-695dcc3a6feb:default",
+  "author": "codex:54b281a2-1eca-55b4-85eb-5fc69cb91196:default",
+  "as_is": "The change already reuses the existing replay/evidence pipeline (network/report.mbt sample/window/flow/direction and @evidence.replay), relay validation and CLI formatting (@core.endpoint, @core.validate, Route::line), restart guard (@core.may_stop), and input/transport plumbing without leaving dead code; the remaining lines are the minimal wire types, strict input validation, windowed quality/hysteresis ranking, next-step and rollback state machines, and help topic required for network plan."
+}
