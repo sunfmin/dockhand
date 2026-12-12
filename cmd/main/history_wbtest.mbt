@@ -1,4 +1,39 @@
 ///|
+async test "history limits detail to the newest 500 events but counts the full window" {
+  with_store(db => {
+    let store = jobs_store(db)
+    defer store.close()
+    store.write(dry_run=false, tx => {
+      tx.execute(
+        (
+          #|WITH RECURSIVE times(t) AS (SELECT 1 UNION ALL SELECT t+1 FROM times WHERE t<501)
+          #|INSERT INTO network_events SELECT t,'local','rex','none',
+          #|  CASE t%2 WHEN 0 THEN 'running' ELSE 'stopped' END FROM times
+        ),
+        [],
+      )
+    })
+    |> ignore
+    let result = answered([
+      "--db", db, "network", "history", "local", "--from-ms", "0", "--to-ms", "502",
+      "--view", "events",
+    ])
+    guard result
+      is {
+        "truncated": True,
+        "summary": { "events": 501, .. },
+        "rows": Array(rows),
+        ..
+      } else {
+      fail("expected a full event summary and a truncated page")
+    }
+    assert_eq(rows.length(), 500)
+    assert_true(rows[0] is { "at_ms": 501, .. })
+    assert_true(rows[499] is { "at_ms": 2, .. })
+  })
+}
+
+///|
 async test "an empty history has no loss, latency or throughput denominator" {
   with_store(db => {
     let result = answered([

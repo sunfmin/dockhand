@@ -1,0 +1,29 @@
+{
+  "tip": "32a172416d5b093bb69c96f58b87351fc790a977",
+  "from": "2d8c66150fdd992f3e930b7339c786e3ff37c2b7",
+  "pool": 705,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/mac_profile.mbt:51:18: replace && with || in full_disk [m-74cedf0eef4a8c97]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "core/core.mbt:773:57: replace && with || in validate [m-0403f403f4992789]",
+        "outcome": "killed"
+      },
+      {
+        "name": "service/service.mbt:207:54: replace && with || in handle [m-a12712cd2cb27dd8]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "service/lifecycle.mbt:98:6: replace state == \"unknown\" || (present && !owned) || (!present && state != \"stopped\") with false in lifecycle [m-66b4bfe87d2cd3be]",
+        "outcome": "killed"
+      },
+      {
+        "name": "service/lifecycle.mbt:236:21: replace != with == in lifecycle [m-2057ed1228b604a6]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
