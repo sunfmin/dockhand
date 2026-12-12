@@ -30,7 +30,7 @@ async test "even decrypted backups omit identity, history and active credentials
   assert_eq(@json.parse(@utf8.decode(key.unseal(token))), {
     "kind": "dockhand.backup",
     "version": 1,
-    "schema": 9,
+    "schema": 10,
     "duties": "dev",
     "revision": "42",
     "cursor": "2",

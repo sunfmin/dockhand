@@ -1,0 +1,10 @@
+{
+  "tree": "900c5b56167443d995b9327088f9bd278c8b67c1+d1fba762150c532c",
+  "lines": 603,
+  "serves": "Provision isolated standard Mac accounts and retire only idle identities with retained data",
+  "considered": "Reuse operator review, the Mac command boundary and the account holder’s default Rex endpoint. The existing Rex manager operates only on its own UID and cannot provision another account.",
+  "reviewer": "agy:a8abcd44-c4ed-40e6-89bb-d8e93f4f6d32:default",
+  "author": "codex:aca63837-e81c-565f-ad86-7b33c5bd69f4:default",
+  "cut": "service/user_script.mbt: fold the 4 repeated `read_record UniqueID PrimaryGroupID NFSHomeDirectory UserShell` calls into `standard()`, collapse the `shell=` `case` and `resume`/`suspend` `if`/`else` into one `case \"$state:$pending\"`, and replace the 4-line `present` `if`-block with `grep -Fxq \"$name\" <<<\"$local_names\" && present=true || present=false`; service/user.mbt: replace the `guard`/`return` in `Reservation::system` with `mac_probe(...).unwrap_or(\"unknown\")`; core/user.mbt: match `resume` and `suspend` directly in `AccountCommand::recovery` to drop `prefix`/`inverse` and fold the `pending` guard into the `match` in `AccountCommand::target`; cmd/main/main.mbt: inline `port_base` using `given(args, \"port-base\").map(t => whole(t).unwrap_or(0))`.",
+  "answer": "Applied all cuts. Centralized record reads and UID derivation, simplified shell and transition checks, used the probe fallback directly and inlined port parsing."
+}

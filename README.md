@@ -50,3 +50,7 @@ Read `dockhand relay --help` before handing off any listener. Install Dockhand a
 ## UDP mappings
 
 Start with `dockhand mapping --help`. The optional lease scheduler needs Python 3.9 or later with its standard library, `lsof`, and `route` on macOS or `ip` on Linux. The acting account must be able to inspect the daemon's IPv4 sockets. Retire any existing renewal job before authorizing handoff.
+
+## Standard Mac accounts
+
+Use `dockhand user --help` from a protected root installation with trusted system tools, externally authenticated SSH and Rex available to standard users. Removal requires suspension and retains the private home.

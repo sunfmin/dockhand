@@ -14,6 +14,7 @@ enum Command {
   Mac
   Network
   Mapping
+  User
   Rex
   Service
   Relay
@@ -200,6 +201,7 @@ impl @help.Command for Command with fn help(self) {
     Relay => relay_help()
     Mac => mac_help()
     Mapping => mapping_help()
+    User => user_help()
     Rex => rex_help()
     Service => service_help()
     Changes =>
@@ -528,6 +530,7 @@ fn manual() -> @help.Help[Command] {
       Mac,
       Network,
       Mapping,
+      User,
       Rex,
       Service,
       Relay,
@@ -715,6 +718,20 @@ async fn main {
             confirm=given(args, "confirm"),
             dry_run=flag(args, "dry-run"),
           ),
+          args,
+        ),
+      )
+    Run(User, args) =>
+      finish(
+        carry(
+          Account({
+            verb: value(args, "verb"),
+            name: value(args, "name"),
+            port_base: given(args, "port-base").map(t => whole(t).unwrap_or(0)),
+            keep_home: flag(args, "keep-home"),
+            dry_run: flag(args, "dry-run"),
+            confirm: given(args, "confirm"),
+          }),
           args,
         ),
       )

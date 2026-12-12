@@ -21,6 +21,16 @@ fn payload(self : Request) -> Map[String, Json] {
   match self {
     Environment(user~) =>
       { "command": "environment", "user": Json::string(user) }
+    Account(c) =>
+      {
+        "command": "user",
+        "verb": Json::string(c.verb),
+        "name": Json::string(c.name),
+        "port_base": optional_json(c.port_base),
+        "keep_home": Json::boolean(c.keep_home),
+        "confirm": optional_json(c.confirm),
+        "dry_run": Json::boolean(c.dry_run),
+      }
     Manage(c) => {
       let fields : Map[String, Json] = {
         "command": if c.duties == "" {
@@ -259,6 +269,17 @@ fn decode(object : Map[String, Json]) -> Request raise {
     fail("a request names its command")
   }
   match command {
+    "user" if object.get("verb") is Some(String(verb)) &&
+      user_verbs.iter().any(v => v.0 == verb) &&
+      object.get("name") is Some(String(name)) =>
+      Account({
+        verb,
+        name,
+        port_base: optional_from(object.get("port_base")),
+        keep_home: object.get("keep_home") is Some(True),
+        confirm: optional_from(object.get("confirm")),
+        dry_run: object.get("dry_run") is Some(True),
+      })
     "environment" if object.get("user") is Some(String(user)) =>
       Environment(user~)
     "enroll" | "unenroll" if object.get("host") is Some(String(host)) &&
@@ -682,6 +703,7 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
       object.contains("changed")
     ) ||
     object.get("mapping") is Some(String(_)) ||
+    object.get("user") is Some(String(_)) ||
     object.get("rex") is Some(String(_)) ||
     object.contains("service") ||
     object.contains("management") ||
