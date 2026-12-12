@@ -152,9 +152,9 @@ pub fn replacements(version : String) -> Json {
     "keep user prefix",
   )
   item(
-    "mac-host/scripts/mihomo.sh", "personal proxy", "dev apply", "holder-managed proxy",
-    "verify downloads and bypass paths", "no subscription, service or node selection",
-    "restore selection and holder rules",
+    "mac-host/scripts/mihomo.sh", "personal proxy", "proxy legacy", "holder reviews proxy takeover --dry-run and approved mihomo pin",
+    "proxy check, authenticated downloads and bypass paths", "isolated Mac acceptance pending, keep old script and files",
+    "holder runs proxy rollback or proxy recover after interruption",
   )
   item(
     "per-user/rex-udp-relay", "Rex UDP renewal", "mapping import", "managed Rex and single mapping",

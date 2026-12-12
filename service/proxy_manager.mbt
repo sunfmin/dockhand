@@ -75,6 +75,8 @@ let proxy_manager : String =
   #|            start(before)
   #|    else:
   #|        active.unlink(missing_ok=True)
+  #|    if 'handback' in plan:
+  #|        handback(plan['handback'])
   #|    pending.unlink()
   #|
   #|def change(before,after):

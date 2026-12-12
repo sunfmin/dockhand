@@ -6,7 +6,7 @@ A standard account can lack a writable global package manager. Resolve immutable
 
 Require an active account and repeat its identity checks. Run probes and installation as the account UID in a clean environment. A verified cache hit costs zero transfer bytes. Add the declared bytes and estimated cents for the missing packages. Download only after review of a sufficient byte allowance. The allowance covers archive bodies. Transport overhead and actual billing are external.
 
-The holder can run a personal proxy at the assigned loopback port, including with a pinned mihomo executable. Never fall through to a direct download after a proxy failure. Pass the address to curl for the requested operation. Leave startup, subscriptions, keys and login to the holder and optokens. A listening socket indicates availability for a connection, without proving a working route.
+The holder manages startup through dockhand proxy or retains their own listener. Never fall through to a direct download after a proxy failure. Run authentication and curl as the target UID. Supply managed credentials on stdin. Require a holder-owned listener even in the compatibility path. See [personal proxy](0025-personal-proxy.md).
 
 ## Recovery
 

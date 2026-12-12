@@ -45,3 +45,7 @@ Dockhand helps an operator check a development host or relay. It distinguishes w
 **Selection** — The **template revisions** requested for one account and its choice of personal proxy for downloads.
 
 **Renewal handoff** — A reviewed transfer of responsibility for keeping a UDP mapping alive. Import records the observed binding while the previous manager still owns renewal. Release stops Dockhand renewal before the previous manager resumes.
+
+**Personal proxy** — An account’s loopback HTTP forwarder. The holder chooses its upstream server from a subscription. Each managed listener and its control API require separate credentials.
+
+**Tool policy** — The holder’s default for a tool launched by `dockhand proxy exec`. An explicit `dockhand proxy run` requests the **personal proxy** regardless of this default.

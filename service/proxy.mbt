@@ -13,6 +13,7 @@ fn proxy_script() -> String {
     proxy_run,
     proxy_admin,
     proxy_routes,
+    proxy_legacy,
     proxy_cli,
   ].join("\n")
 }
