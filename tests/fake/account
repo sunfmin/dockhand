@@ -5,6 +5,7 @@ cd "$HOME"
 tool=${0##*/}
 echo "$tool ${1-}" >>calls
 case "$tool" in
+  install|cp|ln) : >install-attempt; exit 1 ;;
   uuidgen) printf '00000000-0000-4000-8000-%06d%06d\n' "$RANDOM" "$RANDOM" ;;
   who) if [[ -f login ]]; then cat login; fi ;;
   ioreg) printf '"IOPlatformUUID" = "00000000-0000-4000-8000-%012d"\n' "$(cksum <<<"$HOME" | cut -d' ' -f1)" ;;

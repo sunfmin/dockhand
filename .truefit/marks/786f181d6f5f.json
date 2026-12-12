@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Drain both streams and wait for each process concurrently within the existing deadlines.",
+  "source": "docs/adr/0006-network-observations.md:24"
+}

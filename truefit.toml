@@ -433,3 +433,23 @@ name = "stage-before-renewal"
 says = "Import only stages a binding with renewal disabled."
 source = "docs/adr/0021-legacy-handoff.md:7"
 check = ["test two schedulers follow managed UDP listeners and verify finite router leases"]
+
+[[promise]]
+name = "probe-launch"
+says = "Serialize only the launch step so another probe cannot inherit the writer."
+source = "docs/adr/0006-network-observations.md:24"
+check = ["test a stalled daemon times out without losing independent readings"]
+
+[[promise]]
+name = "probe-streams"
+says = "Drain both streams and wait for each process concurrently within the existing deadlines."
+source = "docs/adr/0006-network-observations.md:24"
+check = ["test a probe drains both full pipes before its deadline", "test a stalled daemon times out without losing independent readings"]
+why = "One mutex covers pipe creation through spawn. After release each pipe has one reader and a separate buffer. Neither reader waits on the other or the child. The task group joins all three under one deadline, so completion order cannot change the result."
+why_forever = true
+
+[[promise]]
+name = "operator-installs-rex"
+says = "Dockhand never installs it."
+source = "docs/adr/0022-account-rex.md:9"
+check = ["test activation requires trusted shared Rex before reserving a UID or creating a home"]

@@ -515,6 +515,13 @@ async test "adding accounts preserves relay recovery and UDP leases from schema 
 ///|
 async test "activation requires trusted shared Rex before reserving a UID or creating a home" {
   user_fixture((exe, root, env) => {
+    for tool in ["install", "cp", "ln"] {
+      @fs.write_text(
+        root + "/" + tool,
+        @fs.read_text("tests/fake/account"),
+        permission=0o700,
+      )
+    }
     let add = ["user", "add", "sample"]
     let dry = [..add, "--dry-run"]
     let confirm = args_of(field(invoke(exe, env, add), "confirm"))
@@ -528,6 +535,7 @@ async test "activation requires trusted shared Rex before reserving a UID or cre
     }
     assert_false(@fs.exists(root + "/verified"))
     assert_false(@fs.exists(root + "/executed"))
+    assert_false(@fs.exists(root + "/install-attempt"))
     @fs.remove(root + "/private")
     @fs.remove(root + "/rex")
     for args in [dry, add, confirm] {

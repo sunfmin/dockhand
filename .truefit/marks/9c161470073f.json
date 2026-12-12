@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Serialize only the launch step so another probe cannot inherit the writer.",
+  "source": "docs/adr/0006-network-observations.md:24"
+}
