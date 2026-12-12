@@ -16,6 +16,8 @@ pub const VERSION : Int32 = 1
 
 pub let binary : String
 
+pub fn canonical(String) -> String
+
 pub let here : Caller
 
 pub let migrations : Array[String]
@@ -26,6 +28,8 @@ pub fn[T : @json.ToJson] optional_json(T?) -> @json.Json
 
 pub fn request(@json.Json) -> Result[Request, Answer]
 
+pub let unscoped : Grant
+
 pub fn validate(Request) -> Answer?
 
 // Errors
@@ -35,6 +39,7 @@ pub fn validate(Request) -> Answer?
 pub(all) enum Answer {
   Doctor(findings~ : FixedArray[Finding])
   Inventory(report~ : String)
+  Management(report~ : String)
   Serving(url~ : String)
   Changes(changes~ : FixedArray[String], cursor~ : String)
   Exported(store~ : String)
@@ -59,10 +64,21 @@ pub impl @json.ToJson for Answer
 #derive(Eq, @debug.Debug)
 pub(all) enum Caller {
   Anyone
-  Operator(name~ : String, role~ : Role)
+  Operator(name~ : String, role~ : Role, credential~ : String, grant~ : Grant)
 }
 pub fn Caller::refusal(Self, Request) -> Refusal?
 pub fn Caller::who(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Change {
+  host : String
+  duties : String
+  reason : String
+  revision : String?
+  confirm : String?
+  dry_run : Bool
+}
+pub fn Change::line(Self) -> String
 
 #derive(Eq, @debug.Debug)
 pub(all) enum DbVerb {
@@ -94,6 +110,14 @@ pub impl @json.FromJson for Finding
 pub impl @json.ToJson for Finding
 
 #derive(Eq, @debug.Debug)
+pub(all) struct Grant {
+  host : String
+  duties : String
+  peer : String
+}
+pub fn Grant::covers(Self, String) -> Bool
+
+#derive(Eq, @debug.Debug)
 pub(all) enum JobVerb {
   List
   Show(id~ : String)
@@ -108,6 +132,7 @@ pub(all) struct Listed {
   credential : String
   operator : String
   role : Role
+  grant : Grant
   contact : Personal
   issued : Int64
 }
@@ -116,7 +141,7 @@ pub impl @json.ToJson for Listed
 
 #derive(Eq, @debug.Debug)
 pub(all) enum OperatorVerb {
-  Issue(operator~ : String, role~ : Role, contact~ : String, dry_run~ : Bool)
+  Issue(operator~ : String, role~ : Role, contact~ : String, grant~ : Grant, dry_run~ : Bool)
   Revoke(operator~ : String, credential~ : String?, confirm~ : String?, dry_run~ : Bool)
   List(reveal~ : Bool)
 }
@@ -173,6 +198,8 @@ pub impl @json.ToJson for Refusal
 pub(all) enum Request {
   Doctor
   Inventory(host~ : String?)
+  Environment(user~ : String)
+  Manage(Change)
   Changes(since~ : String?, follow~ : Bool, change_kind~ : String?, limit~ : Int32)
   Db(DbVerb)
   Preflight(key~ : String, dry_run~ : Bool)
@@ -189,11 +216,13 @@ pub impl @json.ToJson for Request
 pub(all) enum Role {
   Viewer
   Editor
+  User
   Admin
+  Owner
 }
+pub fn Role::admits(Self, Self) -> Bool
 pub fn Role::all() -> Array[Self]
 pub fn Role::parse(String) -> Self?
-pub fn Role::rank(Self) -> Int32
 pub impl @help.Table for Role
 pub impl @json.FromJson for Role
 pub impl @json.ToJson for Role

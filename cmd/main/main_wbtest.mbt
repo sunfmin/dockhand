@@ -451,7 +451,7 @@ async fn with_served(body : async (Served) -> Unit) -> Unit {
 async fn served(here : Array[String], body : async (Served) -> Unit) -> Unit {
   let root = @fs.tmpdir(prefix="dockhand-serve-")
   defer @fs.remove(root, recursive=true)
-  let token = credential(here[1], "op1", "admin")
+  let token = credential(here[1], "op1", "owner")
   let (_, env) = fixture(root, [])
   let access = ["@credential", token]
   let authorization = "Authorization: Bearer \{token}\r\n"
@@ -533,10 +533,14 @@ async test "all served commands authenticate and enforce roles on decoded reques
         .map(w => w.to_owned())
         .collect()
       let extra : Array[String] = match path {
+        "/enroll" =>
+          ["net-a/self", "--duties", "rex", "--reason", "setup", "--dry-run"]
+        "/unenroll" => ["net-a/self", "--reason", "retire", "--dry-run"]
+        "/environment" => ["ana"]
         "/inspect" => ["net-a/self"]
         "/preflight" => ["preview", "--dry-run"]
         "/job/list" => []
-        "/operator/issue" => ["--operator", "op1", "--role", "admin"]
+        "/operator/issue" => ["--operator", "op1", "--role", "owner"]
         "/operator/revoke" => ["--operator", "op1", "--dry-run"]
         p if p.has_prefix("/job/") => ["42"]
         _ => []
@@ -564,6 +568,9 @@ async test "all served commands authenticate and enforce roles on decoded reques
       if path
         is ("/operator/issue"
         | "/operator/revoke"
+        | "/enroll"
+        | "/unenroll"
+        | "/environment"
         | "/db/export"
         | "/preflight"
         | "/job/cancel"
@@ -1036,9 +1043,9 @@ async test "concurrent first opens create one store and issue one credential" {
   assert_eq(field(first, "cursor"), "1")
   assert_false(first.stringify().contains("op_"))
   guard first is Object(fields) else { fail("no store") }
-  assert_eq(fields.get("version"), Some(2))
+  assert_eq(fields.get("version"), Some(3))
   let (code, answer) = ran(
-    [..here, "operator", "issue", "--operator", "ops", "--role", "admin"],
+    [..here, "operator", "issue", "--operator", "ops", "--role", "owner"],
   )
   assert_eq((code, fault_code(answer)), (36, "credential_exists"))
   let dry = answered(

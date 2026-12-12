@@ -51,6 +51,10 @@ name = "status-json"
 args = ["running"]
 
 [[standin.case]]
+name = "whois-stable-id"
+args = ["whois"]
+
+[[standin.case]]
 name = "needs-login"
 args = ["logged-out"]
 fault = "logged-out"

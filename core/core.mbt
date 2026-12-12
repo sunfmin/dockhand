@@ -9,6 +9,8 @@ pub(all) enum Request {
   /// `dockhand doctor`.
   Doctor
   Inventory(host~ : String?)
+  Environment(user~ : String)
+  Manage(Change)
   /// `dockhand changes [--since <cursor>] [--follow]`: a stream, whose
   /// events `--follow` emits.
   Changes(
@@ -59,7 +61,13 @@ pub fn Request::job(self : Request) -> Bool {
 pub(all) enum OperatorVerb {
   /// `operator issue --operator <name> --role <role> [--contact <text>]
   /// [--dry-run]`: a credential issued to one person, shown once.
-  Issue(operator~ : String, role~ : Role, contact~ : String, dry_run~ : Bool)
+  Issue(
+    operator~ : String,
+    role~ : Role,
+    contact~ : String,
+    grant~ : Grant,
+    dry_run~ : Bool,
+  )
   /// `operator revoke --operator <name> [--credential <id>] [--confirm
   /// <plan-id>]`: every credential of the person ended, or the one named.
   /// Irreversible: without `--confirm` it answers its plan.
@@ -74,33 +82,60 @@ pub(all) enum OperatorVerb {
 }
 
 ///|
-/// The operators' roles, least first: each admits every command the roles
-/// before it admit.
+/// A scoped role is independent of the diagnostic roles.
 #derive(Eq, Debug)
 pub(all) enum Role {
   Viewer
   Editor
+  User
   Admin
+  Owner
 }
 
 ///|
-/// Every role, least first, as the manual lists them.
 pub fn Role::all() -> Array[Role] {
-  [Viewer, Editor, Admin]
+  [Viewer, Editor, User, Admin, Owner]
 }
 
 ///|
-/// Where `self` stands among the roles: a role admits every command of a
-/// rank up to its own.
-pub fn Role::rank(
+/// A delegated role cannot inherit global diagnostic or owner privileges.
+pub fn Role::admits(
   self : Role,
-) -> Int32 where {
-  proof_ensure: result => 0 <= result && result <= 2,
+  required : Role,
+) -> Bool where {
+  proof_ensure: result => {
+    match required {
+      Owner =>
+        match self {
+          Owner => result
+          _ => !result
+        }
+      _ => true
+    }
+  },
 } {
   match self {
-    Viewer => 0
-    Editor => 1
-    Admin => 2
+    Owner => true
+    Admin =>
+      match required {
+        Admin => true
+        _ => false
+      }
+    User =>
+      match required {
+        User => true
+        _ => false
+      }
+    Viewer =>
+      match required {
+        Viewer => true
+        _ => false
+      }
+    Editor =>
+      match required {
+        Viewer | Editor => true
+        _ => false
+      }
   }
 }
 
@@ -109,18 +144,21 @@ pub impl @help.Table for Role with fn code(self) {
   match self {
     Viewer => "viewer"
     Editor => "editor"
+    User => "user"
     Admin => "admin"
+    Owner => "owner"
   }
 }
 
 ///|
 pub impl @help.Table for Role with fn help(self) {
   match self {
-    Viewer =>
-      "Reads: every command that changes nothing, personal fields masked."
-    Editor => "Writes what the tool keeps, as well."
-    Admin =>
-      "Issues and revokes credentials, exports the store, and reveals personal fields, as well."
+    Viewer => "Read discovery, diagnostics, changes and masked operator names."
+    Editor => "Viewer plus diagnostic jobs."
+    User => "Read your own environment and Rex access on the granted host."
+    Admin => "Inspect the granted host and manage its delegated duties."
+    Owner =>
+      "Full authority on this store, including credential and export access."
   }
 }
 
@@ -134,16 +172,18 @@ pub fn Role::parse(code : String) -> Role? {
 /// The least role that may run `self`, and whether its call is a row of the
 /// audit, answered or refused: a write, or a read that reveals personal
 /// fields. One exhaustive `match`, so a command added to `Request` without
-/// them does not compile. Revealing personal fields takes `Admin`.
+/// them does not compile. Revealing personal fields takes `Owner`.
 pub fn Request::rule(self : Request) -> (Role, Bool) {
   match self {
     Doctor | Inventory(..) | Changes(..) => (Viewer, false)
-    Db(Export) => (Admin, false)
+    Manage(_) => (Admin, true)
+    Environment(..) => (User, false)
+    Db(Export) => (Owner, false)
     Preflight(..) | Job(Cancel(..) | Resume(..)) => (Editor, true)
     Job(List | Show(..) | Wait(..) | Follow(..)) => (Viewer, false)
     Operator(List(reveal=false)) => (Viewer, false)
-    Operator(List(reveal=true)) => (Admin, true)
-    Operator(Issue(..) | Revoke(..)) => (Admin, true)
+    Operator(List(reveal=true)) => (Owner, true)
+    Operator(Issue(..) | Revoke(..)) => (Owner, true)
   }
 }
 
@@ -175,6 +215,7 @@ pub(all) struct Listed {
   credential : String
   operator : String
   role : Role
+  grant : Grant
   contact : Personal
   issued : Int64
 }
@@ -187,13 +228,18 @@ pub(all) struct Listed {
 #derive(Eq, Debug)
 pub(all) enum Caller {
   Anyone
-  Operator(name~ : String, role~ : Role)
+  Operator(name~ : String, role~ : Role, credential~ : String, grant~ : Grant)
 }
 
 ///|
 /// The caller of a local run: the operator who holds the store, every role
 /// theirs. `operator issue` refuses the name.
-pub let here : Caller = Operator(name="local", role=Admin)
+pub let here : Caller = Operator(
+  name="local",
+  role=Owner,
+  credential="",
+  grant=unscoped,
+)
 
 ///|
 /// Who `self` is, as the audit and a plan record it.
@@ -210,8 +256,19 @@ pub fn Caller::who(self : Caller) -> String {
 pub fn Caller::refusal(self : Caller, request : Request) -> Refusal? {
   match (self, request) {
     (Anyone, _) => Some(NoCredential)
+    (
+      Operator(role=Admin, grant~, ..),
+      Inventory(host=Some(host))
+      | Manage({ host, .. }),
+    ) => if grant.host == host { None } else { Some(RoleNeeded) }
+    (Operator(role=User, name~, ..), Environment(user~)) =>
+      if name == user {
+        None
+      } else {
+        Some(RoleNeeded)
+      }
     (Operator(role~, ..), _) =>
-      if role.rank() >= request.rule().0.rank() {
+      if role.admits(request.rule().0) {
         None
       } else {
         Some(RoleNeeded)
@@ -386,7 +443,7 @@ pub impl @help.Table for Refusal with fn help(self) {
     BadRequest =>
       "The body sent to `serve` is not a request (400): send the whole request as JSON, as `dockhand --server` does."
     NotLoopback =>
-      "`serve` was given an address other than loopback: it listens on `127.0.0.1` only."
+      "`serve` was given an address other than loopback: use numeric loopback or a verified Tailscale endpoint from dockhand serve --help."
     ListenFailed =>
       "`serve` cannot listen on the address, such as a port in use: the message says why."
     NoServer =>
@@ -415,9 +472,9 @@ pub impl @help.Table for Refusal with fn help(self) {
     NoCredential =>
       "The command takes an operator's credential and none was sent (401): send the token `operator issue` answered through the dockhand optokens profile."
     BadCredential =>
-      "The credential was revoked, or never issued (401): ask an admin for a new one."
+      "The credential was revoked, or never issued (401): ask an owner for a new one."
     RoleNeeded =>
-      "The caller's role does not admit the command (403): the roles, least first, are listed above; ask an admin for a credential of the role it needs."
+      "The caller's role does not admit the command (403): the roles are listed above; ask an owner for a credential of the role it needs."
     NoPlan =>
       "`--confirm` names no plan of the caller's for the same command and arguments (404): run it without `--confirm` for its plan."
     PlanUsed =>
@@ -447,6 +504,7 @@ pub(all) enum Answer {
   /// `doctor`'s answer: each finding with its fix.
   Doctor(findings~ : FixedArray[Finding])
   Inventory(report~ : String)
+  Management(report~ : String)
   /// `serve`'s first line, once it listens: its URL.
   Serving(url~ : String)
   /// `changes`' answer: each change after `--since`, and the store's cursor
@@ -641,7 +699,8 @@ pub fn Answer::exit_code(
 /// A preview never appends an audit row or starts a runner.
 pub fn Request::preview(self : Request) -> Bool {
   match self {
-    Preflight(dry_run~, ..)
+    Manage({ dry_run, .. })
+    | Preflight(dry_run~, ..)
     | Job(Cancel(dry_run~, ..) | Resume(dry_run~, ..))
     | Operator(Issue(dry_run~, ..) | Revoke(dry_run~, ..)) => dry_run
     _ => false
@@ -652,6 +711,7 @@ pub fn Request::preview(self : Request) -> Bool {
 /// Keep identifiers safe to include in undo and confirmation commands.
 fn identifier(text : String) -> Bool {
   text != "" &&
+  !text.contains("op_") &&
   text.length() <= 128 &&
   !text.has_prefix("-") &&
   text
@@ -663,6 +723,14 @@ fn identifier(text : String) -> Bool {
 /// The same semantic checks apply to argv, files and served requests.
 pub fn validate(request : Request) -> Answer? {
   match request {
+    Manage(change) => change.invalid()
+    Operator(Issue(role~, grant~, contact~, ..)) if !grant.valid(role) ||
+      (contact != "" && (!identifier(contact) || !contact.contains("@"))) =>
+      Some(
+        Answer::usage(
+          "Check --host, --duties and --peer in dockhand operator --help. Keep secrets out of contact.",
+        ),
+      )
     Changes(limit~, ..) if limit <= 0 =>
       Some(Answer::usage("Use a positive --limit."))
     Preflight(key~, ..) if !identifier(key) =>

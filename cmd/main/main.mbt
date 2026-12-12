@@ -8,6 +8,9 @@ enum Command {
   Doctor
   Ls
   Inspect
+  Enroll
+  Unenroll
+  Environment
   Changes
   Db
   Request
@@ -57,6 +60,57 @@ impl @help.Command for Command with fn help(self) {
         },
       )
     }
+    Environment =>
+      @help.CommandHelp::new(
+        "environment",
+        group=by_the_agent,
+        text=(
+          #|Read one user's effective environment access on the local or serving machine. A user can request their own operator name. Owners may check any user.
+          #|
+          #|Run dockhand environment ana for {"environment":"ana","dev":true,"rex":false}. Access requires a live user grant and matching local enrollment.
+        ),
+        args=[@help.Arg::positional("user", help="User operator name.")],
+      )
+    Enroll | Unenroll => {
+      let add = self is Enroll
+      let args = [
+        @help.Arg::positional(
+          "host",
+          help="Stable tailnet/node of self from ls.",
+        ),
+      ]
+      if add {
+        args.push(duties())
+      }
+      @help.CommandHelp::new(
+        if add {
+          "enroll"
+        } else {
+          "unenroll"
+        },
+        group="Run by the operator",
+        text=(
+          #|Replace or clear the local or serving machine's managed duties. An owner or an admin covering the host and the duties being changed can authorize this. Only local SQLite intent changes. There is no restart or shell command.
+          #|
+          #|Try dockhand enroll net-a/self --duties dev,rex --reason setup --dry-run or dockhand unenroll net-a/self --reason retire --dry-run. Remove --dry-run to get plan, plan_id, plan_expires (Unix ms) and confirm. Run the returned confirm line on the same store with the same credential within ten minutes. On plan_changed inspect again.
+          #|
+          #|A preview or result gives {"management":"net-a/self","before":{…},"after":{…},"changed":true,"undo":["…"]}. Undo checks the resulting revision before restoring previous duties. An identical retry returns changed false. Keep the same --db or --server on returned lines.
+        ),
+        args=[
+          ..args,
+          @help.Arg::option(
+            "reason",
+            help="Required category. Use setup, maintenance, retire or rollback.",
+          ),
+          @help.Arg::option("confirm", help="Apply the reviewed plan ID."),
+          @help.Arg::option(
+            "if-revision",
+            help="Apply directly against this inspected revision (a decimal string).",
+          ),
+          @help.Arg::flag("dry-run", help="Preview without saving a plan."),
+        ],
+      )
+    }
     Changes =>
       @help.CommandHelp::new(
         "changes",
@@ -89,9 +143,9 @@ impl @help.Command for Command with fn help(self) {
         "db",
         group=by_the_agent,
         text=(
-          #|Export the local or serving machine’s SQLite store in one snapshot. Requires admin. Protect the output as it includes personal contacts, hashes and audit history.
+          #|Export the local or serving machine’s SQLite store in one snapshot. Requires owner. Protect the output as it includes personal contacts, hashes and audit history.
           #|
-          #|The quick command dockhand db export returns {"version":2,"tables":{…},"cursor":"0"} with schema version, rows by table and a recovery cursor. On store_newer upgrade Dockhand before opening this store.
+          #|The quick command dockhand db export returns {"version":3,"tables":{…},"cursor":"0"} with schema version, rows by table and a recovery cursor. On store_newer upgrade Dockhand before opening this store.
         ),
         args=[
           @help.Arg::positional("verb", help="Store operation.", values=[
@@ -183,13 +237,13 @@ impl @help.Command for Command with fn help(self) {
         "operator",
         group="Run by the operator",
         text=(
-          #|Manage credentials on the local or serving machine. Bootstrap locally with dockhand operator issue --operator ops --role admin. Save the token in the dockhand optokens profile under DOCKHAND_OPERATOR_TOKEN.
+          #|Manage credentials on the local or serving machine. Bootstrap locally with dockhand operator issue --operator ops --role owner. Admin grants require --host and --duties. User grants require --host and dev, rex or both in --duties. Revoke and reissue older unscoped admin grants locally. Save the token in the dockhand optokens profile under DOCKHAND_OPERATOR_TOKEN.
           #|
-          #|Admin issue returns {"operator":"ops","role":"admin","credential":"…","token":"…","changed":true,"undo":["…"]}. The token appears once and the store keeps its hash. A preview returns null for token. A retry returns changed false without a token or undo. For credential_exists, revoke before changing role or contact.
+          #|Owner issue returns {"operator":"ops","role":"owner","credential":"…","token":"…","changed":true,"undo":["…"]}. The token appears once and the store keeps its hash. A preview returns null for token. A retry returns changed false without a token or undo. For credential_exists, revoke before changing role or contact.
           #|
-          #|List returns {"credentials":[{"credential":"…","operator":"ops","role":"admin","issued":0,"contact":""}]}. Contacts are masked unless an admin requests --reveal. Issued is milliseconds since the epoch.
+          #|List returns {"credentials":[{"credential":"…","operator":"ops","role":"owner","issued":0,"contact":""}]}. Contacts are masked unless an owner requests --reveal. Issued is milliseconds since the epoch.
           #|
-          #|Admin revoke returns {"plan":"…","plan_id":"…","plan_expires":0,"confirm":"…","changed":false}. Review before confirming on the same store as the same operator. Expiry is milliseconds since the epoch. A changed, used or expired plan needs a fresh review. Confirmation and --dry-run return changed and credentials ended. On change undo is null with an irreversible reason because a revoked token cannot be restored.
+          #|Owner revoke returns {"plan":"…","plan_id":"…","plan_expires":0,"confirm":"…","changed":false}. Review before confirming on the same store as the same operator. Expiry is milliseconds since the epoch. A changed, used or expired plan needs a fresh review. Confirmation and --dry-run return changed and credentials ended. On change undo is null with an irreversible reason because a revoked token cannot be restored.
         ),
         args=[
           @help.Arg::positional("verb", help="Credential operation.", values=[
@@ -205,7 +259,19 @@ impl @help.Command for Command with fn help(self) {
               (@help.Table::code(role), @help.Table::help(role))
             }),
           ),
-          @help.Arg::option("contact", help="Optional contact for issue."),
+          @help.Arg::option(
+            "host",
+            help="Required tailnet/node for admin and user grants.",
+          ),
+          duties(),
+          @help.Arg::option(
+            "peer",
+            help="Bind to this Tailscale caller tailnet/node instead of loopback.",
+          ),
+          @help.Arg::option(
+            "contact",
+            help="Optional nonsecret email for issue.",
+          ),
           @help.Arg::option(
             "credential",
             help="Limit revoke to one credential ID.",
@@ -214,7 +280,7 @@ impl @help.Command for Command with fn help(self) {
             "confirm",
             help="Run the reviewed revoke plan by ID.",
           ),
-          @help.Arg::flag("reveal", help="List full contacts as admin."),
+          @help.Arg::flag("reveal", help="List full contacts as owner."),
           @help.Arg::flag(
             "dry-run",
             help="Preview issue or revoke without saving a plan.",
@@ -226,14 +292,14 @@ impl @help.Command for Command with fn help(self) {
         "serve",
         group="Run by the operator",
         text=(
-          #|Start a loopback HTTP service on this machine and recover lost jobs. Each command requires a bearer credential even on loopback.
+          #|Start an authenticated HTTP service on this machine and recover lost jobs. Each command requires a bearer credential even on loopback.
           #|
-          #|Read {"serving":"http://127.0.0.1:7878"} from stdout and use the returned URL with --server. External binds give not_loopback. For listen_failed try 127.0.0.1:0. Request summaries go to stderr. SIGTERM drains active requests. See dockhand help api.
+          #|Read {"serving":"http://127.0.0.1:7878"} from stdout and use the returned URL with --server. To serve a peer, issue its grant with --peer tailnet/node, then bind the exact self Tailscale IPv4 address. Use the full printed http://IP:port/tailnet/node with --server. Both ends require Tailscale status and whois agreement. Other binds give not_loopback. For listen_failed try 127.0.0.1:0. Request summaries go to stderr. SIGTERM drains active requests. See dockhand help api.
         ),
         args=[
           @help.Arg::option(
             "listen",
-            help="Loopback address and port. Use port 0 for a free port.",
+            help="Loopback or self Tailscale IPv4 and port. Use port 0 for a free port.",
             default="127.0.0.1:7878",
           ),
         ],
@@ -260,11 +326,11 @@ fn manual() -> @help.Help[Command] {
       #|
       #|Each machine owns its SQLite store under $XDG_DATA_HOME/dockhand/dockhand.db (default ~/.local/share/dockhand/dockhand.db). Opening it migrates it. A write uses a transaction. A dry run rolls back. Follow a db export cursor with changes --since.
       #|
-      #|Local commands have admin access. For loopback HTTP, issue an operator credential locally, save it in the dockhand optokens profile as DOCKHAND_OPERATOR_TOKEN and start dockhand serve. Pass its printed URL with --server. The client reads the field from the injected environment or optokens get. External addresses are refused pending host authorization. Roles are cumulative.
+      #|Local commands have owner access. For loopback HTTP, issue an operator credential locally, save it in the dockhand optokens profile as DOCKHAND_OPERATOR_TOKEN and start dockhand serve. Pass its printed URL with --server. The client reads the field from the injected environment or optokens get. For Tailscale see dockhand serve --help. Admin and user grants are scoped separately from diagnostic roles.
       #|
       #|{table:role}
       #|
-      #|Writes and contact reveals are audited, including refusals. Previews leave no audit row. Revocation needs a confirmed plan.
+      #|Use nonsecret names, job keys and email contacts. Writes and contact reveals are audited, including refusals. Previews leave no audit row. Revocation needs a confirmed plan.
       #|
       #|Commands print one JSON object. Help and --version print text. Streams emit JSON events first. Serve prints its URL when ready. The internal job runner writes its result to SQLite. A refusal has error and faults, each with code, message and fix. The first code determines the nonzero exit.
       #|
@@ -289,6 +355,9 @@ fn manual() -> @help.Help[Command] {
       Doctor,
       Ls,
       Inspect,
+      Enroll,
+      Unenroll,
+      Environment,
       Changes,
       Db,
       Request,
@@ -391,6 +460,27 @@ async fn main {
     Run(Ls, args) => finish(carry(Inventory(host=None), args))
     Run(Inspect, args) =>
       finish(carry(Inventory(host=Some(value(args, "host"))), args))
+    Run(Environment, args) =>
+      finish(carry(Environment(user=value(args, "user")), args))
+    Run(Enroll | Unenroll as action, args) => {
+      let duties = value(args, "duties")
+      if action is Enroll && duties == "" {
+        return finish(@core.Answer::usage("Specify --duties for enroll."))
+      }
+      finish(
+        carry(
+          Manage({
+            host: value(args, "host"),
+            duties,
+            reason: value(args, "reason"),
+            revision: given(args, "if-revision"),
+            confirm: given(args, "confirm"),
+            dry_run: flag(args, "dry-run"),
+          }),
+          args,
+        ),
+      )
+    }
     Run(Doctor, args) => finish(carry(Doctor, args))
     Run(Changes, args) => {
       let since = given(args, "since")
@@ -587,9 +677,18 @@ fn whole(text : String) -> Int32? {
 async fn operator(args : @argparse.Matches) -> Unit {
   let operator = value(args, "operator")
   let action = value(args, "verb")
+  let grant : @core.Grant = {
+    host: value(args, "host"),
+    duties: value(args, "duties"),
+    peer: value(args, "peer"),
+  }
   if (
       action != "issue" &&
-      (given(args, "role") != None || given(args, "contact") != None)
+      (
+        grant != @core.unscoped ||
+        given(args, "role") != None ||
+        given(args, "contact") != None
+      )
     ) ||
     (
       action != "revoke" &&
@@ -620,6 +719,7 @@ async fn operator(args : @argparse.Matches) -> Unit {
       Issue(
         operator~,
         role~,
+        grant~,
         contact=value(args, "contact"),
         dry_run=flag(args, "dry-run"),
       )
@@ -633,4 +733,12 @@ async fn operator(args : @argparse.Matches) -> Unit {
       )
   }
   finish(carry(Operator(verb), args))
+}
+
+///|
+fn duties() -> @help.Arg {
+  @help.Arg::option(
+    "duties",
+    help="Comma-separated subset of dev,relay,proxy,rex without duplicates.",
+  )
 }

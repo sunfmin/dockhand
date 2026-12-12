@@ -4,6 +4,10 @@ set -eu
 if [ -n "${DOCKHAND_TEST_CALLS:-}" ]; then
   printf '%s\n' "$*" >>"$DOCKHAND_TEST_CALLS"
 fi
+if [ "$*" = "whois --json 100.64.0.2:443" ]; then
+  echo '{"Node":{"StableID":"peer"}}'
+  exit 0
+fi
 [ "$#" = 2 ] && [ "$1" = status ] && [ "$2" = --json ] || exit 64
 case "${TRUEFIT_FAULT:-}" in
   denied) echo "Access denied: access denied" >&2; exit 1 ;;

@@ -91,3 +91,64 @@ fn local_url(server : String) -> Bool {
   port.length() <= 5 &&
   port.iter().all(c => c is ('0'..<='9'))
 }
+
+///|
+/// Require an explicit stable pin before asking optokens for a bearer.
+/// Only the numeric authority is passed to the HTTP client.
+async fn endpoint(url : String) -> String? {
+  if local_url(url) {
+    return Some(url)
+  }
+  guard url.strip_prefix("http://") is Some(rest) && rest.find("/") is Some(i) else {
+    return None
+  }
+  let addr = rest[:i].to_owned()
+  if node_at(addr, false) == Some(rest[i + 1:].to_owned()) {
+    Some("http://" + addr)
+  } else {
+    None
+  }
+}
+
+///|
+/// Never use forwarded headers or names. Require agreement between the
+/// active observer and the daemon's identity for the actual TCP peer.
+async fn node_at(addr : String, is_self : Bool) -> String? {
+  guard addr.find(":") is Some(i) &&
+    addr.has_prefix("100.") &&
+    addr.iter().all(c => c is ('0'..<='9' | '.' | ':')) &&
+    addr[i + 1:].length() > 0 &&
+    addr[i + 1:].length() <= 5 &&
+    !addr[i + 1:].contains(":") else {
+    return None
+  }
+  let ip = addr[:i].to_owned()
+  let view = @local.collect(source="system", timeout_ms=3000)
+  for row in view.sightings {
+    if row.is_self != is_self || !row.addresses.contains(ip) {
+      continue
+    }
+    if is_self {
+      return Some(host_id(row))
+    }
+    let identity = try {
+      let result = @async.with_timeout(3000, () => {
+        @process.run(
+          "tailscale",
+          ["whois", "--json", addr],
+          stdin=Empty,
+          stdout=Collect,
+          stderr=Discard,
+        )
+      })
+      @json.parse(result.stdout_text(), reject_duplicate_keys=true)
+    } catch {
+      _ => return None
+    }
+    if identity is { "Node": { "StableID": String(id), .. }, .. } &&
+      id == row.key.id {
+      return Some(host_id(row))
+    }
+  }
+  None
+}
