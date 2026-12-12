@@ -1,5 +1,10 @@
 #!/bin/sh
 [ "$1" = --help ] && exit 0
+if [ "${0##*/} $*" = "optokens get dockhand --field DOCKHAND_BACKUP_KEY" ]; then
+  echo 'synthetic-secret-diagnostic' >&2
+  printf '%s' "${TEST_KEY-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}"
+  exit "${TEST_STATUS:-0}"
+fi
 [ -z "$REX_SERVER$DOCKHAND_OPERATOR_TOKEN" ] || exit 2
 case "${0##*/} $*" in
   'tailscale status --json') echo '{"BackendState":"Running","CurrentTailnet":{"StableID":"private"},"Self":{"ID":"first","Addrs":["192.0.2.1:4100"]},"Peer":{"k":{"ID":"second","HostName":"desk","Active":true,"Online":true,"CurAddr":"192.0.2.2:5200","TxBytes":180,"RxBytes":90,"Relay":"hidden"}}}' ;;

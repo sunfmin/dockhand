@@ -1,0 +1,10 @@
+{
+  "tree": "06c2709d0a991d525f1ba71b65c57e6a1403ac55+862cd51f174e9280",
+  "lines": 542,
+  "serves": "Portable authenticated SQLite enrollment backup, verification and recovery",
+  "considered": "Reuse the operator review, local identity checks, enrollment transaction, input reader and pinned crypto primitives. Keep runtime generated files intact.",
+  "reviewer": "agy:e8cdaa3d-3098-47fe-903c-66d252ef4664:default",
+  "author": "codex:fee132fa-14b7-52d3-b6ef-8d3f123da28b:default",
+  "cut": "core/backup.mbt: delete single-use supported_schema (and its .mbti export) and inline the bounds check in snapshot_of; db/online.mbt and service/service.mbt: fold open_current into @db.open via a reading? parameter to reuse connection opening, busy_timeout, and version/Newer checks instead of adding a separate file and fallback open in open_store; service/management.mbt: delete the redundant SELECT read-back immediately after INSERT INTO rollbacks in the same transaction; service/backup.mbt: inline single-use helpers invalid_archive and verification and drop the unread PRAGMA user_version in stage; service/service.mbt: collapse the faults length/index check in handle into the Refused pattern match.",
+  "answer": "Made supported_schema private to retain the proved integer bounds outside the JSON decoder. Kept open_current separate because Tide generates db.open and an edit there would prevent runtime upgrades. Used INSERT RETURNING for rollback, inlined both answer helpers, removed the unused staging pragma and matched the first fault directly."
+}

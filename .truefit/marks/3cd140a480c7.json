@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Set PRAGMA query_only for a current schema.",
+  "source": "docs/adr/0008-portable-enrollment.md:9"
+}

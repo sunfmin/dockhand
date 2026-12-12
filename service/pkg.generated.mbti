@@ -4,6 +4,7 @@ package "dockhand/service"
 import {
   "dockhand/core",
   "dockhand/stream",
+  "moonbitlang/core/json",
 }
 
 // Values
@@ -16,6 +17,8 @@ pub async fn call(String, @core.Request) -> @core.Answer
 pub async fn call_stream(String, @core.Request) -> @core.Answer
 
 pub async fn handle(@core.Request, caller~ : @core.Caller, db~ : String, events? : @stream.Events) -> @core.Answer
+
+pub async fn read_input(String, timed? : Bool) -> Result[@json.Json, @core.Answer]
 
 pub async fn read_request(String, replay? : Bool) -> Result[@core.Request, @core.Answer]
 

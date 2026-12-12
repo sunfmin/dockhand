@@ -23,6 +23,14 @@ pub(all) enum Request {
   )
   /// `dockhand db <verb>`.
   Db(DbVerb)
+  Backup(host~ : String?, rollback~ : String?)
+  Verify(archive~ : String)
+  Restore(
+    archive~ : String,
+    host~ : String,
+    confirm~ : String?,
+    dry_run~ : Bool,
+  )
   /// Run dependency checks once for this local request key.
   Preflight(key~ : String, confirm~ : String?, dry_run~ : Bool)
   /// `dockhand job <verb> [<id>]`: the jobs, each by its id.
@@ -167,7 +175,8 @@ pub fn Request::rule(self : Request) -> (Role, Bool) {
       (Viewer, false)
     Manage(_) => (Admin, true)
     Environment(..) => (User, false)
-    Db(Export) => (Owner, false)
+    Db(Export) | Backup(..) | Verify(..) => (Owner, false)
+    Restore(..) => (Owner, true)
     Preflight(..) | Job(Cancel(..) | Resume(..)) => (Editor, true)
     Job(List | Show(..) | Wait(..) | Follow(..)) => (Viewer, false)
     Operator(List(reveal=false)) => (Viewer, false)
@@ -682,7 +691,8 @@ pub fn Answer::exit_code(
 /// A preview never appends an audit row or starts a runner.
 pub fn Request::preview(self : Request) -> Bool {
   match self {
-    Manage({ dry_run, .. })
+    Restore(dry_run~, ..)
+    | Manage({ dry_run, .. })
     | Preflight(dry_run~, ..)
     | Job(Cancel(dry_run~, ..) | Resume(dry_run~, ..))
     | Operator(Issue(dry_run~, ..) | Revoke(dry_run~, ..)) => dry_run
@@ -706,6 +716,17 @@ fn identifier(text : String) -> Bool {
 /// The same semantic checks apply to argv, files and served requests.
 pub fn validate(request : Request) -> Answer? {
   match request {
+    Backup(host=Some(_), rollback=Some(_)) =>
+      Some(Answer::usage("Choose either --host or --rollback."))
+    Backup(host=Some(host), ..) | Restore(host~, ..) if !valid_host(host) =>
+      Some(
+        Answer::usage(
+          "Use --host with a stable tailnet/node ID from dockhand ls.",
+        ),
+      )
+    Restore(confirm=Some(id), ..) | Backup(rollback=Some(id), ..) if !identifier(
+        id,
+      ) => Some(Answer::usage("Use the ID from the restore answer."))
     Manage(change) => change.invalid()
     Operator(Issue(role~, grant~, contact~, ..)) if !grant.valid(role) ||
       (contact != "" && (!identifier(contact) || !contact.contains("@"))) =>
@@ -732,7 +753,8 @@ pub fn validate(request : Request) -> Answer? {
       ) => Some(Answer::usage("Use a short alphanumeric operator name."))
     Operator(Revoke(credential=Some(id), ..)) if !identifier(id) =>
       Some(Answer::usage("Use the credential ID from operator list."))
-    Preflight(confirm=Some(_), dry_run=true, ..)
+    Restore(confirm=Some(_), dry_run=true, ..)
+    | Preflight(confirm=Some(_), dry_run=true, ..)
     | Job(
       Cancel(confirm=Some(_), dry_run=true, ..)
       | Resume(confirm=Some(_), dry_run=true, ..),
