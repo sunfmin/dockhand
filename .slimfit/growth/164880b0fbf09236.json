@@ -1,0 +1,10 @@
+{
+  "tree": "36cab9df2f964338c53f9ad09c49b0bc3c9901d2+d1fba762150c532c",
+  "lines": 785,
+  "serves": "Holder-managed authenticated personal proxy with reversible legacy handoff",
+  "considered": "Reused the reviewed tool installer, shared identity and port checks, one transaction for setup, update and takeover, and the existing account and curl fixtures.",
+  "reviewer": "agy:29b6e892-201d-4119-ae41-dbe9b1f98ca9:default",
+  "author": "codex:236f9917-19dd-5a2a-b2f2-2c81333d5f3a:default",
+  "cut": "Consolidate the embedded Python fragments in service/proxy_{admin,boot,cli,config,legacy,manager,routes,run}.mbt into service/proxy.mbt to remove per-file boilerplate and join wiring; fold takeover's duplicate pending/active/start/restore transaction in service/proxy_legacy.mbt into change() in service/proxy_manager.mbt; add shared no_legacy() (with os.path.lexists) and job/port-ownership helpers in service/proxy_boundary.mbt to deduplicate repeated checks across service/proxy_{boot,manager,legacy,admin}.mbt and service/dev_install.mbt; return True from vacant() in service/proxy_boundary.mbt to drop free() in service/proxy_manager.mbt, use ensure_ascii=False in write() to simplify config writes in service/proxy_{config,routes}.mbt, and inline single-use helpers rank() in service/proxy_routes.mbt, approved_binary() in service/dev_install.mbt, and the argv guard in cmd/main/main.mbt.",
+  "answer": "Consolidated all eight fragments and unified the takeover transaction with change(). Shared no_legacy, owns_ports, vacant and the JSON writer. Inlined the comparison, receipt check and argument pattern."
+}
