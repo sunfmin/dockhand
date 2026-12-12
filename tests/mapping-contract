@@ -119,7 +119,7 @@ esac
 script('lsof','''#!/bin/sh
 case "$*" in
   "-nP -a -p "*" -i4UDP -Fn")
-    if [ "$4" = 29 ]; then port=4100
+    if [ "$4" = 29 ]; then port=$(cat "$HOME/system-port")
     else [ "$4" = "$(cut -d' ' -f1 "$HOME/pid")" ] || exit 1; port=$(cat "$HOME/port"); fi
     printf 'p%s\\nn*:%s\\nn*:1234->127.0.0.1:1234\\n' "$4" "$port"
     if [ -f "$HOME/ambiguous" ]; then echo 'n*:5555'; fi
@@ -223,12 +223,37 @@ with sock() as receiver:
     assert writes.count(port)==2
     change('release','rex')
     assert not cli('inspect','rex')['enabled']
+(root/'system-port').write_text('4100')
 change('handoff','tailscale','--psid','51')
 fault='lost'
 step(107000,'tailscale','unavailable')
 fault=''
 fixed=step(117000,'tailscale','verified')['live']
 assert (fixed['pid'],fixed['internal'],fixed['external'])==(29,4100,62271)
+(root/'system-port').write_text('4101')
+step(121000,'tailscale','conflict')
+assert entries[62271][1]['InternalPort']=='4100' and len(writes)==6
+assert step(131000,'tailscale','verified')['live']['internal']==4101
+assert entries[62271][1]['InternalPort']=='4101'
 (root/'ambiguous').touch()
-step(121000,'tailscale','unavailable')
-assert writes==[4200,4200,port,port,62271,62271]
+step(135000,'tailscale','unavailable')
+assert writes==[4200,4200,port,port,62271,62271,62271]
+(root/'ambiguous').unlink()
+(root/'os').write_text('Linux')
+script('ip', '''#!/bin/sh
+[ "$*" = "-j -4 route show default" ] || exit 1
+echo '[{"gateway":"127.0.0.2"}]'
+''')
+script('systemctl','''#!/bin/sh
+case "$*" in
+  "show --property=MainPID --value tailscaled.service") echo 29 ;;
+  "list-units --all --no-legend --no-pager *tailscale-port-map*") exit 0 ;;
+  *) exit 1 ;;
+esac
+''')
+assert cli('inspect','tailscale')['live']['result']=='verified'
+change('release','tailscale')
+now=150000
+change('handoff','tailscale','--port','62271')
+assert cli('inspect','tailscale')['live']['result']=='missing'
+assert 62271 not in entries

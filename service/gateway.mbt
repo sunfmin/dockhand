@@ -25,13 +25,13 @@ async fn rex_listener(store : @db.Store, db : String) -> Int32 {
 ///|
 async fn observe_mapping(
   store : @db.Store,
-  db : String,
+  m : Manager,
   node : String,
   old : Lease,
   write : Bool,
 ) -> Json {
   let pid = if node == "rex" {
-    rex_listener(store, db) catch {
+    rex_listener(store, m.db) catch {
       _ => 0
     }
   } else if health("tailscale") == "running" {
@@ -39,19 +39,16 @@ async fn observe_mapping(
   } else {
     0
   }
-  let platform = if (manager(db).mac catch {
-      _ => return { "result": "unavailable" }
-    }) {
-    "mac"
-  } else {
-    "linux"
-  }
   let result = inspect_local("python3", [
     "-I",
     "-S",
     "-c",
     gateway,
-    platform,
+    if m.mac {
+      "mac"
+    } else {
+      "linux"
+    },
     node,
     pid.to_string(),
     old.port.to_string(),
@@ -256,7 +253,6 @@ let gateway : String =
   #|        key = dict(RemoteHost='',ExternalPort=out['target'],Protocol='UDP')
   #|        owner = 'dockhand-'+tag
   #|        state = read()
-  #|        out['binding'] = state
   #|        if out['legacy'] is not False:
   #|            out['result'] = 'observing'
   #|        elif action=='inspect' or state=='conflict':
@@ -265,7 +261,7 @@ let gateway : String =
   #|              and not legacy() and os.getppid()==int(runner)):
   #|            soap('AddPortMapping',dict(key,InternalPort=inside,InternalClient=lan,
   #|                  Enabled=1,PortMappingDescription=owner,LeaseDuration=180))
-  #|            out['result'] = out['binding'] = read()
+  #|            out['result'] = read()
   #|        if action=='inspect' or out['legacy']:
   #|            out['mappings'] = None
   #|            out['mappings'] = listing()

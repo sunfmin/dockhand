@@ -73,7 +73,7 @@ async fn mapping(
       "due": Json::number(before.due.to_double()),
       "last": before.last,
       "reachable": Json::null(),
-      "live": observe_mapping(store, db, node, before, false),
+      "live": observe_mapping(store, manager(db), node, before, false),
     })
   }
   let target = if verb == "release" {
@@ -134,8 +134,8 @@ async fn mapping(
           from=Some(ToJson::to_json(before.port)),
           to=Some(effect),
         )
-        record(tx, caller, request, effect)
       }
+      record(tx, caller, request, effect)
       report(effect)
     },
     dry_run~,
@@ -159,20 +159,24 @@ fn due_leases(tx : @db.Tx) -> Array[String] raise {
 ///|
 /// This clock runs independently of patrol and slow queued jobs.
 async fn maintain(store : @db.Store, db : String) -> Unit {
+  let m = manager(db)
   for ;; {
     for node in store.read(due_leases) {
-      let m = manager(db)
       let lock = account_lock(m.home)
       defer lock.close()
-      if !store.read(due_leases).contains(node) {
+      guard store.read(tx => {
+          if due_leases(tx).contains(node) {
+            Some((lease(tx, node), installed(tx), @jobs.clock(tx)))
+          } else {
+            None
+          }
+        })
+        is Some((old, installed, at)) else {
         continue
       }
-      let (old, installed, at) = store.read(tx => {
-        (lease(tx, node), installed(tx), @jobs.clock(tx))
-      })
       let live : Json = if @fs.exists(m.path) &&
         @fs.read_text(m.path) == m.unit(installed.build) {
-        observe_mapping(store, db, node, old, true)
+        observe_mapping(store, m, node, old, true)
       } else {
         { "result": "wrong_unit" }
       }

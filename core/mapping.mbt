@@ -20,9 +20,13 @@ fn allowed_port(
     )
   },
 } {
-  port >= 1024 &&
-  port <= 65535 &&
-  (psid == -1 || (port >= 4096 && port / 16 % 256 == psid))
+  if port > 65535 {
+    false
+  } else if psid == -1 {
+    port >= 1024
+  } else {
+    port >= 4096 && port / 16 % 256 == psid
+  }
 }
 
 ///|
@@ -41,12 +45,10 @@ pub fn mapping_port(port : String?, psid : String?) -> Int32 raise {
     Some(s) => decimal(s)
   }
   guard set <= 255 else { fail("invalid psid") }
-  match port {
-    None | Some("auto") => if set < 0 { 0 } else { 61455 + set * 16 }
-    Some(s) => {
-      let n = decimal(s)
-      guard allowed_port(n, set) else { fail("invalid port") }
-      n
-    }
+  let n = match port {
+    None | Some("auto") => if set < 0 { return 0 } else { 61455 + set * 16 }
+    Some(s) => decimal(s)
   }
+  guard allowed_port(n, set) else { fail("invalid port") }
+  n
 }
