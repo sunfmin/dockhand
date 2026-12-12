@@ -9,10 +9,13 @@ priv struct Installation {
 
 ///|
 fn installed(tx : @db.Tx) -> Installation raise {
-  let row = tx.query(
+  guard tx.query(
       "SELECT desired,build,pending,candidate,revision FROM daemon",
       [],
-    )[0]
+    )
+    is [row] else {
+    fail("missing scheduler intent")
+  }
   {
     desired: row.text(0),
     build: row.text(1),

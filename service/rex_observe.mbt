@@ -93,8 +93,14 @@ async fn Manager::owner(self : Manager, pid : Int32) -> (String, Int32) {
 }
 
 ///|
-async fn Manager::observe_rex(self : Manager) -> @core.RexView {
-  let status = inspect_local("rex", rex_status_args, distinguish_absence=true)
+async fn Manager::observe_rex(
+  self : Manager,
+  initial? : Result[String, String],
+) -> @core.RexView {
+  let status = match initial {
+    Some(result) => result
+    None => inspect_local("rex", rex_status_args, distinguish_absence=true)
+  }
   let (_, process) = @network.rex_status(status)
   let pid = process.unwrap_or(0)
   let (manager, manager_pid) = self.owner(pid) catch { _ => ("unknown", -1) }

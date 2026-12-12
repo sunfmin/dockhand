@@ -24,7 +24,7 @@ async fn daemon_signature() -> (String, String)? {
 }
 
 ///|
-async fn tcc(condition : String) -> Bool {
+async fn tcc_count(condition : String) -> Result[String, String] {
   inspect_local("sqlite3", [
     "-readonly",
     "-init",
@@ -32,8 +32,11 @@ async fn tcc(condition : String) -> Bool {
     "/Library/Application Support/com.apple.TCC/TCC.db",
     "SELECT count(*) FROM access WHERE auth_value=2 AND \{condition}",
   ])
-  is Ok(result) &&
-  result.trim() == "1"
+}
+
+///|
+async fn tcc(condition : String) -> Bool {
+  tcc_count(condition) is Ok(result) && result.trim() == "1"
 }
 
 ///|

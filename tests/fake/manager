@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 case "${0##*/}" in
-  uname) cat "$HOME/os"; exit ;;
+  uname) [ "$*" != "-r" ] || { echo 6.8.0-test; exit; }; cat "$HOME/os"; exit ;;
   launchctl) [ "$(cat "$HOME/os")" = Darwin ] ;;
   systemctl) [ "$(cat "$HOME/os")" = Linux ] && [ "$1" = --user ] || exit 64; shift ;;
 esac

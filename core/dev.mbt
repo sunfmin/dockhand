@@ -25,7 +25,7 @@ pub(all) struct DevCommand {
 }
 
 ///|
-fn numeric_version(version : StringView) -> Bool {
+pub fn numeric_version(version : StringView) -> Bool {
   version.length() <= 40 &&
   version
   .split(".")
@@ -244,16 +244,28 @@ pub fn observation(
   packages : Array[Package],
 ) -> Observation? raise {
   let seen : Observation = @json.from_json(data)
-  guard seen.rows.length() == packages.length() &&
-    seen.state is ("active" | "occupied" | "switch" | "pending" | "permission") &&
-    seen.proxy is ("off" | "offline" | "listening") else {
+  guard seen.rows.length() == packages.length() && seen.valid() else {
     return None
   }
   for i, row in seen.rows {
-    guard row.pin == packages[i].pin &&
-      (row.step != "ready" || row.pin.has_suffix("@" + row.observed)) &&
-      (seen.state != "active" || row.step == "ready") else {
+    if row.pin != packages[i].pin {
       return None
+    }
+  }
+  Some(seen)
+}
+
+///|
+fn Observation::valid(seen : Observation) -> Bool {
+  guard seen.state
+    is ("active" | "occupied" | "switch" | "pending" | "permission") &&
+    seen.proxy is ("off" | "offline" | "listening") else {
+    return false
+  }
+  for row in seen.rows {
+    guard (row.step != "ready" || row.pin.has_suffix("@" + row.observed)) &&
+      (seen.state != "active" || row.step == "ready") else {
+      return false
     }
     guard row.step
       is ("ready"
@@ -269,10 +281,10 @@ pub fn observation(
       | "permission") &&
       row.login is ("none" | "authenticated" | "handoff") &&
       (row.observed is ("" | "unknown") || numeric_version(row.observed[:])) else {
-      return None
+      return false
     }
   }
-  Some(seen)
+  true
 }
 
 ///|
@@ -328,4 +340,20 @@ pub fn Observation::plan(
     "blocked": Json::string(blocked),
   }
   (plan, downloads, blocked)
+}
+
+///|
+/// Keep the same allowlist as the installation boundary even when an older
+/// store has extra fields. A report has no use for personal login state.
+pub fn tool_receipt(data : Json) -> Json raise {
+  let seen : Observation = @json.from_json(data)
+  guard seen.valid() && seen.rows.all(row => versioned(row.pin, template=false)) else {
+    fail("invalid result")
+  }
+  let rows : Array[Json] = seen.rows.map(row => {
+    "pin": Json::string(row.pin),
+    "observed": Json::string(row.observed),
+    "step": Json::string(row.step),
+  })
+  { "state": Json::string(seen.state), "rows": Json::array(rows) }
 }
