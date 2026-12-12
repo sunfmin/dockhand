@@ -184,18 +184,23 @@ async test "Rex rolls back a failed upgrade and leaves a socket winner untouched
     assert_eq(field(invoke(exe, env, ["rex", "inspect"]), "version"), "1.0")
     let upgrade = apply_rex(exe, env, ["upgrade"])
     assert_true(upgrade is { "after": { "version": "2.0", .. }, .. })
+    @fs.write_text(
+      path,
+      @fs.read_text(path).replace(old="build=2.0", new="build=3.0"),
+    )
     @fs.write_text(root + "/race", "")
-    let race = apply_rex(exe, env, ["restart"], code=18)
+    let race = apply_rex(exe, env, ["upgrade"], code=18)
     assert_true(field(race, "error").contains("incomplete"))
     assert_eq(@fs.read_text(root + "/pid"), "91 1.0\n")
     assert_true(field(invoke(exe, env, ["rex", "inspect"]), "pending") != "")
     for name in ["pid", "race", "stolen"] {
       @fs.remove(root + "/" + name)
     }
+    @fs.remove(root + "/Rex Server.rex", recursive=true)
     let recovered = apply_rex(exe, env, ["repair"])
     assert_true(
       recovered
-      is { "after": { "version": "2.0", "network": "running", .. }, .. },
+      is { "after": { "version": "3.0", "network": "running", .. }, .. },
     )
     assert_eq(field(invoke(exe, env, ["rex", "inspect"]), "pending"), "")
   })
@@ -385,8 +390,15 @@ async test "Rex refuses broken seals escaping links and changed pins before stop
     assert_false(error.stringify().contains(root))
     @fs.write_text(source + "/Info.plist", "sealed")
     @fs.symlink(source + "/.hidden", target=root + "/writes")
-    invoke(exe, env, upgrade, code=18) |> ignore
+    let linked = invoke(exe, env, upgrade, code=18)
+    assert_true(field(linked, "error").contains("unavailable or changed"))
     @fs.remove(source + "/.hidden")
+    let bin = root + "/.local/share/dockhand/bin"
+    @fs.rename(bin, root + "/pins")
+    @fs.symlink(bin, target=root + "/pins")
+    invoke(exe, env, ["rex", "inspect"], code=18) |> ignore
+    @fs.remove(bin)
+    @fs.rename(root + "/pins", bin)
     @fs.rename(bundle, root + "/saved")
     @fs.symlink(bundle, target=root + "/saved")
     invoke(exe, env, ["rex", "restart"], code=18) |> ignore
@@ -395,12 +407,45 @@ async test "Rex refuses broken seals escaping links and changed pins before stop
     @fs.remove(contents + "/Info.plist")
     invoke(exe, env, upgrade, code=18) |> ignore
     @fs.write_text(contents + "/Info.plist", "sealed")
+    @fs.remove(contents + "/MacOS/rex")
+    invoke(exe, env, ["rex", "inspect"], code=18) |> ignore
     @fs.write_text(
       contents + "/MacOS/rex",
       "#!/bin/sh\ntouch \"$HOME/executed\"\n",
+      permission=0o700,
     )
     invoke(exe, env, ["rex", "restart"], code=18) |> ignore
     assert_false(@fs.exists(root + "/executed"))
+    assert_eq(@fs.read_text(root + "/writes"), "start\n")
+  })
+}
+
+///|
+async test "Rex verifies the staged copy before publishing and the rollback pin before stopping" {
+  rex_fixture((exe, root, env) => {
+    let installed = apply_rex(exe, env, ["install"])
+    let bin = "/.local/share/dockhand/bin"
+    let previous = "rex-" + field(installed, "pin") + ".rex"
+    let seal = bin + "/" + previous + "/Contents/Info.plist"
+    // The candidate runs normally on PATH. In the pin directory its version
+    // probe first fails, then simulates damage to the previous bundle.
+    let candidate = @fs.read_text(root + "/rex").replace(
+      old="build=1.0",
+      new=(
+        $|build=2.0
+        $|case "$0" in "$HOME"/.local/*)
+        $|  [ -f "$HOME/damage" ] || exit 1
+        $|  printf damaged > "$HOME\{seal}"
+        $|esac
+      ),
+    )
+    @fs.write_text(root + "/rex", candidate)
+    apply_rex(exe, env, ["upgrade"], code=18) |> ignore
+    assert_eq(@fs.readdir(root + bin, include_hidden=true), [previous])
+    @fs.write_text(root + "/damage", "")
+    let refused = apply_rex(exe, env, ["upgrade"], code=18)
+    assert_eq(@fs.read_text(root + seal), "damaged")
+    assert_true(field(refused, "error").contains("codesign"))
     assert_eq(@fs.read_text(root + "/writes"), "start\n")
   })
 }

@@ -1,0 +1,29 @@
+{
+  "tip": "96851f8779ee3943ba58bd121f0637e077106cb1",
+  "from": "b4e42857b36574584a5e1852ad7827633d3e2031",
+  "pool": 104,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/rex.mbt:173:19: replace recovering with false in rex [m-794e6986a5dbc1e6]",
+        "outcome": "survived"
+      },
+      {
+        "name": "service/rex_manager.mbt:22:16: replace legacy with false in Manager::rex_unit [m-08b9101212c24054]",
+        "outcome": "killed"
+      },
+      {
+        "name": "service/rex_pin.mbt:102:16: replace true with false in Manager::stage_rex [m-1d5fd9b65990c7c1]",
+        "outcome": "killed"
+      },
+      {
+        "name": "service/rex_pin.mbt:109:39: replace true with false in Manager::stage_rex [m-8d87b69386207a80]",
+        "outcome": "survived"
+      },
+      {
+        "name": "service/rex.mbt:281:8: replace m.mac with true in rex [m-7005d10889e5ecb6]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
