@@ -42,3 +42,7 @@ See `dockhand mac --help` for the standalone Hexnode bootstrap, installed repair
 ## Rex
 
 Run `dockhand rex --help` before managing a user's default server. This requires Rex on PATH, `ps`, `lsof` and the account's launchd GUI session or systemd user manager. Begin with `dockhand rex inspect`. Run login and pairing directly as the account holder.
+
+## UDP mappings
+
+Start with `dockhand mapping --help`. The optional lease scheduler needs Python 3.9 or later with its standard library, `lsof`, and `route` on macOS or `ip` on Linux. The acting account must be able to inspect the daemon's IPv4 sockets. Retire any existing renewal job before authorizing handoff.

@@ -13,6 +13,14 @@ pub(all) enum Request {
   Manage(Change)
   Incidents(id~ : String?)
   Mac(verb~ : String, name~ : String?, confirm~ : String?, dry_run~ : Bool)
+  Mapping(
+    verb~ : String,
+    node~ : String,
+    port~ : String?,
+    psid~ : String?,
+    confirm~ : String?,
+    dry_run~ : Bool,
+  )
   Rex(verb~ : String, force~ : Bool, confirm~ : String?, dry_run~ : Bool)
   Service(verb~ : String, id~ : String?, confirm~ : String?, dry_run~ : Bool)
   History(History)
@@ -184,9 +192,13 @@ pub fn Request::rule(self : Request) -> (Role, Bool) {
     | Inventory(..)
     | Changes(..) => (Viewer, false)
     Incidents(..) | Service(verb="status" | "check", ..) => (Viewer, false)
-    Rex(verb="inspect" | "ls", ..) => (Owner, false)
-    Mac(verb="apply", ..) | Throughput(..) | Rex(..) | Service(..) =>
-      (Owner, true)
+    Mapping(verb="inspect", ..) | Rex(verb="inspect" | "ls", ..) =>
+      (Owner, false)
+    Mac(verb="apply", ..)
+    | Throughput(..)
+    | Mapping(..)
+    | Rex(..)
+    | Service(..) => (Owner, true)
     Mac(..) => (Owner, false)
     Manage(_) => (Admin, true)
     Environment(..) => (User, false)
@@ -709,6 +721,7 @@ pub fn Request::preview(self : Request) -> Bool {
     Throughput(dry_run~, ..)
     | Restore(dry_run~, ..)
     | Mac(dry_run~, ..)
+    | Mapping(dry_run~, ..)
     | Rex(dry_run~, ..)
     | Service(dry_run~, ..)
     | Manage({ dry_run, .. })
@@ -774,6 +787,20 @@ pub fn validate(request : Request) -> Answer? {
     Manage(change) => change.invalid()
     Incidents(id=Some(id)) if !incident_id(id) =>
       Some(Answer::usage("Use an ID from dockhand incidents."))
+    Mapping(verb~, node~, port~, psid~, confirm~, dry_run~) if !(node
+      is ("tailscale" | "rex")) ||
+      !mapping_verbs.iter().any(v => v.0 == verb) ||
+      (verb != "handoff" && (port is Some(_) || psid is Some(_))) ||
+      (verb == "inspect" && (dry_run || confirm is Some(_))) ||
+      (confirm is Some(id) && (dry_run || !identifier(id))) ||
+      (try mapping_port(port, psid) < 0 catch {
+        _ => true
+      }) =>
+      Some(
+        Answer::usage(
+          "Run dockhand mapping --help. Use tailscale or rex and a valid port within the chosen PSID.",
+        ),
+      )
     Rex(verb~, force~, confirm~, dry_run~) if !rex_verbs
       .iter()
       .any(entry => entry.0 == verb) ||

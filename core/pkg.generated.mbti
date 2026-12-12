@@ -24,6 +24,10 @@ pub fn canonical(String) -> String
 
 pub let here : Caller
 
+pub fn mapping_port(String?, String?) -> Int32 raise
+
+pub let mapping_verbs : ReadOnlyArray[(String, String)]
+
 pub fn may_stop(Bool, Bool, Bool) -> Bool
 
 pub let migrations : Array[String]
@@ -238,6 +242,7 @@ pub(all) enum Request {
   Manage(Change)
   Incidents(id~ : String?)
   Mac(verb~ : String, name~ : String?, confirm~ : String?, dry_run~ : Bool)
+  Mapping(verb~ : String, node~ : String, port~ : String?, psid~ : String?, confirm~ : String?, dry_run~ : Bool)
   Rex(verb~ : String, force~ : Bool, confirm~ : String?, dry_run~ : Bool)
   Service(verb~ : String, id~ : String?, confirm~ : String?, dry_run~ : Bool)
   History(History)

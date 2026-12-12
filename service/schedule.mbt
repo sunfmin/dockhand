@@ -195,19 +195,23 @@ async fn sample(job : @jobs.Job, object : String) -> @core.Answer {
 ///|
 /// The installed supervisor starts this local loop. Each pass can be
 /// replaced by another process without sharing an in-memory timer.
-async fn supervise(store : @db.Store) -> @core.Answer {
+async fn supervise(store : @db.Store, db : String) -> @core.Answer {
   if store.read(tx => {
       let current = installed(tx)
       current.desired != "running" && current.pending == ""
     }) {
     return @core.Answer::usage("Run dockhand service install or start first.")
   }
-  for ;; {
-    if store.write(dry_run=false, schedule).0 {
-      drain(store, None)
+  @async.with_task_group(group => {
+    group.spawn_bg(() => maintain(store, db))
+    for ;; {
+      if store.write(dry_run=false, schedule).0 {
+        drain(store, None)
+      }
+      @async.sleep(1000)
     }
-    @async.sleep(1000)
-  }
+  })
+  abort("scheduler stopped")
 }
 
 ///|

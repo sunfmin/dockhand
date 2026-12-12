@@ -90,6 +90,7 @@ async fn answered(
       Throughput(node~, key~, confirm~, dry_run~) =>
         throughput(store, caller, node, key, confirm, dry_run)
       History(q) => store.read(tx => measurements(tx, q))
+      Mapping(..) => mapping(store, caller, db, request)
       Rex(verb~, force~, confirm~, dry_run~) =>
         rex(store, caller, db, verb, force, confirm, dry_run)
       Incidents(id~) => store.read(tx => history(tx, id))
@@ -100,7 +101,7 @@ async fn answered(
         })
       Service(verb="run", ..) =>
         if caller == @core.here {
-          supervise(store)
+          supervise(store, db)
         } else {
           denied(RoleNeeded, request)
         }

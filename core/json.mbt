@@ -50,6 +50,16 @@ fn payload(self : Request) -> Map[String, Json] {
         "confirm": optional_json(confirm),
         "dry_run": Json::boolean(dry_run),
       }
+    Mapping(verb~, node~, port~, psid~, confirm~, dry_run~) =>
+      {
+        "command": "mapping",
+        "verb": Json::string(verb),
+        "node": Json::string(node),
+        "port": optional_json(port),
+        "psid": optional_json(psid),
+        "confirm": optional_json(confirm),
+        "dry_run": Json::boolean(dry_run),
+      }
     Rex(verb~, force~, confirm~, dry_run~) =>
       {
         "command": "rex",
@@ -267,6 +277,16 @@ fn decode(object : Map[String, Json]) -> Request raise {
       Mac(
         verb~,
         name=optional_from(object.get("name")),
+        confirm=optional_from(object.get("confirm")),
+        dry_run=object.get("dry_run") is Some(True),
+      )
+    "mapping" if object.get("verb") is Some(String(verb)) &&
+      object.get("node") is Some(String(node)) =>
+      Mapping(
+        verb~,
+        node~,
+        port=optional_from(object.get("port")),
+        psid=optional_from(object.get("psid")),
         confirm=optional_from(object.get("confirm")),
         dry_run=object.get("dry_run") is Some(True),
       )
@@ -644,6 +664,7 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
       object.contains("key") &&
       object.contains("changed")
     ) ||
+    object.get("mapping") is Some(String(_)) ||
     object.get("rex") is Some(String(_)) ||
     object.contains("service") ||
     object.contains("management") ||
