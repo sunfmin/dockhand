@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "For ADR 0021 handoff, park the original plist only after its job exits.",
+  "source": "docs/adr/0025-personal-proxy.md:9"
+}

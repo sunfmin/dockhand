@@ -88,6 +88,7 @@ let proxy_boundary : String =
   #|            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
   #|            s.bind((host,number))
   #|            s.listen()
+  #|    return True
   #|
   #|def job(name,who=uid):
   #|    jobs = []
@@ -108,8 +109,15 @@ let proxy_boundary : String =
   #|    pids = [int(s[6:]) for s in lines if s.startswith('pid = ')]
   #|    return pids[0] if pids else None
   #|
+  #|def no_legacy():
+  #|    require(not os.path.lexists(original) and not job(old))
+  #|
+  #|def owns_ports(pid,first=port,who=uid):
+  #|    return pid and owner(first,who)==owner(first+1,who)==pid
+  #|
   #|def service_pid(state):
-  #|    require(state['running'] and not job(old) and not original.is_symlink() and not original.exists())
+  #|    no_legacy()
+  #|    require(state['running'])
   #|    path_ok(agent)
   #|    require(digest(agent) == state['plist'])
   #|    pid = pid_of(job(label),agent)
@@ -117,8 +125,7 @@ let proxy_boundary : String =
   #|    return pid
   #|
   #|def managed(state):
-  #|    pid = service_pid(state)
-  #|    require(owner(port)==owner(port+1)==pid)
+  #|    require(owns_ports(service_pid(state),port))
   #|
   #|def curl_auth(password):
   #|    return ('proxy-user = "'+password+'"\n').encode()

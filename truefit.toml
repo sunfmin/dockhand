@@ -676,3 +676,27 @@ name = "explicit-proxy"
 says = "Explicit run takes priority over tool policy."
 source = "docs/adr/0025-personal-proxy.md:13"
 check = ["test personal proxy checks both credentials, scopes children and recovers exclusive handoff", "test a personal proxy never falls through to direct and failed downloads resume from verified tools"]
+
+[[promise]]
+name = "proxy-authority"
+says = "Only the holder starts the personal proxy."
+source = "docs/adr/0025-personal-proxy.md:3"
+check = ["test personal proxy checks both credentials, scopes children and recovers exclusive handoff", "test a reviewed mihomo pin binds its standalone binary and the proxy CLI refuses a different home"]
+
+[[promise]]
+name = "proxy-summary"
+says = "Never read another account’s configuration as root."
+source = "docs/adr/0025-personal-proxy.md:3"
+check = ["test personal proxy checks both credentials, scopes children and recovers exclusive handoff"]
+
+[[promise]]
+name = "proxy-exclusive"
+says = "For ADR 0021 handoff, park the original plist only after its job exits."
+source = "docs/adr/0025-personal-proxy.md:9"
+check = ["test personal proxy checks both credentials, scopes children and recovers exclusive handoff"]
+
+[[promise]]
+name = "proxy-credentials"
+says = "Never pass the password to curl on its command line."
+source = "docs/adr/0025-personal-proxy.md:13"
+check = ["contract dev-curl", "test personal proxy checks both credentials, scopes children and recovers exclusive handoff"]

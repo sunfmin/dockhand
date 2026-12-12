@@ -482,6 +482,7 @@ async test "a reviewed mihomo pin binds its standalone binary and the proxy CLI 
       invoke(exe, env, ["dev", ..apply, "--dry-run"])
       is { "plan": { "blocked": "cache", .. }, .. },
     )
+    assert_false(paths(manual()).iter().any(row => row.0 is Proxy))
     env["DOCKHAND_SERVER"] = "https://invalid.invalid"
     let refused = invoke(
       exe,

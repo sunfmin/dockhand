@@ -77,10 +77,8 @@ let dev_script : String =
   #|        got=version(exe)
   #|        if not p['sha256']:
   #|            return 'source',got,False
-  #|        def approved_binary(path):
-  #|            receipt=path.parent.parent/'.verified'
-  #|            return receipt.is_file() and receipt.read_text()==digest(path)
-  #|        if got==want and (exe.name!='mihomo' or approved_binary(exe)):
+  #|        receipt=folder/'.verified'
+  #|        if got==want and (exe.name!='mihomo' or receipt.is_file() and receipt.read_text()==digest(exe)):
   #|            return 'ready',got,False
   #|        cached=valid(cache,p)
   #|        if not cached:

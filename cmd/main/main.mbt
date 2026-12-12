@@ -668,7 +668,7 @@ fn manual() -> @help.Help[Command] {
 fn paths(manual : @help.Help[Command]) -> Array[(Command, String, String)] {
   // `job run` is the binary's own, never sent to a server.
   manual
-  .paths(served=command => !(command is (Serve | Help | Request)))
+  .paths(served=command => !(command is (Serve | Help | Request | Proxy)))
   .filter(path => path.1 != "/job/run" && path.1 != "/service/run")
 }
 
@@ -722,10 +722,7 @@ async fn main {
     @output.markdown("\{@core.binary} \{version}")
     return
   }
-  if argv is ["proxy", ..] &&
-    argv != ["proxy", "--help"] &&
-    argv != ["proxy", "-h"] &&
-    argv.length() > 1 {
+  if argv is ["proxy", verb, ..] && !(verb is ("--help" | "-h")) {
     @service.proxy(argv[1:].to_owned())
     return finish(
       @core.Answer::usage("Check /usr/bin/python3 on the local Mac."),

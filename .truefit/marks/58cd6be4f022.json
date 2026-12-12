@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Never pass the password to curl on its command line.",
+  "source": "docs/adr/0025-personal-proxy.md:13"
+}

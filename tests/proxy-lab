@@ -28,7 +28,7 @@ def client(home):
 if len(sys.argv)>2:
     c = client(Path(os.environ['HOME']))
     c.update(port=int(sys.argv[2]),job=lambda name:None if name==c['old'] else
-             ('user/600','path = '+str(c['agent'])+'\npid = 42'),owner=lambda p:42)
+             ('user/600','path = '+str(c['agent'])+'\npid = 42'),owner=lambda p,*a:42)
     try:
         c['command'](sys.argv[3:])
     except Exception:
@@ -142,6 +142,7 @@ def exercise(home):
         if 'busy' in failed:
             raise OSError()
         assert not jobs
+        return True
     real_capture = c['capture']
     c.update(port=port,capture=capture,vacant=vacant,job=lambda n,*a:jobs.get(n))
     c['urllib'].request.build_opener = lambda *a:SimpleNamespace(open=lambda *a,**kw:reply())
