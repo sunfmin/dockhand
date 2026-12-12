@@ -13,7 +13,11 @@ async fn inspect_local(
   args : Array[String],
 ) -> Result[String, String] {
   let env = @env.get_env_vars()
-  let deadline = if program == "upnpc" { READ_MS } else { PROBE_MS }
+  let deadline = if program is ("upnpc" | "/bin/bash") {
+    READ_MS
+  } else {
+    PROBE_MS
+  }
   let result = @async.with_timeout_opt(deadline, () => {
     @process.run(
       program,

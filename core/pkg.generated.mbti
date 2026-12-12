@@ -217,6 +217,7 @@ pub(all) enum Request {
   Environment(user~ : String)
   Manage(Change)
   Incidents(id~ : String?)
+  Mac(verb~ : String, name~ : String?, confirm~ : String?, dry_run~ : Bool)
   Service(verb~ : String, id~ : String?, confirm~ : String?, dry_run~ : Bool)
   Diagnose(peer~ : String, side~ : String, relay_port~ : Int32?)
   Replay(observations~ : String)

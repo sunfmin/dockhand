@@ -74,6 +74,8 @@ async fn answered(
           restore=Some((archive, key)),
         )
       }
+      Mac(verb~, name~, confirm~, dry_run~) =>
+        return mac(verb, name.unwrap_or(""), confirm, dry_run, caller, db)
       Doctor => return doctor()
       Diagnose(peer~, side~, relay_port~) =>
         return @network.diagnose(observe(peer, side, relay_port))
@@ -83,7 +85,7 @@ async fn answered(
     let store = open_store(db, reading=request is Backup(..))
     defer store.close()
     match request {
-      Verify(..) | Restore(..) | Doctor | Diagnose(..) | Replay(..) =>
+      Mac(..) | Verify(..) | Restore(..) | Doctor | Diagnose(..) | Replay(..) =>
         abort("handled before opening the store")
       Incidents(id~) => store.read(tx => history(tx, id))
       Service(verb="check", id=Some(object), ..) =>

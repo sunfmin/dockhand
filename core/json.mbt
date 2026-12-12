@@ -42,6 +42,14 @@ fn payload(self : Request) -> Map[String, Json] {
     Incidents(id=None) => { "command": "incidents" }
     Incidents(id=Some(id)) =>
       { "command": "inspect", "incident": Json::string(id) }
+    Mac(verb~, name~, confirm~, dry_run~) =>
+      {
+        "command": "mac",
+        "verb": Json::string(verb),
+        "name": optional_json(name),
+        "confirm": optional_json(confirm),
+        "dry_run": Json::boolean(dry_run),
+      }
     Service(verb~, id~, confirm~, dry_run~) =>
       {
         "command": "service",
@@ -227,6 +235,13 @@ fn decode(object : Map[String, Json]) -> Request raise {
     "incidents" => Incidents(id=None)
     "inspect" if object.get("incident") is Some(String(id)) =>
       Incidents(id=Some(id))
+    "mac" if object.get("verb") is Some(String(verb)) =>
+      Mac(
+        verb~,
+        name=optional_from(object.get("name")),
+        confirm=optional_from(object.get("confirm")),
+        dry_run=object.get("dry_run") is Some(True),
+      )
     "service" if object.get("verb") is Some(String(verb)) && service_verb(verb) =>
       Service(
         verb~,
@@ -565,6 +580,7 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
   if object.get("kind") is Some(String("dockhand.backup")) ||
     object.contains("verified") ||
     object.contains("incidents") ||
+    object.contains("mac") ||
     object.contains("service") ||
     object.contains("management") ||
     object.contains("environment") ||
