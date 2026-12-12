@@ -6,7 +6,11 @@ if [ "${0##*/} $*" = "optokens get dockhand --field DOCKHAND_BACKUP_KEY" ]; then
   exit "${TEST_STATUS:-0}"
 fi
 [ -z "$REX_SERVER$DOCKHAND_OPERATOR_TOKEN" ] || exit 2
+if [ "${0##*/}" = iperf3 ]; then echo "$*" >> "$HOME/traffic"; fi
 case "${0##*/} $*" in
+  'iperf3 -c 100.64.0.2 -n 1048576 -J')
+    [ ! -f "$HOME/bad" ] || { echo private-error; exit 0; }
+    echo '{"end":{"sum_received":{"bytes":1048576,"seconds":0.5}},"private":"secret"}' ;;
   'tailscale status --json') echo '{"BackendState":"Running","CurrentTailnet":{"StableID":"private"},"Self":{"ID":"first","Addrs":["192.0.2.1:4100"]},"Peer":{"k":{"ID":"second","HostName":"desk","Active":true,"Online":true,"CurAddr":"192.0.2.2:5200","TxBytes":180,"RxBytes":90,"Relay":"hidden"}}}' ;;
   'rex version --json') echo '{"rex_version":"1.0"}' ;;
   'rex --autostart=false --timeout 1s server status --json') echo '{"endpoint":"unix:///private","pid":42,"tailscale":{"state":"running","account":{"login_name":"private"}}}' ;;

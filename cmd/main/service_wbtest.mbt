@@ -150,25 +150,26 @@ async test "concurrent boots isolate a third failure and reverify only an approv
     let tool = root + "/tailscale"
     let good = @fs.read_text(tool)
     @fs.write_text(tool, "#!/bin/sh\necho private-error >&2\nexit 1\n")
-    boot(pin, env, store, 1000L, 2)
+    boot(pin, env, store, 1000L, 3)
     assert_true(
       cli(["service", "status"])
       is {
         "checks": [
           { "result": "running", .. },
           { "failures": 1, "due": 121000, .. },
+          { "object": "network", "due": 61000, .. },
         ],
         ..
       },
     )
-    boot(pin, env, store, 61000L, 3)
-    boot(pin, env, store, 121000L, 5)
+    boot(pin, env, store, 61000L, 5)
+    boot(pin, env, store, 121000L, 8)
     assert_true(
       cli(["service", "status"])
-      is { "checks": [_, { "failures": 2, "due": 361000, .. }], .. },
+      is { "checks": [_, { "failures": 2, "due": 361000, .. }, _], .. },
     )
     let cursor = field(cli(["incidents"]), "cursor")
-    boot(pin, env, store, 361000L, 7)
+    boot(pin, env, store, 361000L, 11)
     let history = cli(["incidents"])
     guard history
       is {
@@ -200,12 +201,16 @@ async test "concurrent boots isolate a third failure and reverify only an approv
       )
     })
     |> ignore
-    boot(pin, env, store, 601000L, 8)
+    boot(pin, env, store, 601000L, 13)
     assert_eq(@jobs.events(store, job, 0L).0.length(), 1)
     assert_true(
       cli(["service", "status"])
       is {
-        "checks": [{ "due": 661000, .. }, { "paused": True, "failures": 3, .. }],
+        "checks": [
+          { "due": 661000, .. },
+          { "paused": True, "failures": 3, .. },
+          _,
+        ],
         ..
       },
     )
@@ -214,20 +219,31 @@ async test "concurrent boots isolate a third failure and reverify only an approv
     assert_true(preview is { "changed": True, "undo": Null, .. })
     assert_eq(apply_service(exe, env, retry), preview)
     assert_true(cli(["service", ..retry]) is { "changed": False, .. })
-    boot(pin, env, store, 602000L, 9)
+    boot(pin, env, store, 602000L, 15)
     assert_true(
       cli(["incidents"]) is { "incidents": [{ "resolved": Null, .. }], .. },
     )
-    @fs.write_text(tool, good)
+    @fs.write_text(
+      tool,
+      good.replace(old="\"Online\":false", new="\"Online\":true"),
+    )
     let before = field(cli(["incidents"]), "cursor")
     apply_service(exe, env, retry) |> ignore
-    boot(pin, env, store, 603000L, 10)
+    boot(pin, env, store, 603000L, 17)
+    assert_true(
+      cli([
+        "network", "history", "net-a/peer", "--from-ms", "603000", "--to-ms", "603001",
+        "--path", "direct",
+      ])
+      is { "summary": { "sent": 1, .. }, .. },
+    )
     assert_true(
       cli(["service", "status"])
       is {
         "checks": [
           _,
           { "paused": False, "failures": 0, "result": "running", .. },
+          { "object": "network", "due": 663000, .. },
         ],
         ..
       },
@@ -411,11 +427,11 @@ async test "a process killed during a transient outage resumes its leased check 
       process.wait() |> ignore
     })
     let jobs = @jobs.list(store)
-    assert_eq(jobs.length(), 2)
+    assert_eq(jobs.length(), 3)
     let interrupted = jobs[1]
     assert_eq(interrupted.status, "running")
     @fs.write_text(tool, good)
-    boot(exe, env, store, 11000L, 2)
+    boot(exe, env, store, 11000L, 3)
     assert_true(
       @jobs.state(store, interrupted.id).answer
       is Some({ "result": "running", "failures": 0, .. }),
@@ -459,16 +475,16 @@ async test "a transient API failure clears automatically without manager writes"
     let tool = root + "/rex"
     let good = @fs.read_text(tool)
     @fs.write_text(tool, "#!/bin/sh\nexit 1\n")
-    boot(exe, env, store, 100L, 2)
+    boot(exe, env, store, 100L, 3)
     assert_true(
       invoke(exe, env, ["service", "status"])
-      is { "checks": [{ "failures": 1, .. }, { "failures": 0, .. }], .. },
+      is { "checks": [{ "failures": 1, .. }, { "failures": 0, .. }, _], .. },
     )
     @fs.write_text(tool, good)
-    boot(exe, env, store, 120100L, 4)
+    boot(exe, env, store, 120100L, 6)
     assert_true(
       invoke(exe, env, ["service", "status"])
-      is { "checks": [{ "failures": 0, "due": 180100, .. }, _], .. },
+      is { "checks": [{ "failures": 0, "due": 180100, .. }, _, _], .. },
     )
     assert_eq(writes, @fs.read_text(root + "/writes"))
     assert_true(invoke(exe, env, ["incidents"]) is { "incidents": [], .. })
@@ -487,12 +503,12 @@ async test "adding the scheduler preserves rollback archives from schema four" {
     let args = ["--db", db]
     assert_true(
       answered([..args, "service", "status"])
-      is { "desired": "absent", "checks": [_, _], .. },
+      is { "desired": "absent", "checks": [_, _, _], .. },
     )
     assert_true(
       answered([..args, "db", "export"])
       is {
-        "version": 6,
+        "version": 7,
         "tables": {
           "rollbacks": [{ "plan": "review", "archive": "retained", .. }],
           ..

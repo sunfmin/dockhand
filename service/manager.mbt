@@ -121,20 +121,25 @@ async fn Manager::ctl(self : Manager, args : Array[String]) -> Unit {
 }
 
 ///|
+async fn launchd_agent() -> String {
+  let r = command("launchctl", ["print", "gui/\{uid()}/\{LABEL}"])
+  if r.exit_code == 113 {
+    return "stopped"
+  }
+  if r.exit_code != 0 {
+    fail("launchd unavailable")
+  }
+  if r.stdout_text().contains("state = running") {
+    "running"
+  } else {
+    "loaded"
+  }
+}
+
+///|
 async fn Manager::state(self : Manager) -> String {
   if self.mac {
-    let r = command("launchctl", ["print", "gui/\{uid()}/\{LABEL}"])
-    if r.exit_code == 113 {
-      return "stopped"
-    }
-    if r.exit_code != 0 {
-      fail("launchd unavailable")
-    }
-    if r.stdout_text().contains("state = running") {
-      "running"
-    } else {
-      "loaded"
-    }
+    launchd_agent()
   } else {
     let r = command("systemctl", [
       "--user",

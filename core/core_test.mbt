@@ -348,11 +348,27 @@ test "network requests are viewer reads and preserve their JSON over transport" 
       @core.Request::Diagnose(peer="peer", side="b", relay_port=Some(65535)),
       Diagnose(peer="peer", side="a", relay_port=None),
       Replay(observations=data),
+      History({
+        node: "test/peer",
+        path: "direct",
+        view: "raw",
+        from_ms: 10L,
+        to_ms: 30L,
+        compare_ms: Some(1234567890123L),
+      }),
     ] {
     assert_eq(round_trip(req), req)
     assert_eq(req.rule(), (Viewer, false))
     assert_eq(@core.validate(req), None)
   }
+  let transfer = @core.Request::Throughput(
+    node="net/peer",
+    key="measure",
+    confirm=Some("id"),
+    dry_run=false,
+  )
+  assert_eq(round_trip(transfer), transfer)
+  assert_eq(transfer.rule(), (Owner, true))
   let answer = @core.Answer::Diagnosis(
     report="{\"observations\":\{data},\"directions\":[],\"findings\":[]}",
   )
@@ -418,6 +434,30 @@ test "only owners review service writes and typed reports survive transport" {
   for (previous, n) in [(0, 1), (1, 2), (2, 3), (3, 3)] {
     assert_eq(@core.streak(previous, false), n)
     assert_eq(@core.streak(previous, true), 0)
+  }
+}
+
+///|
+test "Mac requests share strict labels and owner review across transports" {
+  for verb in ["bootstrap", "check", "profile", "apply"] {
+    let dry_run = verb == "apply"
+    let name = if verb == "profile" { None } else { Some("desk-2") }
+    let request = @core.Request::Mac(verb~, name~, confirm=None, dry_run~)
+    assert_eq(round_trip(request), request)
+    assert_eq(@core.validate(request), None)
+    assert_eq(request.rule(), (Owner, dry_run))
+    assert_eq(request.preview(), dry_run)
+  }
+  for
+    name in [
+      "", "-a", "b-", "UP", "a b", "$(id)", "x\ny", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    ] {
+    assert_true(
+      @core.validate(
+        Mac(verb="bootstrap", name=Some(name), confirm=None, dry_run=false),
+      )
+      is Some(_),
+    )
   }
 }
 

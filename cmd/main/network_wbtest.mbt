@@ -118,7 +118,7 @@ async fn local_tools(root : String) -> Unit {
   let script = @fs.read_text("tests/fake/local-tools")
   for
     name in [
-      "rex", "tailscale", "optokens", "lsof", "upnpc", "sysctl", "conntrack",
+      "rex", "tailscale", "optokens", "lsof", "upnpc", "sysctl", "conntrack", "iperf3",
     ] {
     @fs.write_text("\{root}/\{name}", script, permission=0o700)
   }
@@ -324,5 +324,6 @@ async test "a stalled daemon times out without losing independent readings" {
       },
       ..
     },
+    msg=r.stdout_text(),
   )
 }

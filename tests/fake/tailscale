@@ -4,6 +4,14 @@ set -eu
 if [ -n "${DOCKHAND_TEST_CALLS:-}" ]; then
   printf '%s\n' "$*" >>"$DOCKHAND_TEST_CALLS"
 fi
+case "$1" in --socket=*) shift ;; esac
+if [ "$*" = "ping --c=1 --until-direct=false --timeout=1s 100.64.0.2" ]; then
+  echo ping >> "$HOME/probes"
+  if [ -f "$HOME/lost" ]; then echo 'ping "100.64.0.2" timed out'; exit 1; fi
+  if [ -f "$HOME/relay" ]; then echo 'pong from desk (100.64.0.2) via DERP(test) in 60ms'
+  else echo 'pong from desk (100.64.0.2) via 192.0.2.2:5200 in 12ms'; fi
+  exit 0
+fi
 if [ "$*" = "whois --json 100.64.0.2:443" ]; then
   echo '{"Node":{"StableID":"peer"}}'
   exit 0

@@ -277,3 +277,34 @@ async test "the serving owner alone can confirm a Rex plan and key requests are 
     )
   })
 }
+
+///|
+async test "adding Rex to schema six preserves network transfer reservations" {
+  with_store(db => {
+    let prior = @db.open(db, migrations=@core.migrations[:6].to_owned())
+    prior.write(dry_run=false, tx => {
+      tx.execute(
+        "INSERT INTO transfers VALUES('reserved','net-a/peer',100,'running')",
+        [],
+      )
+    })
+    |> ignore
+    prior.close()
+    let here = ["--db", db]
+    assert_true(
+      answered([..here, "rex", "ls"]) is { "pin": "", "pending": "", .. },
+    )
+    assert_true(
+      answered([..here, "db", "export"])
+      is {
+        "version": 7,
+        "tables": {
+          "rex": [],
+          "transfers": [{ "request_key": "reserved", "state": "running", .. }],
+          ..
+        },
+        ..
+      },
+    )
+  })
+}

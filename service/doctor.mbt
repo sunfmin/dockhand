@@ -41,7 +41,9 @@ async fn doctor() -> @core.Answer {
     }
   }
   if findings.length() < dependencies.length() {
-    findings.append(@network.findings(observe("", "a", None), check_peer=false))
+    findings.append(
+      @network.findings(collect_host("", "a", None).0, check_peer=false),
+    )
   }
   Doctor(findings=FixedArray::from_array(findings))
 }

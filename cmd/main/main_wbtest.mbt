@@ -581,8 +581,12 @@ async test "all served commands authenticate and enforce roles on decoded reques
         "/unenroll" => ["net-a/self", "--reason", "retire", "--dry-run"]
         "/environment" => ["ana"]
         "/inspect" => ["net-a/self"]
+        "/mac/bootstrap" | "/mac/check" => ["desk"]
+        "/mac/apply" => ["desk", "--dry-run"]
+        "/network/throughput" => ["net-a/peer", "--key", "preview", "--dry-run"]
         "/network/diagnose" => ["desk"]
         "/network/replay" => [replay]
+        "/network/history" => ["all", "--from-ms", "0", "--to-ms", "60000"]
         "/verify" => [archive]
         "/restore" => [archive, "--host", "net-a/self", "--dry-run"]
         "/preflight" => ["preview", "--dry-run"]
@@ -610,6 +614,7 @@ async test "all served commands authenticate and enforce roles on decoded reques
       assert_true(
         code == 0 ||
         code == 15 ||
+        (code == 18 && path is ("/mac/check" | "/mac/profile" | "/mac/apply")) ||
         (
           code == 18 &&
           path.has_prefix("/rex/") &&
@@ -652,9 +657,11 @@ async test "all served commands authenticate and enforce roles on decoded reques
           msg=path,
         )
       }
-      if path.has_prefix("/rex/") ||
+      if path.has_prefix("/mac/") ||
+        path.has_prefix("/rex/") ||
         path
         is ("/operator/issue"
+        | "/network/throughput"
         | "/operator/revoke"
         | "/enroll"
         | "/unenroll"
@@ -1149,7 +1156,7 @@ async test "concurrent first opens create one store and issue one credential" {
   assert_eq(field(first, "cursor"), "1")
   assert_false(first.stringify().contains("op_"))
   guard first is Object(fields) else { fail("no store") }
-  assert_eq(fields.get("version"), Some(6))
+  assert_eq(fields.get("version"), Some(7))
   let (code, answer) = ran(
     [..here, "operator", "issue", "--operator", "ops", "--role", "owner"],
   )

@@ -206,6 +206,7 @@ pub fn project(
   end_ms~ : Double,
   peer~ : String,
   status~ : Result[String, String],
+  view~ : @discovery.View,
   rex~ : String,
   system_udp~ : Result[String, String],
   rex_udp~ : Result[String, String],
@@ -244,13 +245,6 @@ pub fn project(
     reply_bytes,
   }
   guard status is Ok(stdout) else { return host }
-  let view = @discovery.status(
-    source=side,
-    at_ms=start_ms.to_int64(),
-    exit_code=0,
-    stdout~,
-    stderr="",
-  )
   match view.observation.scope {
     LoggedOut => return { ..host, tailscale: "logged_out", }
     Unavailable | Denied => return { ..host, tailscale: "unavailable", }
