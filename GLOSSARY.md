@@ -1,11 +1,25 @@
 # Dockhand
 
-Dockhand helps an operator check a development host or relay.
+Dockhand helps an operator check a development host or relay. It distinguishes what a node can reach from where its traffic went.
 
 ## Language
 
-**Serving machine**
-The machine that receives an operator’s request and owns the management decisions it affects.
+**Machine** — A physical host that may run several **nodes**, including a system node and one embedded in Rex.
 
-**Preflight**
-A recorded check that the **serving machine** can start the programs it needs for network diagnostics and credential access. A repeat request with the same key refers to the same check.
+**Serving machine** — The **machine** that receives an operator’s request and owns the management decisions it affects.
+
+**Preflight** — A recorded check that the **serving machine** can start the programs it needs for network diagnostics and credential access. A repeat request with the same key refers to the same check.
+
+**Node** — A Tailscale identity within one tailnet. Its display name and addresses may change.
+
+**View** — The set of **nodes** visible to one source at one instant, or the reason that observation failed.
+
+**Access path** — A way to address a **node** from a particular **view**. The **payload path** needs separate evidence.
+
+**Directed flow** — Traffic from one node and transport endpoint to another. A system Tailscale node and an embedded Rex node on the same host have distinct identities.
+
+**Candidate path** — A transport suggested by an advertisement, connection state or probe. It can differ from the **payload path**.
+
+**Payload path** — The direct, UDP-forwarded or DERP transport observed carrying application bytes for a **directed flow** during a sampling interval.
+
+**VPN detour** — A physical route through a VPN endpoint on the way to the observed transport destination. It can occur on any **payload path**.

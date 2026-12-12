@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Discovery reads only the active local observer with `tailscale status --json`. Callers supply additional authorized views and choose the inclusive time window.",
+  "source": "docs/adr/0002-tailscale-views.md:3"
+}

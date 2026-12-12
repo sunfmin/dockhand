@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Confirm a VPN detour only when both physical legs carry traffic through the specified VPN endpoint in the same event and interval.",
+  "source": "docs/adr/0001-directed-path-evidence.md:7"
+}
