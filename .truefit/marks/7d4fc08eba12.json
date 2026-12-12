@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Every served command requires an operator credential and a role check on the decoded request.",
+  "source": "docs/adr/0004-loopback-operators.md:3"
+}

@@ -8,11 +8,25 @@ import {
 }
 
 // Values
+pub const MAX_FILE : Int64 = 65536
+
+pub const PAGE_SIZE : Int32 = 100
+
+pub const VERSION : Int32 = 1
+
 pub let binary : String
 
-pub fn[T : @json.FromJson] optional_from(@json.Json?, @json.DecodeContext) -> T? raise @json.JsonDecodeError
+pub let here : Caller
+
+pub let migrations : Array[String]
+
+pub fn[T : @json.FromJson] optional_from(@json.Json?, path? : @json.DecodeContext) -> T? raise @json.JsonDecodeError
 
 pub fn[T : @json.ToJson] optional_json(T?) -> @json.Json
+
+pub fn request(@json.Json) -> Result[Request, Answer]
+
+pub fn validate(Request) -> Answer?
 
 // Errors
 
@@ -20,13 +34,39 @@ pub fn[T : @json.ToJson] optional_json(T?) -> @json.Json
 #derive(Eq, @debug.Debug)
 pub(all) enum Answer {
   Doctor(findings~ : FixedArray[Finding])
+  Serving(url~ : String)
+  Changes(changes~ : FixedArray[String], cursor~ : String)
+  Exported(store~ : String)
+  Queued(job~ : String, changed~ : Bool)
+  JobState(state~ : String)
+  TimedOut(state~ : String)
+  Jobs(jobs~ : FixedArray[String])
+  Existing(operator~ : String, role~ : Role, credential~ : String)
+  Issued(operator~ : String, role~ : Role, credential~ : String, token~ : String?)
+  Credentials(credentials~ : FixedArray[Listed])
+  Planned(plan~ : String, plan_id~ : String, plan_expires~ : Int64, confirm~ : String)
+  Revoked(changed~ : Bool, credentials~ : Int32)
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
 pub fn Answer::exit_code(Self) -> ExitCode
 pub fn Answer::refuse(Refusal, String, String) -> Self
+pub fn Answer::status(Self) -> Int32
 pub fn Answer::usage(String) -> Self
 pub impl @json.FromJson for Answer
 pub impl @json.ToJson for Answer
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Caller {
+  Anyone
+  Operator(name~ : String, role~ : Role)
+}
+pub fn Caller::refusal(Self, Request) -> Refusal?
+pub fn Caller::who(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DbVerb {
+  Export
+}
 
 #derive(Eq, @debug.Debug)
 pub struct ExitCode {
@@ -53,11 +93,77 @@ pub impl @json.FromJson for Finding
 pub impl @json.ToJson for Finding
 
 #derive(Eq, @debug.Debug)
+pub(all) enum JobVerb {
+  List
+  Show(id~ : String)
+  Wait(id~ : String, timeout~ : Int32?)
+  Follow(id~ : String)
+  Cancel(id~ : String, dry_run~ : Bool)
+  Resume(id~ : String, dry_run~ : Bool)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Listed {
+  credential : String
+  operator : String
+  role : Role
+  contact : Personal
+  issued : Int64
+}
+pub impl @json.FromJson for Listed
+pub impl @json.ToJson for Listed
+
+#derive(Eq, @debug.Debug)
+pub(all) enum OperatorVerb {
+  Issue(operator~ : String, role~ : Role, contact~ : String, dry_run~ : Bool)
+  Revoke(operator~ : String, credential~ : String?, confirm~ : String?, dry_run~ : Bool)
+  List(reveal~ : Bool)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Personal {
+  text : String
+  revealed : Bool
+}
+pub fn Personal::new(String) -> Self
+pub fn Personal::reveal(Self, Bool) -> Self
+pub impl @json.FromJson for Personal
+pub impl @json.ToJson for Personal
+
+#derive(Eq, @debug.Debug)
 pub(all) enum Refusal {
   Usage
+  BadStore
+  StoreNewer
+  CursorExpired
+  UnknownPath
+  BadRequest
+  NotLoopback
+  ListenFailed
+  NoServer
+  NotReady
+  TooLarge
+  Closed
+  BadInput
+  UnknownKind
+  UnknownVersion
+  UnknownField
+  CredentialExists
+  NoJob
+  NotLost
+  Canceled
+  JobFailed
+  NoCredential
+  BadCredential
+  RoleNeeded
+  NoPlan
+  PlanUsed
+  PlanExpired
+  PlanChanged
 }
 pub fn Refusal::all() -> Array[Self]
 pub fn Refusal::exit_code(Self) -> ExitCode
+pub fn Refusal::status(Self) -> Int32
 pub impl @help.Table for Refusal
 pub impl @json.FromJson for Refusal
 pub impl @json.ToJson for Refusal
@@ -65,9 +171,30 @@ pub impl @json.ToJson for Refusal
 #derive(Eq, @debug.Debug)
 pub(all) enum Request {
   Doctor
+  Changes(since~ : String?, follow~ : Bool, change_kind~ : String?, limit~ : Int32)
+  Db(DbVerb)
+  Preflight(key~ : String, dry_run~ : Bool)
+  Job(JobVerb)
+  Operator(OperatorVerb)
 }
+pub fn Request::job(Self) -> Bool
+pub fn Request::preview(Self) -> Bool
+pub fn Request::rule(Self) -> (Role, Bool)
 pub impl @json.FromJson for Request
 pub impl @json.ToJson for Request
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Role {
+  Viewer
+  Editor
+  Admin
+}
+pub fn Role::all() -> Array[Self]
+pub fn Role::parse(String) -> Self?
+pub fn Role::rank(Self) -> Int32
+pub impl @help.Table for Role
+pub impl @json.FromJson for Role
+pub impl @json.ToJson for Role
 
 // Type aliases
 

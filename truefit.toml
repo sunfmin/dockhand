@@ -82,3 +82,9 @@ name = "relay-is-not-route-evidence"
 says = "Discovery never treats `Relay` as evidence of the actual route"
 source = "docs/adr/0002-tailscale-views.md:9"
 check = ["test Relay and missing status leave presence unknown and supply no address"]
+
+[[promise]]
+name = "operator-access"
+says = "Every served command requires an operator credential and a role check on the decoded request."
+source = "docs/adr/0004-loopback-operators.md:3"
+check = ["test all served commands authenticate and enforce roles on decoded requests"]

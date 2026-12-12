@@ -1,10 +1,14 @@
-# Network diagnosis
+# Dockhand
 
-Dockhand distinguishes what a node can reach from where its traffic went.
+Dockhand helps an operator check a development host or relay. It distinguishes what a node can reach from where its traffic went.
 
 ## Language
 
 **Machine** — A physical host that may run several **nodes**, including a system node and one embedded in Rex.
+
+**Serving machine** — The **machine** that receives an operator’s request and owns the management decisions it affects.
+
+**Preflight** — A recorded check that the **serving machine** can start the programs it needs for network diagnostics and credential access. A repeat request with the same key refers to the same check.
 
 **Node** — A Tailscale identity within one tailnet. Its display name and addresses may change.
 

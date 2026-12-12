@@ -1,0 +1,10 @@
+{
+  "tree": "26906d10d017c310e6624b2131de0c41bc944374+d1fba762150c532c",
+  "lines": 3722,
+  "serves": "Per-machine SQLite store, authenticated loopback CLI and recoverable preflight jobs",
+  "considered": "Kept Tide runtimes upgradeable and reviewed the command, JSON and test adapters for duplication.",
+  "reviewer": "agy:20f0b682-945b-4d33-83ea-dce92bc15805:default",
+  "author": "codex:b9d9892b-7f28-5073-a30f-7f3c73c0a818:default",
+  "cut": "core/json.mbt: use direct Job literals and map fields, remove guards and Payload, match Queued by changed and inline credential_ended. core/core.mbt: collapse or remove Request::files. cmd/main/main.mbt: share given and flag, reuse action.",
+  "answer": "Applied all cuts. The request decoder now accepts the field map directly. File input is decoded locally and the HTTP client uses the default empty file list."
+}
