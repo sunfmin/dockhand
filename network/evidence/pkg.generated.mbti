@@ -1,0 +1,109 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "dockhand/network/evidence"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn replay(Flow, Window, String, Array[Sample]) -> Report
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub struct Distribution {
+  count : Int32
+  median : Double?
+  p95 : Double?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Endpoint {
+  node : Node
+  socket : String
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Event {
+  window : Window
+  id : String
+  actual : Path?
+  vpn : Vpn
+  basis : FixedArray[Sample]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Flow {
+  from : Endpoint
+  to : Endpoint
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Node {
+  System(String)
+  Rex(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Path {
+  Direct
+  UdpForward(String)
+  Derp(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Reading {
+  Candidate(Path)
+  Probe(Path, rtt_ms~ : Int32?)
+  Request(rtt_ms~ : Int32?)
+  Transfer(Int64)
+  Payload(Path, bytes~ : Int64)
+  Leg(from~ : String, to~ : String, bytes~ : Int64)
+  Denied
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Report {
+  flow : Flow
+  window : Window
+  vpn_endpoint : String
+  events : FixedArray[Event]
+  outside : Int32
+  unidentified : Int32
+  probes_sent : Int32
+  probes_lost : Int32
+  probe_ms : Distribution
+  failed_requests : Int32
+  request_ms : Distribution
+  bytes_per_second : Distribution
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Sample {
+  flow : Flow
+  window : Window
+  id : String
+  source : String
+  reading : Reading
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Vpn {
+  Unknown
+  Suspected
+  Detour
+  Bypass
+  Conflicting
+}
+
+#derive(Compare, Eq, Hash, @debug.Debug)
+pub struct Window {
+  start_ms : Int64
+  end_ms : Int64
+}
+pub fn Window::new(Int64, Int64) -> Self?
+
+// Type aliases
+
+// Traits

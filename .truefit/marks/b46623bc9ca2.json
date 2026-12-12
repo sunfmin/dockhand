@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Count each attempt only once across sources.",
+  "source": "docs/adr/0001-directed-path-evidence.md:11"
+}
