@@ -613,3 +613,21 @@ name = "operator-installs-rex"
 says = "Dockhand never installs it."
 source = "docs/adr/0022-account-rex.md:9"
 check = ["contract account", "test activation requires trusted shared Rex before reserving a UID or creating a home"]
+
+[[promise]]
+name = "release-tag-proof"
+says = "Both publishers check the live tag, signer and age within the cut limit."
+source = "docs/adr/0023-release-acceptance.md:5"
+check = ["test test_publishers_require_current_signed_tag"]
+
+[[promise]]
+name = "release-personal-pairing"
+says = "Never automate personal pairing."
+source = "docs/adr/0023-release-acceptance.md:13"
+check = ["test test_unpaired_server_stops_trial", "test Rex hands login to the owner and repairs disabled networking"]
+
+[[promise]]
+name = "release-trial-retirement"
+says = "Retire only the new trial identities and discard their isolated state."
+source = "docs/adr/0023-release-acceptance.md:15"
+check = ["test test_trial_retirement_refuses_foreign_identity", "test test_cleanup_discards_only_the_reserved_workspace"]

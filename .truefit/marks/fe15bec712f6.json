@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Keep it outside worktrees, accessible only to trusted builds.",
+  "source": "docs/adr/0023-release-acceptance.md:9",
+  "why": "These are operator instructions for provisioning the signing key and choosing a replay command according to host access."
+}

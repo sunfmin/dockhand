@@ -8,3 +8,5 @@ if [[ ${DOCKHAND_SLIMFIT_PASSED:-} == 1 ]]; then
 else
     moon test --target native -v 2>&1
 fi | sed -n 's/.*("\(.*\)") ok$/\1/p'
+# Release policy lives in Python. Emit each test name after it passes.
+python3 -B tests/release-promises
