@@ -63,11 +63,8 @@ async fn mapping(
   guard request is Mapping(verb~, node~, port~, psid~, confirm~, dry_run~) else {
     abort("expected mapping")
   }
-  let lock = if confirm is Some(_) {
-    Some(account_lock(manager(db).home))
-  } else {
-    None
-  }
+  let m = manager(db)
+  let lock = if confirm is Some(_) { Some(account_lock(m.home)) } else { None }
   defer (if lock is Some(f) { f.close() })
   let (before, cursor) = store.read(tx => (lease(tx, node), tx.cursor()))
   if verb == "inspect" {
@@ -83,7 +80,7 @@ async fn mapping(
       "due": Json::number(before.due.to_double()),
       "last": before.last,
       "reachable": Json::null(),
-      "live": observe_mapping(store, manager(db), node, before, false),
+      "live": observe_mapping(store, m, node, before, false),
     })
   }
   fn blocked(reason : String) {
@@ -106,14 +103,7 @@ async fn mapping(
         if before.port >= 0 {
           return blocked("Renewal already enabled.")
         }
-        let live = observe_mapping(
-          store,
-          manager(db),
-          node,
-          before,
-          false,
-          redact=true,
-        )
+        let live = observe_mapping(store, m, node, before, false, redact=true)
         guard @core.import_binding(live) is Some(binding) else {
           return blocked(
             "Need the previous job and one finite UDP mapping for this listener.",
@@ -129,7 +119,6 @@ async fn mapping(
         return blocked("An import fixes the external port. Omit port and PSID.")
       }
       if before.port < 0 {
-        let m = manager(db)
         let unit = store.read(installed)
         let ready = (unit.desired == "running" &&
         unit.pending == "" &&

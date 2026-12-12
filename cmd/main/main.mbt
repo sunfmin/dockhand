@@ -40,7 +40,26 @@ enum Command {
 ///|
 impl @help.Command for Command with fn help(self) {
   match self {
-    Legacy => legacy_help()
+    Legacy =>
+      @help.CommandHelp::new(
+        "legacy",
+        group="Run by the operator",
+        text=(
+          #|Run dockhand legacy as owner on the local or authenticated serving machine. This synchronous precheck reads known managers, versions and current SQLite intent without initializing a store. It contacts no gateway. Run once per account and separately on the relay.
+          #|
+          #|Example fields include {"retire":false,"versions":{"dockhand":"…","os":"…","rex":"…","tailscale":"…"},"renewers":{"rex":true,"tailscale":null},"relay_units":null,"intent":{"cursor":"1","scheduler_build":"…","rex":{"imported":null,"port":-1,"revision":"0"}},"legacy":[{"source":"…","duty":"…","command":"mapping import","requires":"…","verify":"…","gap":"…","rollback":"…","dockhand":"…","legacy_version":null,"acceptance":"pending","retire":false}]}.
+          #|
+          #|True means a known job or file exists. False covers just the checked names. Null means unavailable or inapplicable. Inspect other accounts, timers, boot loaders and custom jobs independently. For missing observations check Python 3.9+, manager access, platform and store version. Compare relay_units with relay ls. A scheduler build is stored intent. Check service status and the installed executable separately.
+          #|
+          #|## Retirement checklist
+          #|
+          #|Use Dockhand independently first. For rebuild follow dockhand help onboard. For takeover run doctor, ls, report and inspect before reviewing enroll for the complete local duties. Back up existing enrollment and verify it before changes. For UDP takeover follow dockhand mapping --help. Use the enrollment revision-checked undo or review restore. Recreate relay entries on separate ports, verify both directions before publishing and keep the previous route. Follow dockhand help operations for relay rollback and employee moves.
+          #|
+          #|Keep the legacy rows as evidence for the separate owners of mac-studio-setup and mac-host. Prefix command with dockhand and consult its command help for arguments. Record each deployed script revision or digest, observed binary versions, acceptance time, redacted result and recovery evidence privately per duty and machine. Null legacy_version requires independent verification. Empty commands are excluded. Leave Orca, unrelated launch jobs and personal tools alone.
+          #|
+          #|Rehearse switches in isolation. Preserve each original job and configuration. Stop on any gap. Defer migration acceptance until coverage is complete. Require successful real-machine verification and rollback evidence for each affected item before separate retirement review. Exit zero supplies a checklist. No result authorizes retirement.
+        ),
+      )
     Report =>
       @help.CommandHelp::new(
         "report",
@@ -1351,7 +1370,7 @@ fn mapping_help() -> @help.CommandHelp {
       #|
       #|## Rehearse a takeover
       #|
-      #|Run dockhand legacy first. Work in isolation with a current scheduler, an independent way in and a saved copy of the old job. Use rex for this account or tailscale in the designated system operator's store. Assign one account and store per resource. Check other schedulers, custom names and boot loaders yourself. The known job names contain rex-udp-relay and tailscale-port-map. No command here changes the old job.
+      #|Run dockhand legacy first. Work in isolation with a current scheduler, an independent way in and a saved copy of the old job. Use rex for this account or tailscale in the designated system operator's store. Assign one account and store per resource. Check other schedulers, custom names and boot loaders yourself. On Mac check orca-studio.rex-udp-relay in both user and GUI domains and orca-studio.tailscale-port-map in the system domain. Linux checks loaded units and unit files matching the same suffixes. No command here changes the old job.
       #|
       #|1. Run dockhand mapping inspect rex. With renewal disabled and the previous job present, preview dockhand mapping import rex --dry-run. Require one enabled finite UPnP mapping for the listener. Verify its external port and allocation with the old owner. A matching router entry cannot identify its writer. Review and confirm import while the old job remains in place. The imported object holds internal, external and gateway_hash. Port stays -1. Repeat inspect. To discard this stage review mapping release.
       #|2. Have the old owner pause just that job, drain it and prevent reloading. Keep its files outside watched locations. Wait for lease expiry. Run dockhand mapping handoff rex --dry-run without port options. Require legacy false, the same binding and gateway, no competing mapping and a running scheduler for this store. Review and confirm. On plan_changed recheck from inspect. If interrupted, disabled with imported still present means resume at this step. Enabled with imported means verify.
