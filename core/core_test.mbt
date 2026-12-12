@@ -348,11 +348,27 @@ test "network requests are viewer reads and preserve their JSON over transport" 
       @core.Request::Diagnose(peer="peer", side="b", relay_port=Some(65535)),
       Diagnose(peer="peer", side="a", relay_port=None),
       Replay(observations=data),
+      History({
+        node: "test/peer",
+        path: "direct",
+        view: "raw",
+        from_ms: 10L,
+        to_ms: 30L,
+        compare_ms: Some(1234567890123L),
+      }),
     ] {
     assert_eq(round_trip(req), req)
     assert_eq(req.rule(), (Viewer, false))
     assert_eq(@core.validate(req), None)
   }
+  let transfer = @core.Request::Throughput(
+    node="net/peer",
+    key="measure",
+    confirm=Some("id"),
+    dry_run=false,
+  )
+  assert_eq(round_trip(transfer), transfer)
+  assert_eq(transfer.rule(), (Owner, true))
   let answer = @core.Answer::Diagnosis(
     report="{\"observations\":\{data},\"directions\":[],\"findings\":[]}",
   )

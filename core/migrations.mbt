@@ -51,4 +51,42 @@ pub let migrations : Array[String] = [
     #|);
     #|CREATE UNIQUE INDEX paused ON incidents(object,action) WHERE resolved IS NULL;
   ),
+  (
+    #|ALTER TABLE schedule ADD COLUMN probe_due INTEGER NOT NULL DEFAULT 0;
+    #|ALTER TABLE schedule ADD COLUMN rotation INTEGER NOT NULL DEFAULT 0;
+    #|INSERT INTO schedule(object,action) VALUES('network','patrol');
+    #|CREATE TABLE transfers (
+    #|  request_key TEXT PRIMARY KEY, node TEXT NOT NULL, at_ms INTEGER NOT NULL, state TEXT NOT NULL
+    #|);
+    #|CREATE INDEX transfer_time ON transfers(at_ms);
+    #|CREATE TABLE samples (
+    #|  at_ms INTEGER NOT NULL, node TEXT NOT NULL, metric TEXT NOT NULL,
+    #|  path TEXT NOT NULL, state TEXT NOT NULL, samples INTEGER NOT NULL DEFAULT 1,
+    #|  sent INTEGER NOT NULL, lost INTEGER NOT NULL, rtt_ms REAL,
+    #|  bytes INTEGER, seconds REAL, detail TEXT, source TEXT NOT NULL,
+    #|  PRIMARY KEY(source,node,metric)
+    #|);
+    #|CREATE INDEX sample_time ON samples(at_ms);
+    #|CREATE TABLE hourly AS SELECT at_ms,node,metric,path,state,samples,sent,lost,
+    #|  rtt_ms,bytes,seconds,0 AS events FROM samples WHERE 0;
+    #|CREATE UNIQUE INDEX bucket ON hourly(at_ms,node,metric,path,state);
+    #|CREATE TABLE network_events (
+    #|  at_ms INTEGER NOT NULL, node TEXT NOT NULL, metric TEXT NOT NULL,
+    #|  path TEXT NOT NULL, state TEXT NOT NULL
+    #|);
+    #|CREATE INDEX event_time ON network_events(at_ms);
+    #|CREATE INDEX last_event ON network_events(node,metric,at_ms);
+    #|-- changes() counts the event inserted by the immediately preceding
+    #|-- statement in this trigger. Repeated readings still add to samples.
+    #|CREATE TRIGGER summarize AFTER INSERT ON samples BEGIN
+    #|  INSERT INTO network_events SELECT NEW.at_ms,NEW.node,NEW.metric,NEW.path,NEW.state
+    #|  WHERE (SELECT path=NEW.path AND state=NEW.state FROM network_events
+    #|    WHERE node=NEW.node AND metric=NEW.metric ORDER BY at_ms DESC,rowid DESC LIMIT 1) IS NOT 1;
+    #|  INSERT INTO hourly VALUES(NEW.at_ms/3600000*3600000,NEW.node,NEW.metric,
+    #|    NEW.path,NEW.state,1,NEW.sent,NEW.lost,NEW.rtt_ms,NEW.bytes,NEW.seconds,changes())
+    #|  ON CONFLICT DO UPDATE SET events=events+excluded.events,samples=samples+1,sent=sent+NEW.sent,lost=lost+NEW.lost,
+    #|    rtt_ms=coalesce(rtt_ms,0)+NEW.rtt_ms,bytes=coalesce(bytes,0)+NEW.bytes,
+    #|    seconds=coalesce(seconds,0)+NEW.seconds;
+    #|END;
+  ),
 ]

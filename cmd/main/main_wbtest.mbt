@@ -574,8 +574,10 @@ async test "all served commands authenticate and enforce roles on decoded reques
         "/unenroll" => ["net-a/self", "--reason", "retire", "--dry-run"]
         "/environment" => ["ana"]
         "/inspect" => ["net-a/self"]
+        "/network/throughput" => ["net-a/peer", "--key", "preview", "--dry-run"]
         "/network/diagnose" => ["desk"]
         "/network/replay" => [replay]
+        "/network/history" => ["all", "--from-ms", "0", "--to-ms", "60000"]
         "/verify" => [archive]
         "/restore" => [archive, "--host", "net-a/self", "--dry-run"]
         "/preflight" => ["preview", "--dry-run"]
@@ -640,6 +642,7 @@ async test "all served commands authenticate and enforce roles on decoded reques
       }
       if path
         is ("/operator/issue"
+        | "/network/throughput"
         | "/operator/revoke"
         | "/enroll"
         | "/unenroll"
@@ -1134,7 +1137,7 @@ async test "concurrent first opens create one store and issue one credential" {
   assert_eq(field(first, "cursor"), "1")
   assert_false(first.stringify().contains("op_"))
   guard first is Object(fields) else { fail("no store") }
-  assert_eq(fields.get("version"), Some(5))
+  assert_eq(fields.get("version"), Some(6))
   let (code, answer) = ran(
     [..here, "operator", "issue", "--operator", "ops", "--role", "owner"],
   )

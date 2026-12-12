@@ -31,3 +31,7 @@ Dockhand helps an operator check a development host or relay. It distinguishes w
 **Grant** — The authority associated with one operator credential on the **serving machine**. A remote grant identifies the calling node as well.
 
 **Backup** — A portable snapshot of one **enrollment**. Restoring it assigns the saved **duties** to a confirmed local **node** and leaves **grants** in place.
+
+**Patrol** — A recurring check of a **machine** and its current **view**. A missed patrol leaves a gap in the record.
+
+**Probe path** — The route reported for a reply to one probe. It is a **candidate path** for application traffic.

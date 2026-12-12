@@ -36,7 +36,7 @@ fn check_request(object : String) -> @core.Request {
 fn checks(tx : @db.Tx) -> Array[Json] raise {
   tx
   .query(
-    "SELECT object,action,failures,due,job,result FROM schedule ORDER BY object,action",
+    "SELECT object,action,failures,due,job,result FROM schedule ORDER BY action DESC,object",
     [],
   )
   .map(row => {
@@ -72,7 +72,7 @@ fn schedule(tx : @db.Tx) -> Bool raise {
       #|SELECT object,action FROM schedule LEFT JOIN jobs ON jobs.id=schedule.job
       #|WHERE due<=? AND (failures<3 OR result='verifying')
       #|AND (job IS NULL OR status IN ('done','failed','canceled'))
-      #|ORDER BY object,action
+      #|ORDER BY action DESC,object
     ),
     [Int64(now)],
   )
@@ -102,7 +102,8 @@ async fn sample(job : @jobs.Job, object : String) -> @core.Answer {
   if @jobs.events(job.store, job.id, 0L).0 is [event, ..] {
     return report(event)
   }
-  let result = health(object)
+  let batch = if object == "network" { Some(patrol(job.store)) } else { None }
+  let result = if batch is Some(_) { "sampled" } else { health(object) }
   job.store.write(dry_run=false, tx => {
     let rows = tx.query(
       (
@@ -116,8 +117,17 @@ async fn sample(job : @jobs.Job, object : String) -> @core.Answer {
     }
     let action = row.text(2)
     let now = @jobs.clock(tx)
-    let n = @core.streak(row.int(0), result == "running")
-    let due = if n == 3 { 0L } else { now + (60000L << n) }
+    if batch is Some(b) {
+      save_patrol(tx, job.id, b)
+    }
+    let n = @core.streak(row.int(0), result is ("running" | "sampled"))
+    let due = if batch is Some(b) {
+      b.at + 60000L
+    } else if n == 3 {
+      0L
+    } else {
+      now + (60000L << n)
+    }
     tx.execute("UPDATE schedule SET failures=?,result=?,due=? WHERE job=?", [
       Int(n),
       Text(result),

@@ -85,6 +85,9 @@ async fn answered(
     match request {
       Verify(..) | Restore(..) | Doctor | Diagnose(..) | Replay(..) =>
         abort("handled before opening the store")
+      Throughput(node~, key~, confirm~, dry_run~) =>
+        throughput(store, caller, node, key, confirm, dry_run)
+      History(q) => store.read(tx => measurements(tx, q))
       Incidents(id~) => store.read(tx => history(tx, id))
       Service(verb="check", id=Some(object), ..) =>
         report({

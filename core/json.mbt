@@ -54,6 +54,26 @@ fn payload(self : Request) -> Map[String, Json] {
     Inventory(host=Some(host)) =>
       { "command": "inspect", "host": Json::string(host) }
     Doctor => { "command": "doctor" }
+    Throughput(node~, key~, confirm~, dry_run~) =>
+      {
+        "command": "network",
+        "verb": "throughput",
+        "node": Json::string(node),
+        "key": Json::string(key),
+        "confirm": optional_json(confirm),
+        "dry_run": Json::boolean(dry_run),
+      }
+    History(q) =>
+      {
+        "command": "network",
+        "verb": "history",
+        "node": Json::string(q.node),
+        "path": Json::string(q.path),
+        "view": Json::string(q.view),
+        "from_ms": ToJson::to_json(q.from_ms),
+        "to_ms": ToJson::to_json(q.to_ms),
+        "compare_ms": optional_json(q.compare_ms),
+      }
     Diagnose(peer~, side~, relay_port~) =>
       {
         "command": "network",
@@ -238,6 +258,27 @@ fn decode(object : Map[String, Json]) -> Request raise {
     "inspect" if object.get("host") is Some(String(host)) =>
       Inventory(host=Some(host))
     "doctor" => Doctor
+    "network" if object.get("verb") is Some(String("throughput")) &&
+      object.get("node") is Some(String(node)) &&
+      object.get("key") is Some(String(key)) =>
+      Throughput(
+        node~,
+        key~,
+        confirm=optional_from(object.get("confirm")),
+        dry_run=object.get("dry_run") is Some(True),
+      )
+    "network" if object.get("verb") is Some(String("history")) &&
+      object.get("node") is Some(String(node)) &&
+      object.get("from_ms") is Some(a) &&
+      object.get("to_ms") is Some(b) =>
+      History({
+        node,
+        path: optional_from(object.get("path")).unwrap_or("all"),
+        view: optional_from(object.get("view")).unwrap_or("raw"),
+        from_ms: @json.from_json(a),
+        to_ms: @json.from_json(b),
+        compare_ms: optional_from(object.get("compare_ms")),
+      })
     "network" if object.get("verb") is Some(String("diagnose")) &&
       object.get("peer") is Some(String(peer)) =>
       Diagnose(
@@ -565,6 +606,12 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
   if object.get("kind") is Some(String("dockhand.backup")) ||
     object.contains("verified") ||
     object.contains("incidents") ||
+    (object.contains("rows") && object.contains("summary")) ||
+    (
+      object.contains("node") &&
+      object.contains("key") &&
+      object.contains("changed")
+    ) ||
     object.contains("service") ||
     object.contains("management") ||
     object.contains("environment") ||

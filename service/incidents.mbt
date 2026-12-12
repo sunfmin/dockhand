@@ -102,6 +102,11 @@ fn recover(
           "UPDATE schedule SET result='verifying',due=0 WHERE (object,action)=(SELECT object,action FROM incidents WHERE id=?)",
           [Text(id)],
         )
+        // Supersede any in-flight patrol that started before the repair.
+        tx.execute(
+          "UPDATE schedule SET due=0,probe_due=0,job=NULL WHERE object='network'",
+          [],
+        )
         tx.change(kind="recovery", id~, from=None, to=Some(effect))
       }
       record(tx, caller, request, effect)
