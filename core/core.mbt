@@ -8,6 +8,7 @@ pub let binary : String = "dockhand"
 pub(all) enum Request {
   /// `dockhand doctor`.
   Doctor
+  Report
   Inventory(host~ : String?)
   Environment(user~ : String)
   Account(AccountCommand)
@@ -192,6 +193,7 @@ pub fn Role::parse(code : String) -> Role? {
 pub fn Request::rule(self : Request) -> (Role, Bool) {
   match self {
     Doctor
+    | Report
     | History(_)
     | Diagnose(..)
     | Replay(..)
@@ -913,5 +915,23 @@ pub fn validate(request : Request) -> Answer? {
     Job(Wait(timeout=Some(t), ..)) if t < 0 || t > 2147483 =>
       Some(Answer::usage("Use a nonnegative timeout in seconds up to 2147483."))
     _ => None
+  }
+}
+
+///|
+/// Use authenticated authority, never a request field, for UID visibility.
+pub fn Caller::report_details(
+  self : Caller,
+) -> Bool where {
+  proof_ensure: result => {
+    match self {
+      Operator(role=Owner, ..) => result
+      _ => !result
+    }
+  },
+} {
+  match self {
+    Operator(role=Owner, ..) => true
+    _ => false
   }
 }

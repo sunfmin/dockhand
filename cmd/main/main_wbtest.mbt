@@ -37,6 +37,9 @@ async fn fixture(
   }
   local_tools(root)
   managers(root, "Linux")
+  if args.last() == Some("report") {
+    vitals(root)
+  }
   let fake = @fs.read_text(
     "\{@env.current_dir().unwrap()}/tests/fake/tailscale",
   )
@@ -467,8 +470,11 @@ async fn credential(db : String, operator : String, role : String) -> String {
 /// Runs `body` against a `dockhand serve` of its own, started on a free
 /// loopback port, and stops it after. Its first line, `{"serving": "<url>"}`,
 /// is read as the process prints it: a caller waits for it.
-async fn with_served(body : async (Served) -> Unit) -> Unit {
-  with_store(db => served(["--db", db], body))
+async fn with_served(
+  body : async (Served) -> Unit,
+  setup? : async (String) -> Unit,
+) -> Unit {
+  with_store(db => served(["--db", db], body, setup?))
 }
 
 ///|
@@ -555,7 +561,7 @@ fn fault_code(answer : Json) -> String {
 
 ///|
 async test "all served commands authenticate and enforce roles on decoded requests" {
-  with_served(served => {
+  with_served(setup=vitals, served => {
     let exe = binary()
     let viewer = credential(served.here[1], "viewer", "viewer")
     let replay = served.here[1] + ".observations"
@@ -700,6 +706,12 @@ async test "all served commands authenticate and enforce roles on decoded reques
           )
         }
         assert_true(answer != out)
+      } else if path == "/report" {
+        assert_eq(status, code)
+        assert_eq(
+          report_without_clock(@json.parse(answer)),
+          report_without_clock(@json.parse(out)),
+        )
       } else if path == "/network/diagnose" {
         assert_eq(status, code)
         assert_eq(

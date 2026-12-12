@@ -8,7 +8,9 @@ priv struct Relays {
 
 ///|
 fn relays(tx : @db.Tx) -> Relays raise {
-  let r = tx.query("SELECT revision,entries,pending,site FROM relay", [])[0]
+  guard tx.query("SELECT revision,entries,pending,site FROM relay", []) is [r] else {
+    fail("missing relay intent")
+  }
   {
     site: if r.text(3) == "" {
       None

@@ -6,6 +6,7 @@ let by_the_agent : String = "Run by the agent"
 /// The binary's commands, each answering its help.
 enum Command {
   Doctor
+  Report
   Ls
   Inspect
   Enroll
@@ -38,6 +39,22 @@ enum Command {
 ///|
 impl @help.Command for Command with fn help(self) {
   match self {
+    Report =>
+      @help.CommandHelp::new(
+        "report",
+        group=by_the_agent,
+        text=(
+          #|Read this machine or the authenticated --server machine once. Run dockhand report or POST /report. This viewer read runs inline. It starts no job or stream. Allow several seconds for local probes.
+          #|
+          #|Answers {"kind":"dockhand.report","version":1,"start_ms":…,"end_ms":…,"scope":"owner","cpu":{…},"memory":{…},"disk":{…},"pressure":{…},"users":[…],"agents":{…},"accounts":[…],"rex":{…},"network":{…},"history":{…},"relay":{…},"permissions":{…},"versions":{…},"incidents":[…],"recovery":{…}}. Times are Unix milliseconds. Exit zero includes partial results. A missing measurement gives reason, at_ms and fix. Check collector access on the executing machine before retrying.
+          #|
+          #|On macOS hostvitals now samples one second. Fallback and Linux use ps CPU percentages and RSS, df for /, sysctl on Mac and procfs on Linux. CPU load is the one-minute average. Linux busy_percent uses two CPU readings 250 ms apart. Linux pressure is memory PSI some avg10 in percent. versions.os is the kernel release on Linux and product version on Mac. Process CPU uses one core as 100%. RSS sums may count shared memory twice. unmeasured_cpu counts processes excluded from CPU sums for lack of a baseline. Agents count visible codex, claude, gemini and aider processes by executable name. Wrappers can hide them. Counts indicate presence. Check Rex separately for work.
+          #|
+          #|Local and owner calls include UID totals, per-UID agent counts, managed account state and last recorded tool versions and steps. Viewer and editor see aggregate counts. Rex covers the executing account's default server. See dockhand rex inspect for ownership. Network includes local socket and mapping findings. History summarizes the last 30 minutes of stored samples and path events. Relay checks local intent and observed listeners. Recovery shows the executing account’s scheduler state, scheduled retries, pauses and mapping renewal results. permissions reports root status and on Mac the Screen Sharing grants and daemon Full Disk Access check. Use dockhand incidents and dockhand service status for follow-up.
+          #|
+          #|A missing or outdated store is left untouched. Use dockhand db export separately to initialize or migrate it after review. Keep the caller's host label alongside each answer when combining machines externally.
+        ),
+      )
     Doctor =>
       @help.CommandHelp::new(
         "doctor",
@@ -533,6 +550,7 @@ fn manual() -> @help.Help[Command] {
     commands=[
       // in the order `help` lists them
       Doctor,
+      Report,
       Ls,
       Inspect,
       Enroll,
@@ -873,6 +891,7 @@ async fn main {
         ),
       )
     }
+    Run(Report, args) => finish(carry(Report, args))
     Run(Doctor, args) => finish(carry(Doctor, args))
     Run(Network, args) => {
       let target = value(args, "target")
@@ -1029,7 +1048,7 @@ async fn carry(
   args : @argparse.Matches,
 ) -> @core.Answer {
   match value(args, "server") {
-    "" => @service.handle(request, caller=@core.here, db=store(args))
+    "" => @service.handle(request, caller=@core.here, db=store(args), version~)
     server => @service.call(server, request)
   }
 }
@@ -1041,6 +1060,7 @@ async fn carry(
 async fn serve(manual : @help.Help[Command], args : @argparse.Matches) -> Unit {
   @signal.set_global_cancellation_signals([SIGTERM, SIGINT])
   let refused = @service.serve(
+    version~,
     value(args, "listen"),
     paths=paths(manual).map(path => path.1),
     streams=streams(manual),

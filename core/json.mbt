@@ -119,6 +119,7 @@ fn payload(self : Request) -> Map[String, Json] {
     Inventory(host=None) => { "command": "ls" }
     Inventory(host=Some(host)) =>
       { "command": "inspect", "host": Json::string(host) }
+    Report => { "command": "report" }
     Doctor => { "command": "doctor" }
     Throughput(node~, key~, confirm~, dry_run~) =>
       {
@@ -398,6 +399,7 @@ fn decode(object : Map[String, Json]) -> Request raise {
     "ls" => Inventory(host=None)
     "inspect" if object.get("host") is Some(String(host)) =>
       Inventory(host=Some(host))
+    "report" => Report
     "doctor" => Doctor
     "network" if object.get("verb") is Some(String("throughput")) &&
       object.get("node") is Some(String(node)) &&
@@ -746,8 +748,10 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
   guard json is Object(object) else {
     raise path.error("an answer is an object")
   }
-  if object.get("kind") is Some(String("dockhand.path_plan")) ||
-    object.get("kind") is Some(String("dockhand.backup")) ||
+  if object.get("kind")
+    is Some(
+      String("dockhand.report" | "dockhand.path_plan" | "dockhand.backup"),
+    ) ||
     object.contains("verified") ||
     object.contains("incidents") ||
     object.contains("relay_host") ||

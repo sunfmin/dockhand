@@ -683,6 +683,44 @@ test "development requests keep owner review and reject credentials or ambiguous
 }
 
 ///|
+test "report round trips and excludes arbitrary names and process details from aggregate usage" {
+  let request = @core.Request::Report
+  assert_eq(round_trip(request), request)
+  let answer = @core.Answer::Report(
+    report="{\"kind\":\"dockhand.report\",\"version\":1}",
+  )
+  assert_eq(round_trip(answer), answer)
+  let (users, agents) = @core.process_usage(
+    [
+      {
+        "uid": 603,
+        "name": "codex",
+        "user": "private",
+        "cpu_percent": 120,
+        "resident_bytes": 128,
+      },
+      {
+        "uid": 603,
+        "name": "private",
+        "cpu_percent": null,
+        "resident_bytes": 256,
+      },
+    ],
+    false,
+  )
+  assert_eq(users, { "count": 1, "processes": 2 })
+  assert_eq(agents, { "codex": 1 })
+}
+
+///|
+test "Linux CPU excludes guest duplicates and rejects a counter reset" {
+  let start = "cpu  10 10 10 10 10 10 10 10 1 1"
+  let stop = "cpu  12 10 11 14 11 10 10 12 2 2"
+  assert_eq(@core.linux_busy(start, stop), 50.0)
+  assert_true((Some(@core.linux_busy(stop, start)) catch { _ => None }) is None)
+}
+
+///|
 test "migration commands round trip and allow only owner review" {
   for (verb, _) in @core.migration_verbs {
     let c : @core.Migration = {

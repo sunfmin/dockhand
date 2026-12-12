@@ -23,7 +23,7 @@ awk -v file="$base.tar.gz" '$2 == file' SHA256SUMS | sha256sum -c - &&
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Run `dockhand --version` and `dockhand doctor`. Network checks use `tailscale`, `rex` and `lsof` on PATH. Install `upnpc` for gateway mappings and `conntrack` for Linux relay counters. On-demand throughput uses `iperf3` on both endpoints. The doctor also checks for `optokens`, which is optional for local diagnosis. Backups require optokens on the machine executing the command. See `dockhand backup --help` before setting up the key.
+Run `dockhand --version` and `dockhand doctor`. `dockhand report` can use hostvitals on Mac. Network checks use `tailscale`, `rex` and `lsof` on PATH. Install `upnpc` for gateway mappings and `conntrack` for Linux relay counters. On-demand throughput uses `iperf3` on both endpoints. `dockhand doctor` checks for `optokens`, optional for local diagnosis. Backups require optokens on the executing host. See `dockhand backup --help` before setting up the key.
 
 Jobs need `/bin/sh` and a `getconf` executable on PATH. SQLite is bundled. See `dockhand --help` and the [agent skill](skills/dockhand/SKILL.md).
 
@@ -57,4 +57,4 @@ Start with `dockhand mapping --help`. The optional lease scheduler needs Python 
 
 Use `dockhand user --help` from a protected root installation with trusted system tools, externally authenticated SSH and Rex available to standard users. Removal requires suspension and retains the private home.
 
-Use `dockhand dev --help` for tools and `dockhand migrate --help` for Mac moves. Both need Python 3.9+. Tools need curl and approved archives. Moves need optokens.
+See `dockhand dev --help` for tools and `dockhand migrate --help` for Mac moves. Both need Python 3.9+. Tools need curl and approved archives. Moves need optokens.

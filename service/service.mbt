@@ -30,6 +30,7 @@ async fn open_store(
 /// Authorize the actual request, including for calls routed via another path.
 /// Local dependency checks do not need an initialized store.
 async fn answered(
+  version~ : String,
   request : @core.Request,
   caller~ : @core.Caller,
   db~ : String,
@@ -76,6 +77,7 @@ async fn answered(
       }
       Mac(verb~, name~, confirm~, dry_run~) =>
         return mac(verb, name.unwrap_or(""), confirm, dry_run, caller, db)
+      Report => return machine_report(caller, db, version)
       Doctor => return doctor()
       Diagnose(peer~, side~, relay_port~) =>
         return @network.diagnose(collect_host(peer, side, relay_port).0)
@@ -89,6 +91,7 @@ async fn answered(
       Mac(..)
       | Verify(..)
       | Restore(..)
+      | Report
       | Doctor
       | Diagnose(..)
       | Replay(..)
@@ -210,12 +213,13 @@ async fn follow(
 /// to, as `answered` does; then a write, or a read that reveals, is one row
 /// of the audit, answered or refused.
 pub async fn handle(
+  version~ : String = "",
   request : @core.Request,
   caller~ : @core.Caller,
   db~ : String,
   events~ : @stream.Events = @stream.Events::discard(),
 ) -> @core.Answer {
-  let answer = answered(request, caller~, db~, events~)
+  let answer = answered(request, caller~, db~, events~, version~)
   // A rejected archive is an input failure, before any store operation.
   // Even opening a destination for audit would create or migrate it.
   if request is Restore(..) &&
@@ -867,6 +871,7 @@ fn closed() -> @core.Answer {
 /// Each of `streams` is a stream's path: its events are written as they are
 /// emitted, then its answer as the last line.
 pub async fn serve(
+  version~ : String,
   listen : String,
   paths~ : Array[String],
   streams~ : Array[String],
@@ -884,7 +889,7 @@ pub async fn serve(
     paths~,
     answer=(body, asked) => {
       let answer = match authenticated(body, asked, db, external) {
-        Ok((request, caller)) => handle(request, caller~, db~)
+        Ok((request, caller)) => handle(request, caller~, db~, version~)
         Err(refused) => refused
       }
       replied(answer)
@@ -904,7 +909,8 @@ pub async fn serve(
     streamed=(body, asked, _, output) => {
       let events = @stream.Events::to(output)
       let answer = match authenticated(body, asked, db, external) {
-        Ok((request, caller)) => handle(request, caller~, db~, events~)
+        Ok((request, caller)) =>
+          handle(request, caller~, db~, events~, version~)
         Err(refused) => refused
       }
       events.line(ToJson::to_json(answer)) catch {
