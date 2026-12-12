@@ -356,6 +356,35 @@ async fn status(db : String, id : String) -> String {
 }
 
 ///|
+async test "retry starts the original preflight after a crash before spawn" {
+  with_store(db => {
+    let store = jobs_store(db)
+    defer store.close()
+    // Leave a committed key and a queued job without a runner.
+    let key = "interrupted"
+    let id = @jobs.queue(
+      store,
+      ToJson::to_json(
+        @core.Request::Preflight(key~, confirm=None, dry_run=false),
+      ),
+    )
+    store.write(dry_run=false, tx => {
+      tx.execute("INSERT INTO preflight(request_key,job) VALUES (?,?)", [
+        Text(key),
+        Text(id),
+      ])
+    })
+    |> ignore
+    assert_eq(
+      answered(["--db", db, "preflight", key, "--wait", "--timeout", "5"]),
+      { "findings": [] },
+    )
+    assert_eq(@jobs.state(store, id).status, "done")
+    assert_eq(@jobs.list(store).length(), 1)
+  })
+}
+
+///|
 async test "preflight preview, retry and follow preserve a single intent and job" {
   with_store(db => {
     let root = @fs.tmpdir(prefix="dockhand-probe-")
@@ -706,11 +735,11 @@ async test "sent SIGTERM, serve answers readyz not_ready and the request in flig
     )
     let idle = @socket.Tcp::connect(address)
     defer idle.close()
-    assert_true(
-      exchange(idle, "GET /readyz HTTP/1.1\r\nHost: x\r\n\r\n").has_prefix(
-        "HTTP/1.1 200",
-      ),
-    )
+    // A health check must leave the same connection usable for readiness.
+    for path in ["/healthz", "/readyz"] {
+      let response = exchange(idle, "GET \{path} HTTP/1.1\r\nHost: x\r\n\r\n")
+      assert_true(response.has_prefix("HTTP/1.1 200"), msg=response)
+    }
     // A request in flight: its body only half sent.
     let body = ToJson::to_json(@core.Request::Doctor).stringify()
     let flight = @socket.Tcp::connect(address)
