@@ -23,4 +23,17 @@ moon test --target native cmd/main/network_wbtest.mbt network -v
 
 On macOS the sleeping Tailscale fixture inherited an output pipe when probes started together. Rex finished within 230 ms, but its reader waited for EOF and timed out after 2,002 ms. The native runtime sets close-on-exec after creating the pipe. Serialize only the launch step so another probe cannot inherit the writer. Drain both streams and wait for each process concurrently within the existing deadlines.
 
-Recheck with `. scripts/moon-path && moon test --target native cmd/main/network_wbtest.mbt`. When Tailscale times out, both the system and Rex UDP ports should remain visible.
+On macOS, lsof can exit 1 with valid rows when one of two command names is absent. That status cannot distinguish a partial match from a failed inspection. Run separate queries in parallel so each has its own status and neither lists unrelated sockets. Keep the distinct unconnected UDP ports from successful probes only. No verified listener means unknown. If Tailscale status or one socket probe times out, retain the independent readings.
+
+Compare statuses and row counts on an authorized Mac with one backend running.
+
+```sh
+measure_udp_listeners() {
+  rc=0
+  rows=$(lsof -nP -a "$@" -iUDP -Fn) || rc=$?
+  printf '%s\n' "$rows" | awk -v rc="$rc" '/^n/ && !/->/ {n++} END {print rc,n+0}'
+}
+measure_udp_listeners -c tailscaled -c IPNExtension
+measure_udp_listeners -c tailscaled
+measure_udp_listeners -c IPNExtension
+```

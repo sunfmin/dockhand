@@ -124,6 +124,23 @@ async fn rex_status() -> Result[String, String] {
 }
 
 ///|
+/// macOS lsof can exit 1 if either command name is absent. Give each
+/// backend its own exit status and deadline, even when both are running.
+async fn system_udp() -> Result[String, String] {
+  async fn probe(name) {
+    inspect_local("lsof", ["-nP", "-a", "-c", name, "-iUDP", "-Fn"])
+  }
+  let results = @async.all([
+    () => probe("tailscaled"),
+    () => probe("IPNExtension"),
+  ])
+  match (results[0], results[1]) {
+    (Ok(a), Ok(b)) => Ok(a + "\n" + b)
+    (Err(_), other) | (other, Err(_)) => other
+  }
+}
+
+///|
 /// Preserve the matching view for patrol without another status command.
 async fn collect_host(
   peer : String,
@@ -140,11 +157,7 @@ async fn collect_host(
         None => rex_status()
       }
     },
-    () => {
-      inspect_local("lsof", [
-        "-nP", "-a", "-c", "tailscaled", "-c", "IPNExtension", "-iUDP", "-Fn",
-      ])
-    },
+    system_udp,
     () => inspect_local("upnpc", ["-l"]),
     () => {
       match inspect_local("sysctl", ["-n", "net.ipv4.ip_forward"]) {
