@@ -1,0 +1,10 @@
+{
+  "tree": "aa34cf0fc5d526179f28a9fbfd0df9f304e54eb6+538390c9f5ff87ff",
+  "lines": 962,
+  "serves": "Per-user Rex takeover, work protection and verified upgrades",
+  "considered": "Reused the scheduler manager, reviewed plans, atomic files, local probes and audit. Kept Rex-specific identity and work checks separate.",
+  "reviewer": "agy:b4f60966-eff4-4b69-8b50-1cf35814162f:default",
+  "author": "codex:c9a92a52-08cb-5cc5-8eb2-9f1fd8786841:default",
+  "cut": "Inline may_stop, store RexProgram in the children map, use rex_json for rechecks, hoist socket path extraction, skip macOS log paths on Linux, share the server directory and manager unit path, install and unload logic.",
+  "answer": "Applied the process map, observation, path, install and unload changes. Retained the pure may_stop decision because inlining into the asynchronous handler would discard the proof that even a forced stop requires verified observations. The prover rejected a body that ignored work."
+}

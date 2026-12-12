@@ -14,6 +14,7 @@ pub(all) enum Request {
   Incidents(id~ : String?)
   Relay(verb~ : String, route~ : Route, confirm~ : String?, dry_run~ : Bool)
   Mac(verb~ : String, name~ : String?, confirm~ : String?, dry_run~ : Bool)
+  Rex(verb~ : String, force~ : Bool, confirm~ : String?, dry_run~ : Bool)
   Service(verb~ : String, id~ : String?, confirm~ : String?, dry_run~ : Bool)
   History(History)
   Throughput(node~ : String, key~ : String, confirm~ : String?, dry_run~ : Bool)
@@ -186,8 +187,12 @@ pub fn Request::rule(self : Request) -> (Role, Bool) {
     Incidents(..) | Service(verb="status" | "check", ..) => (Viewer, false)
     Relay(verb="report", ..) => (Viewer, true)
     Relay(verb="ls" | "inspect", ..) => (Owner, false)
-    Relay(..) | Mac(verb="apply", ..) | Throughput(..) | Service(..) =>
-      (Owner, true)
+    Rex(verb="inspect" | "ls", ..) => (Owner, false)
+    Mac(verb="apply", ..)
+    | Throughput(..)
+    | Rex(..)
+    | Relay(..)
+    | Service(..) => (Owner, true)
     Mac(..) => (Owner, false)
     Manage(_) => (Admin, true)
     Environment(..) => (User, false)
@@ -710,6 +715,7 @@ pub fn Request::preview(self : Request) -> Bool {
     Throughput(dry_run~, ..)
     | Restore(dry_run~, ..)
     | Mac(dry_run~, ..)
+    | Rex(dry_run~, ..)
     | Relay(dry_run~, ..)
     | Service(dry_run~, ..)
     | Manage({ dry_run, .. })
@@ -788,6 +794,16 @@ pub fn validate(request : Request) -> Answer? {
     Manage(change) => change.invalid()
     Incidents(id=Some(id)) if !incident_id(id) =>
       Some(Answer::usage("Use an ID from dockhand incidents."))
+    Rex(verb~, force~, confirm~, dry_run~) if !rex_verbs
+      .iter()
+      .any(entry => entry.0 == verb) ||
+      (verb is ("ls" | "inspect") && (force || dry_run || confirm is Some(_))) ||
+      (confirm is Some(id) && (dry_run || !identifier(id))) =>
+      Some(
+        Answer::usage(
+          "Check the verb and review options in dockhand rex --help.",
+        ),
+      )
     Service(verb~, id~, confirm~, dry_run~) if (dry_run && confirm is Some(_)) ||
       !valid_service(verb, id, dry_run || confirm is Some(_)) =>
       Some(

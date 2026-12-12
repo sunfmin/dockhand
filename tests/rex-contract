@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Exercise the installed CLI on a private Unix socket, without a tailnet."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+exe, case = sys.argv[1:]
+real = exe == "rex"
+with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
+    home = Path(tmp)
+    env = dict(HOME=tmp, PATH=os.environ["PATH"])
+    endpoint = "unix://" + tmp + "/rex.sock"
+    client = [exe, "--autostart=false", "--timeout", "1s"]
+    if real:
+        client += ["--server", endpoint]
+
+    def read(*args):
+        return subprocess.run([*client, *args, "--json"], env=env,
+                              capture_output=True, timeout=5)
+
+    if case == "missing":
+        r = read("server", "status")
+        print(r.returncode != 0 and b"rex server is not running" in r.stderr)
+        sys.exit()
+
+    previous = None
+    for step in range(2):
+        if real:
+            server = subprocess.Popen([exe, "server", "run", "--listen", endpoint,
+                                       "--state-dir", tmp + "/state", "--restore"],
+                                      env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            (home / "pid").write_text(f"{41+step} 1.0\n")
+            (home / "work").touch()
+            (home / "network").write_text("disabled\n")
+        try:
+            if real:
+                for _ in range(50):
+                    if not read("server", "status").returncode:
+                        break
+                    time.sleep(.05)
+                if not step:
+                    subprocess.run([*client, "new", "--shell=none", "--", "/bin/sleep", "30"],
+                                   check=True, timeout=5, env=env, capture_output=True)
+            status = json.loads(read("server", "status").stdout)
+            sessions = json.loads(read("ls").stdout)["sessions"]
+            clients = json.loads(read("client", "ls").stdout)["clients"]
+            assert status["endpoint"].startswith("unix:///")
+            assert status["tailscale"]["state"] == "disabled"
+            assert status["session_count"] == len(sessions) == 1
+            assert sessions[0]["session_id"].startswith("session:")
+            assert [row["info"]["kind"] for row in clients].count("cli") == 1
+            assert status["rex_version"] and status["host_id"] and status["instance_id"]
+            if real:
+                assert status["pid"] == server.pid
+            if previous:
+                old, sid = previous
+                assert old["pid"] != status["pid"] and old["instance_id"] != status["instance_id"]
+                assert old["host_id"] == status["host_id"] and sid == sessions[0]["session_id"]
+            previous = status, sessions[0]["session_id"]
+        finally:
+            if real:
+                server.terminate()
+                server.wait(timeout=5)
+    print("new server, same host and session")

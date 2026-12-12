@@ -90,6 +90,13 @@ pub let migrations : Array[String] = [
     #|END;
   ),
   (
+    #|CREATE TABLE rex (
+    #|  uid INTEGER PRIMARY KEY, pin TEXT NOT NULL DEFAULT '', host TEXT NOT NULL DEFAULT '',
+    #|  node TEXT NOT NULL DEFAULT '', pending TEXT NOT NULL DEFAULT '', expected TEXT NOT NULL DEFAULT '',
+    #|  revision INTEGER NOT NULL DEFAULT 0
+    #|);
+  ),
+  (
     #|CREATE TABLE relay (
     #|  id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL,
     #|  entries TEXT NOT NULL, pending TEXT NOT NULL

@@ -19,10 +19,14 @@ async test "relay inventory starts in observation on both transports" {
 }
 
 ///|
-async test "opening relay inventory preserves the schema six patrol and transfer budget" {
+async test "opening relay inventory preserves Rex recovery, patrol and transfer state from schema seven" {
   with_store(db => {
-    let previous = @db.open(db, migrations=@core.migrations[:6].to_owned())
+    let previous = @db.open(db, migrations=@core.migrations[:7].to_owned())
     previous.write(dry_run=false, tx => {
+      tx.execute(
+        "INSERT INTO rex(uid,pending,expected,revision) VALUES(501,'restore','prior',3)",
+        [],
+      )
       tx.execute("UPDATE schedule SET rotation=3 WHERE object='network'", [])
       tx.execute(
         "INSERT INTO transfers VALUES('sample','example/node',123,'done')",
@@ -38,6 +42,11 @@ async test "opening relay inventory preserves the schema six patrol and transfer
     let current = @db.open(db, migrations=@core.migrations)
     defer current.close()
     current.read(tx => {
+      let rex = tx.query(
+          "SELECT pending,expected,revision FROM rex WHERE uid=501",
+          [],
+        )[0]
+      assert_eq((rex.text(0), rex.text(1), rex.int(2)), ("restore", "prior", 3))
       assert_eq(
         tx.query("SELECT rotation FROM schedule WHERE object='network'", [])[0].int(
           0,

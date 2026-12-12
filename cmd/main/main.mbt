@@ -13,6 +13,7 @@ enum Command {
   Environment
   Mac
   Network
+  Rex
   Service
   Relay
   Incidents
@@ -197,6 +198,7 @@ impl @help.Command for Command with fn help(self) {
       )
     Relay => relay_help()
     Mac => mac_help()
+    Rex => rex_help()
     Service => service_help()
     Changes =>
       @help.CommandHelp::new(
@@ -523,6 +525,7 @@ fn manual() -> @help.Help[Command] {
       Environment,
       Mac,
       Network,
+      Rex,
       Service,
       Relay,
       Incidents,
@@ -692,6 +695,18 @@ async fn main {
           Mac(
             verb=value(args, "verb"),
             name=given(args, "name"),
+            confirm=given(args, "confirm"),
+            dry_run=flag(args, "dry-run"),
+          ),
+          args,
+        ),
+      )
+    Run(Rex, args) =>
+      finish(
+        carry(
+          Rex(
+            verb=value(args, "verb"),
+            force=flag(args, "force"),
             confirm=given(args, "confirm"),
             dry_run=flag(args, "dry-run"),
           ),
@@ -1127,6 +1142,46 @@ fn service_help() -> @help.CommandHelp {
         "dry-run",
         help="Preview without saving a plan or changing the manager.",
       ),
+    ],
+  )
+}
+
+///|
+fn rex_help() -> @help.CommandHelp {
+  @help.CommandHelp::new(
+    "rex",
+    group="Run by the operator",
+    text=(
+      #|Manage the default Rex server of the local or serving account. Owner only. Start with dockhand rex inspect. Each call is synchronous. Use one SQLite store per account. Run separately under each user, with rex, ps and lsof on PATH.
+      #|
+      #|ls returns {"rex":"ls","uid":501,"unit":false,"pin":"","pending":"","instances":[],"cursor":"0"}. Each instance has the observation fields below. Unit means the Dockhand user unit exists. Pin and pending are SHA-256 digests of the installed and proposed executable. An empty list means absent. Unknown evidence blocks changes.
+      #|
+      #|inspect gives those store fields and a single observation in place of instances. For example {"rex":"inspect","uid":501,"unit":true,"pin":"…","pending":"","cursor":"4","manager":"org.dockhand.rex","manager_pid":41,"pid":41,"socket":"verified","endpoint_hash":"…","instance":"…","host":"…","version":"1.0","network":"running","node":"…","pairing":"ready","sessions":["session:…"],"connections":1,"programs":[{"pid":42,"program":"sleep"}],"busy":true,"log_levels":["warning"],"cli_version":"1.0"}.
+      #|
+      #|Compare manager label and PID with the Unix socket owner. Instance identifies this process and host is the Rex host ID. Endpoint and embedded DNS name appear as SHA-256 fingerprints. A rename needs investigation. Pairing ready means embedded HTTPS is available. Only the account holder should run rex server tailscale login or rex server tailscale pair directly. Dockhand never returns login links or key material. Log levels include only recent errors and warnings, null if unreadable. Connections exclude the probe. A negative count means work is unknown.
+      #|
+      #|Run dockhand rex install --dry-run before taking over the desktop launchd job or starting a new user unit. macOS requires a GUI login. Linux requires a systemd user manager and a free default socket for first install. Upgrade takes the trusted rex already on PATH. Repair and restart reuse the pin. The unit requests session restoration and embedded Tailscale. Keep the desktop client closed during changes.
+      #|
+      #|Each write previews {"rex":"restart","uid":501,"changed":true,"force":false,"before":{},"previous_pin":"…","pin":"…","version":"1.0","revision":"1","undo":null,"irreversible":"…"}. Before holds the observation. Omit --dry-run for plan, plan_id, plan_expires and confirm. Review the interruption and run the returned line on the same store with the same credential. A plan runs once. Repeating an applied install, upgrade or repair returns changed false.
+      #|
+      #|Any session, program or connection triggers a short wait, then {"rex":"restart","changed":false,"result":"waiting","work":{}} with the observation. Retry when idle. Only --force plus confirmation of that exact observation permits interruption. No option overrides incomplete evidence. After plan_changed review again.
+      #|
+      #|Success adds result, after, sessions_restored and tasks_resumed. Verified means a new process passed identity, session and network checks. Login_required leaves a new node for the owner to authorize. A recovered session ID cannot establish that a task continued. Tasks_resumed stays null. Check the work itself before resubmitting.
+      #|
+      #|A stopped server's snapshot is copied beside it under dockhand-PLAN_ID. Protect these private backups like Rex data. On job_failed inspect again. Rolled_back means the previous service was retained or restored. Incomplete leaves pending intent, for example when a competing client acquired the socket. Resolve the conflict and review repair. No rollback can recreate a running process.
+    ),
+    args=[
+      @help.Arg::positional(
+        "verb",
+        help="Rex operation.",
+        values=@core.rex_verbs.iter().collect(),
+      ),
+      @help.Arg::flag(
+        "force",
+        help="Request a one-use review of interruption to observed work.",
+      ),
+      @help.Arg::option("confirm", help="Reviewed plan ID."),
+      @help.Arg::flag("dry-run", help="Preview without saving or applying."),
     ],
   )
 }

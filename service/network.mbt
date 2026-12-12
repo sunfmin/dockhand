@@ -11,6 +11,7 @@ pub const READ_MS : Int32 = 5000
 async fn inspect_local(
   program : String,
   args : Array[String],
+  distinguish_absence~ : Bool = false,
 ) -> Result[String, String] {
   let env = @env.get_env_vars()
   let deadline = if program is ("upnpc" | "/bin/bash" | "iperf3") ||
@@ -52,6 +53,10 @@ async fn inspect_local(
       }
     }
     let reason = r.stderr_text().to_lower() catch { _ => "" }
+    if distinguish_absence &&
+      reason.has_prefix("error: rex server is not running\n") {
+      return Err("absent")
+    }
     return Err(
       if reason.contains("denied") ||
         reason.contains("not permitted") ||
@@ -82,9 +87,7 @@ async fn tailscale_status() -> Result[String, String] {
 
 ///|
 async fn rex_status() -> Result[String, String] {
-  inspect_local("rex", [
-    "--autostart=false", "--timeout", "1s", "server", "status", "--json",
-  ])
+  inspect_local("rex", rex_status_args)
 }
 
 ///|
