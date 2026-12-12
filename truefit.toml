@@ -189,3 +189,19 @@ name = "local-authority"
 says = "The store owns the schedule and every approval."
 source = "docs/adr/0009-local-scheduler.md:3"
 check = ["test served service plans reject another credential and stale approval", "test concurrent boots isolate a third failure and reverify only an approved recovery"]
+
+[[promise]]
+name = "relay-peer"
+says = "Rex needs a unique online stable identity and the system public IP."
+source = "docs/adr/0010-linux-relay.md:3"
+check = [
+  "test Rex needs a unique online stable identity and the system public IP",
+  "test relay reports need live authorization and reject loops",
+  "test listener bounds and public endpoints survive the relay wire format",
+]
+
+[[promise]]
+name = "relay-map"
+says = "The DERP map needs the reviewed pin and retained defaults."
+source = "docs/adr/0010-linux-relay.md:13"
+check = ["test the DERP map needs the reviewed pin and retained defaults"]

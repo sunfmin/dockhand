@@ -12,6 +12,7 @@ pub(all) enum Request {
   Environment(user~ : String)
   Manage(Change)
   Incidents(id~ : String?)
+  Relay(verb~ : String, route~ : Route, confirm~ : String?, dry_run~ : Bool)
   Service(verb~ : String, id~ : String?, confirm~ : String?, dry_run~ : Bool)
   Diagnose(peer~ : String, side~ : String, relay_port~ : Int32?)
   Replay(observations~ : String)
@@ -176,7 +177,9 @@ pub fn Request::rule(self : Request) -> (Role, Bool) {
     Doctor | Diagnose(..) | Replay(..) | Inventory(..) | Changes(..) =>
       (Viewer, false)
     Incidents(..) | Service(verb="status" | "check", ..) => (Viewer, false)
-    Service(..) => (Owner, true)
+    Relay(verb="report", ..) => (Viewer, true)
+    Relay(verb="ls" | "inspect", ..) => (Owner, false)
+    Relay(..) | Service(..) => (Owner, true)
     Manage(_) => (Admin, true)
     Environment(..) => (User, false)
     Db(Export) | Backup(..) | Verify(..) => (Owner, false)
@@ -696,6 +699,7 @@ pub fn Answer::exit_code(
 pub fn Request::preview(self : Request) -> Bool {
   match self {
     Restore(dry_run~, ..)
+    | Relay(dry_run~, ..)
     | Service(dry_run~, ..)
     | Manage({ dry_run, .. })
     | Preflight(dry_run~, ..)
@@ -732,6 +736,19 @@ pub fn validate(request : Request) -> Answer? {
     Restore(confirm=Some(id), ..) | Backup(rollback=Some(id), ..) if !identifier(
         id,
       ) => Some(Answer::usage("Use the ID from the restore answer."))
+    Relay(verb~, route~, dry_run~, confirm~) if !route.valid(
+        verb,
+        dry_run || confirm is Some(_),
+      ) ||
+      (
+        confirm is Some(id) &&
+        (dry_run || !identifier(id) || verb is ("sync" | "report"))
+      ) =>
+      Some(
+        Answer::usage(
+          "Check relay verb, address, port, identity and review flags in dockhand relay --help.",
+        ),
+      )
     Manage(change) => change.invalid()
     Incidents(id=Some(id)) if !incident_id(id) =>
       Some(Answer::usage("Use an ID from dockhand incidents."))

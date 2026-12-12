@@ -51,4 +51,11 @@ pub let migrations : Array[String] = [
     #|);
     #|CREATE UNIQUE INDEX paused ON incidents(object,action) WHERE resolved IS NULL;
   ),
+  (
+    #|CREATE TABLE relay (
+    #|  id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL,
+    #|  entries TEXT NOT NULL, pending TEXT NOT NULL
+    #|);
+    #|INSERT INTO relay VALUES(1,0,'[]','');
+  ),
 ]
