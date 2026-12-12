@@ -169,3 +169,23 @@ name = "online-snapshot"
 says = "Set PRAGMA query_only for a current schema."
 source = "docs/adr/0008-portable-enrollment.md:9"
 check = ["test online backup reads the last committed enrollment under an open writer"]
+
+[[promise]]
+name = "verified-recovery"
+says = "Only a fresh successful check resolves an incident."
+source = "docs/adr/0009-local-scheduler.md:11"
+check = ["test concurrent boots isolate a third failure and reverify only an approved recovery"]
+
+[[promise]]
+name = "idle-upgrade"
+says = "An upgrade also requires an idle queue and a runnable previous build."
+source = "docs/adr/0009-local-scheduler.md:7"
+check = ["test only an idle upgrade with rollback may replace a pinned service"]
+why = "The idle check and reservation share one SQLite write lock. The scheduler and preflight take the same lock and cannot enqueue during the reservation."
+why_forever = true
+
+[[promise]]
+name = "local-authority"
+says = "The store owns the schedule and every approval."
+source = "docs/adr/0009-local-scheduler.md:3"
+check = ["test served service plans reject another credential and stale approval", "test concurrent boots isolate a third failure and reverify only an approved recovery"]

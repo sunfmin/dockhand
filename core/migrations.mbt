@@ -33,4 +33,22 @@ pub let migrations : Array[String] = [
     #|  archive TEXT NOT NULL
     #|);
   ),
+  (
+    #|CREATE TABLE daemon (
+    #|  id INTEGER PRIMARY KEY CHECK(id=1), desired TEXT NOT NULL,
+    #|  build TEXT NOT NULL, pending TEXT NOT NULL, candidate TEXT NOT NULL, revision INTEGER NOT NULL
+    #|);
+    #|INSERT INTO daemon VALUES(1,'absent','','','',0);
+    #|CREATE TABLE schedule (
+    #|  object TEXT NOT NULL, action TEXT NOT NULL, failures INTEGER NOT NULL DEFAULT 0,
+    #|  due INTEGER NOT NULL DEFAULT 0, job INTEGER, result TEXT NOT NULL DEFAULT 'unknown',
+    #|  PRIMARY KEY(object,action)
+    #|);
+    #|INSERT INTO schedule(object,action) VALUES('tailscale','status'),('rex','status');
+    #|CREATE TABLE incidents (
+    #|  id INTEGER PRIMARY KEY, object TEXT NOT NULL, action TEXT NOT NULL,
+    #|  opened INTEGER NOT NULL, resolved INTEGER, job INTEGER NOT NULL, reason TEXT NOT NULL
+    #|);
+    #|CREATE UNIQUE INDEX paused ON incidents(object,action) WHERE resolved IS NULL;
+  ),
 ]

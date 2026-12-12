@@ -65,6 +65,18 @@ async fn inspect_local(
 }
 
 ///|
+async fn tailscale_status() -> Result[String, String] {
+  inspect_local("tailscale", ["status", "--json"])
+}
+
+///|
+async fn rex_status() -> Result[String, String] {
+  inspect_local("rex", [
+    "--autostart=false", "--timeout", "1s", "server", "status", "--json",
+  ])
+}
+
+///|
 async fn observe(
   peer : String,
   side : String,
@@ -72,12 +84,8 @@ async fn observe(
 ) -> @network.Host {
   let start_ms = @env.now().to_double()
   let results = @async.all([
-    () => inspect_local("tailscale", ["status", "--json"]),
-    () => {
-      inspect_local("rex", [
-        "--autostart=false", "--timeout", "1s", "server", "status", "--json",
-      ])
-    },
+    tailscale_status,
+    rex_status,
     () => {
       inspect_local("lsof", [
         "-nP", "-a", "-c", "tailscaled", "-c", "IPNExtension", "-iUDP", "-Fn",

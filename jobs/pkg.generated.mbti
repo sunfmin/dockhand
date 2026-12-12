@@ -10,6 +10,10 @@ import {
 // Values
 pub fn cancel(@db.Store, String) -> State raise
 
+pub fn clock(@db.Tx) -> Int64 raise
+
+pub fn enqueue(@db.Tx, @json.Json) -> Int64 raise
+
 pub fn events(@db.Store, String, Int64) -> (Array[@json.Json], Int64) raise
 
 pub fn limit(@db.Store, Int32) -> Unit raise @db.StoreError
@@ -19,6 +23,8 @@ pub fn list(@db.Store) -> Array[State] raise
 pub fn pid() -> Int32
 
 pub fn queue(@db.Store, @json.Json) -> String raise @db.StoreError
+
+pub fn ready(@db.Tx) -> Bool raise
 
 pub fn requeue(@db.Store, String) -> State raise
 

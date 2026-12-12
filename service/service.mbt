@@ -14,7 +14,9 @@ async fn open_store(
       return @db.open(
         db,
         migrations=@core.migrations,
-        tables=@jobs.tables + @operators.tables,
+        tables=@jobs.tables +
+          @operators.tables +
+          "CREATE INDEX IF NOT EXISTS runnable ON jobs(status,lease_until);",
       )
     } catch {
       Failed(reason) if reason.contains("database is locked") && delay <= 640 =>
@@ -83,6 +85,22 @@ async fn answered(
     match request {
       Verify(..) | Restore(..) | Doctor | Diagnose(..) | Replay(..) =>
         abort("handled before opening the store")
+      Incidents(id~) => store.read(tx => history(tx, id))
+      Service(verb="check", id=Some(object), ..) =>
+        report({
+          "service": Json::string(object),
+          "result": Json::string(health(object)),
+        })
+      Service(verb="run", ..) =>
+        if caller == @core.here {
+          supervise(store)
+        } else {
+          denied(RoleNeeded, request)
+        }
+      Service(verb="recover", id=Some(id), confirm~, dry_run~) =>
+        recover(store, caller, id, confirm, dry_run)
+      Service(verb~, confirm~, dry_run~, ..) =>
+        lifecycle(store, caller, db, verb, confirm, dry_run)
       Inventory(host~) => inventory(store, host)
       Environment(user~) => environment(store, user)
       Manage(change) => manage(store, caller, change)
@@ -546,10 +564,12 @@ async fn queued(
       record(tx, caller, request, effect_of(key, job, job, "unchanged"))
       return Queued(job~, changed=false)
     }
-    tx.execute("INSERT INTO jobs(command,status) VALUES (?, 'queued')", [
-      Text(ToJson::to_json(request).stringify()),
-    ])
-    let id = tx.query("SELECT last_insert_rowid()", [])[0].int64(0)
+    if installed(tx).pending == "upgrade" {
+      return unavailable(
+        "Service upgrade in progress. Retry preflight after it completes.",
+      )
+    }
+    let id = @jobs.enqueue(tx, ToJson::to_json(request))
     tx.execute("INSERT INTO preflight(request_key,job) VALUES (?,?)", [
       Text(key),
       Int64(id),
@@ -789,10 +809,7 @@ pub async fn run(id : String?, db~ : String) -> @core.Answer? {
   try {
     let store = open_store(db)
     defer store.close()
-    @jobs.run(store, id, pid=@jobs.pid(), (job, command) => {
-      perform(job, @json.from_json(command))
-    })
-    |> ignore
+    drain(store, id)
     None
   } catch {
     error => Some(refused(error, db))
@@ -805,6 +822,7 @@ pub async fn run(id : String?, db~ : String) -> @core.Answer? {
 async fn perform(job : @jobs.Job, request : @core.Request) -> Json {
   let answer : @core.Answer = match request {
     Preflight(..) => preflight(job)
+    Service(verb="check", id=Some(object), ..) => sample(job, object)
     _ => @core.Answer::usage("`\{@core.binary} job run` runs a job's command")
   }
   ToJson::to_json(answer)

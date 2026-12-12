@@ -390,3 +390,33 @@ test "authenticated contents still require supported schema and canonical duties
   fields["host"] = "old/a"
   assert_true(@core.snapshot_of(Json::object(fields)) is Err(_))
 }
+
+///|
+test "only owners review service writes and typed reports survive transport" {
+  for (verb, _) in @core.service_verbs {
+    let id = match verb {
+      "check" => Some("rex")
+      "recover" => Some("42")
+      _ => None
+    }
+    let read = verb is ("check" | "status")
+    let dry_run = !read && verb != "run"
+    let req = @core.Request::Service(verb~, id~, confirm=None, dry_run~)
+    assert_eq(round_trip(req), req)
+    assert_eq(@core.validate(req), None)
+    assert_eq(req.preview(), dry_run)
+    assert_eq(req.rule(), if read { (Viewer, false) } else { (Owner, true) })
+  }
+  for req in [@core.Request::Incidents(id=None), Incidents(id=Some("1"))] {
+    assert_eq(round_trip(req), req)
+    assert_eq(req.rule(), (Viewer, false))
+  }
+  for text in ["{\"incidents\":[]}", "{\"service\":\"check\"}"] {
+    let answer = @core.Answer::Report(report=text)
+    assert_eq(round_trip(answer), answer)
+  }
+  for (previous, n) in [(0, 1), (1, 2), (2, 3), (3, 3)] {
+    assert_eq(@core.streak(previous, false), n)
+    assert_eq(@core.streak(previous, true), 0)
+  }
+}

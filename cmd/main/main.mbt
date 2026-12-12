@@ -12,6 +12,8 @@ enum Command {
   Unenroll
   Environment
   Network
+  Service
+  Incidents
   Changes
   Db
   Backup
@@ -48,7 +50,7 @@ impl @help.Command for Command with fn help(self) {
         },
         group=by_the_agent,
         text=(
-          #|Read the local or serving machine's Tailscale view and local management intent. Viewers can run both quick reads. Admins can inspect their granted host. Try dockhand ls then dockhand inspect net-a/self using a host from nodes. A missing host gives usage.
+          #|Read the local or serving machine's Tailscale view and local management intent. Viewers can run both quick reads. Admins can inspect their granted host. Try dockhand ls then dockhand inspect net-a/self using a host from nodes. A missing host gives usage. Use inspect --incident ID for the single-row incidents response and cursor even when offline.
           #|
           #|Returns {"scope":"visible","nodes":[{"host":"net-a/self","self":true,"presence":"online","managed":false,"duties":"","revision":0,…}],"cursor":"0"}. A peer's management is unknown here. Names and candidate addresses confer no access. If scope is logged_out, denied, invalid or unavailable, check tailscale status --json on that machine. Retained intent without a sighting has unknown presence.
         ),
@@ -56,7 +58,12 @@ impl @help.Command for Command with fn help(self) {
           [
             @help.Arg::positional(
               "host",
-              help="Stable tailnet/node ID from ls.",
+              help="Stable tailnet/node ID from ls. Omit with --incident.",
+              required=false,
+            ),
+            @help.Arg::option(
+              "incident",
+              help="Read one local or served incident by ID from incidents, including resolved evidence.",
             ),
           ]
         } else {
@@ -147,6 +154,17 @@ impl @help.Command for Command with fn help(self) {
           ),
         ],
       )
+    Incidents =>
+      @help.CommandHelp::new(
+        "incidents",
+        group=by_the_agent,
+        text=(
+          #|Read local or served incident history as a viewer. Run dockhand inspect --incident 1 for one row. An unknown ID gives usage.
+          #|
+          #|Answers {"incidents":[{"id":"1","object":"rex","action":"status","opened":100,"resolved":null,"job":"3","reason":"timeout"}],"cursor":"4"}. Times are Unix ms. A null resolution means paused. Follow with changes --kind incident --since 4 --follow. After cursor_expired read incidents again.
+        ),
+      )
+    Service => service_help()
     Changes =>
       @help.CommandHelp::new(
         "changes",
@@ -471,6 +489,8 @@ fn manual() -> @help.Help[Command] {
       Unenroll,
       Environment,
       Network,
+      Service,
+      Incidents,
       Changes,
       Db,
       Backup,
@@ -538,7 +558,7 @@ fn paths(manual : @help.Help[Command]) -> Array[(Command, String, String)] {
   // `job run` is the binary's own, never sent to a server.
   manual
   .paths(served=command => !(command is (Serve | Help | Request)))
-  .filter(path => path.1 != "/job/run")
+  .filter(path => path.1 != "/job/run" && path.1 != "/service/run")
 }
 
 ///|
@@ -597,7 +617,32 @@ async fn main {
     Refused(why) => finish(@core.Answer::usage(why))
     Run(Ls, args) => finish(carry(Inventory(host=None), args))
     Run(Inspect, args) =>
-      finish(carry(Inventory(host=Some(value(args, "host"))), args))
+      match (given(args, "host"), given(args, "incident")) {
+        (Some(host), None) => finish(carry(Inventory(host=Some(host)), args))
+        (None, Some(id)) => finish(carry(Incidents(id=Some(id)), args))
+        _ =>
+          finish(
+            @core.Answer::usage("Use inspect HOST or inspect --incident ID."),
+          )
+      }
+    Run(Incidents, args) => finish(carry(Incidents(id=None), args))
+    Run(Service, args) if value(args, "verb") == "run" &&
+      value(args, "server") != "" =>
+      finish(
+        @core.Answer::usage("The service runner is local. Remove --server."),
+      )
+    Run(Service, args) =>
+      finish(
+        carry(
+          Service(
+            verb=value(args, "verb"),
+            id=given(args, "id"),
+            confirm=given(args, "confirm"),
+            dry_run=flag(args, "dry-run"),
+          ),
+          args,
+        ),
+      )
     Run(Environment, args) =>
       finish(carry(Environment(user=value(args, "user")), args))
     Run(Enroll | Unenroll as action, args) => {
@@ -947,5 +992,43 @@ fn duties() -> @help.Arg {
   @help.Arg::option(
     "duties",
     help="Comma-separated subset of dev,relay,proxy,rex without duplicates.",
+  )
+}
+
+///|
+fn service_help() -> @help.CommandHelp {
+  @help.CommandHelp::new(
+    "service",
+    group="Run by the operator",
+    text=(
+      #|Manage the local or serving machine's user service. Viewers can read status and check tailscale or rex. Owners review each write. Use an absolute --db on the same store throughout.
+      #|
+      #|Run dockhand service install --dry-run. Omit --dry-run for plan, plan_id, plan_expires and confirm. Run the returned line with the same credential and transport. On plan_changed inspect status again. An install pins the build on the acting machine. Use one store per account. A launchd agent starts at GUI login. A systemd user service needs the user manager running at boot for unattended startup. The scheduler searches ~/.local/bin, Homebrew and system paths. It never starts Rex or changes Tailscale.
+      #|
+      #|A preview or result gives {"service":"install","manager":"systemd","changed":true,"before":"absent","after":"running","state":"stopped","previous_build":"","build":"…","revision":0,"policy":"approval","undo":["dockhand service uninstall"]}. State and revision describe the initial observation. Review undo lines like any write. Upgrade and removal discard the replaced build. Recovery retains evidence. Such changes and repairs that cannot recreate a fault return undo null and irreversible. A retry without --confirm gives changed false once applied.
+      #|
+      #|After installing a new CLI, run service upgrade on that machine. Policy idle_rollback requires no queued or running jobs and a runnable previous build. If activation fails Dockhand tries to restore that build. On job_failed check the user manager and service status. For a pending operation after interruption review the same command again.
+      #|
+      #|Status answers {"service":"status","manager":"launchd","desired":"running","state":"running","build":"…","pending":"","checks":[{"object":"rex","action":"status","failures":0,"due":60000,"job":"1","result":"running","paused":false}],"cursor":"3"}. State unknown means the manager could not be read. Due is Unix ms. Scheduled checks run as jobs with policy lossless. Read job follow with the job ID for service, action, result, failures, due, policy and job. The local run verb waits for work and writes results to the store until stopped. Service check rex returns {"service":"rex","result":"running"} immediately.
+      #|
+      #|Probes run every minute. Failures wait two then four minutes. A third consecutive failure pauses that check. After fixing the cause review service recover ID from incidents. It schedules one verification when running. A changed recovery includes incident, object, action and previous_job. The incident stays open until a successful probe. No notifications are sent.
+    ),
+    args=[
+      @help.Arg::positional(
+        "verb",
+        help="Service operation.",
+        values=@core.service_verbs.iter().collect(),
+      ),
+      @help.Arg::positional(
+        "id",
+        required=false,
+        help="For check use tailscale or rex. For recover use the incident ID.",
+      ),
+      @help.Arg::option("confirm", help="Reviewed plan ID."),
+      @help.Arg::flag(
+        "dry-run",
+        help="Preview without saving a plan or changing the manager.",
+      ),
+    ],
   )
 }

@@ -11,6 +11,8 @@ pub(all) enum Request {
   Inventory(host~ : String?)
   Environment(user~ : String)
   Manage(Change)
+  Incidents(id~ : String?)
+  Service(verb~ : String, id~ : String?, confirm~ : String?, dry_run~ : Bool)
   Diagnose(peer~ : String, side~ : String, relay_port~ : Int32?)
   Replay(observations~ : String)
   /// `dockhand changes [--since <cursor>] [--follow]`: a stream, whose
@@ -173,6 +175,8 @@ pub fn Request::rule(self : Request) -> (Role, Bool) {
   match self {
     Doctor | Diagnose(..) | Replay(..) | Inventory(..) | Changes(..) =>
       (Viewer, false)
+    Incidents(..) | Service(verb="status" | "check", ..) => (Viewer, false)
+    Service(..) => (Owner, true)
     Manage(_) => (Admin, true)
     Environment(..) => (User, false)
     Db(Export) | Backup(..) | Verify(..) => (Owner, false)
@@ -692,6 +696,7 @@ pub fn Answer::exit_code(
 pub fn Request::preview(self : Request) -> Bool {
   match self {
     Restore(dry_run~, ..)
+    | Service(dry_run~, ..)
     | Manage({ dry_run, .. })
     | Preflight(dry_run~, ..)
     | Job(Cancel(dry_run~, ..) | Resume(dry_run~, ..))
@@ -728,6 +733,15 @@ pub fn validate(request : Request) -> Answer? {
         id,
       ) => Some(Answer::usage("Use the ID from the restore answer."))
     Manage(change) => change.invalid()
+    Incidents(id=Some(id)) if !incident_id(id) =>
+      Some(Answer::usage("Use an ID from dockhand incidents."))
+    Service(verb~, id~, confirm~, dry_run~) if (dry_run && confirm is Some(_)) ||
+      !valid_service(verb, id, dry_run || confirm is Some(_)) =>
+      Some(
+        Answer::usage(
+          "Check the verb, ID and review options in dockhand service --help.",
+        ),
+      )
     Operator(Issue(role~, grant~, contact~, ..)) if !grant.valid(role) ||
       (contact != "" && (!identifier(contact) || !contact.contains("@"))) =>
       Some(

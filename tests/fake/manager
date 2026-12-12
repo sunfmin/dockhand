@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+case "${0##*/}" in
+  uname) cat "$HOME/os"; exit ;;
+  launchctl) [ "$(cat "$HOME/os")" = Darwin ] ;;
+  systemctl) [ "$(cat "$HOME/os")" = Linux ] && [ "$1" = --user ] || exit 64; shift ;;
+esac
+label=org.dockhand.scheduler
+case "$*" in
+  "show --property=LoadState,ActiveState,UnitFileState $label.service"|"daemon-reload") ;;
+  "print gui/"*"/$label"|"bootout gui/"*"/$label") ;;
+  "bootstrap gui/"*" $HOME/Library/LaunchAgents/$label.plist") [ -f "$3" ] ;;
+  "enable --now $label.service"|"disable --now $label.service") [ -f "$HOME/.config/systemd/user/$label.service" ] ;;
+  *) exit 64 ;;
+esac
+state=$HOME/active
+case "$1" in
+  print) [ -f "$state" ] || exit 113; echo 'state = running'; exit ;;
+  show) if [ -f "$state" ]; then echo 'ActiveState=active'; echo 'UnitFileState=enabled'
+        else echo 'ActiveState=inactive'; echo 'UnitFileState=disabled'; fi; exit ;;
+esac
+echo "$*" >>"$HOME/writes"
+case "$1" in
+  daemon-reload) ;;
+  enable|bootstrap)
+    if [ -f "$HOME/fail" ]; then rm "$HOME/fail"; exit 1; fi
+    touch "$state" ;;
+  disable|bootout) rm -f "$state" ;;
+  *) exit 64 ;;
+esac

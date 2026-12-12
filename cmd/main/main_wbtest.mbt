@@ -36,6 +36,7 @@ async fn fixture(
     "PATH": "\{root}:/usr/bin:/bin",
   }
   local_tools(root)
+  managers(root, "Linux")
   let fake = @fs.read_text(
     "\{@env.current_dir().unwrap()}/tests/fake/tailscale",
   )
@@ -578,6 +579,10 @@ async test "all served commands authenticate and enforce roles on decoded reques
         "/verify" => [archive]
         "/restore" => [archive, "--host", "net-a/self", "--dry-run"]
         "/preflight" => ["preview", "--dry-run"]
+        "/service/recover" => ["1", "--dry-run"]
+        "/service/check" => ["rex"]
+        "/service/status" => []
+        p if p.has_prefix("/service/") => ["--dry-run"]
         "/job/list" => []
         "/operator/issue" => ["--operator", "op1", "--role", "owner"]
         "/operator/revoke" => ["--operator", "op1", "--dry-run"]
@@ -593,7 +598,19 @@ async test "all served commands authenticate and enforce roles on decoded reques
         msg=path,
       )
       let (code, out, _) = run([..served.here, ..command], exe~)
-      assert_true(code == 0 || code == 15, msg=path)
+      assert_true(
+        code == 0 ||
+        code == 15 ||
+        (
+          code == 2 &&
+          path
+          is ("/service/recover"
+          | "/service/start"
+          | "/service/stop"
+          | "/service/upgrade")
+        ),
+        msg=path,
+      )
       let (status, answer, err) = run(
         [..remote, ..served.access, ..command],
         exe~,
@@ -631,6 +648,12 @@ async test "all served commands authenticate and enforce roles on decoded reques
         | "/verify"
         | "/restore"
         | "/db/export"
+        | "/service/install"
+        | "/service/start"
+        | "/service/stop"
+        | "/service/recover"
+        | "/service/upgrade"
+        | "/service/uninstall"
         | "/preflight"
         | "/job/cancel"
         | "/job/resume") {
@@ -1111,7 +1134,7 @@ async test "concurrent first opens create one store and issue one credential" {
   assert_eq(field(first, "cursor"), "1")
   assert_false(first.stringify().contains("op_"))
   guard first is Object(fields) else { fail("no store") }
-  assert_eq(fields.get("version"), Some(4))
+  assert_eq(fields.get("version"), Some(5))
   let (code, answer) = ran(
     [..here, "operator", "issue", "--operator", "ops", "--role", "owner"],
   )

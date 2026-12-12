@@ -39,6 +39,17 @@ fn payload(self : Request) -> Map[String, Json] {
       }
       fields
     }
+    Incidents(id=None) => { "command": "incidents" }
+    Incidents(id=Some(id)) =>
+      { "command": "inspect", "incident": Json::string(id) }
+    Service(verb~, id~, confirm~, dry_run~) =>
+      {
+        "command": "service",
+        "verb": Json::string(verb),
+        "id": optional_json(id),
+        "confirm": optional_json(confirm),
+        "dry_run": Json::boolean(dry_run),
+      }
     Inventory(host=None) => { "command": "ls" }
     Inventory(host=Some(host)) =>
       { "command": "inspect", "host": Json::string(host) }
@@ -213,6 +224,16 @@ fn decode(object : Map[String, Json]) -> Request raise {
         revision: optional_from(object.get("if_revision")),
         dry_run: object.get("dry_run") is Some(True),
       })
+    "incidents" => Incidents(id=None)
+    "inspect" if object.get("incident") is Some(String(id)) =>
+      Incidents(id=Some(id))
+    "service" if object.get("verb") is Some(String(verb)) && service_verb(verb) =>
+      Service(
+        verb~,
+        id=optional_from(object.get("id")),
+        confirm=optional_from(object.get("confirm")),
+        dry_run=object.get("dry_run") is Some(True),
+      )
     "ls" => Inventory(host=None)
     "inspect" if object.get("host") is Some(String(host)) =>
       Inventory(host=Some(host))
@@ -543,6 +564,8 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
   }
   if object.get("kind") is Some(String("dockhand.backup")) ||
     object.contains("verified") ||
+    object.contains("incidents") ||
+    object.contains("service") ||
     object.contains("management") ||
     object.contains("environment") ||
     object.get("nodes") is Some(Array(_)) {

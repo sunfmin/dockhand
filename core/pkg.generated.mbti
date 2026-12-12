@@ -28,11 +28,21 @@ pub fn[T : @json.FromJson] optional_from(@json.Json?, path? : @json.DecodeContex
 
 pub fn[T : @json.ToJson] optional_json(T?) -> @json.Json
 
+pub fn recovery(String, String, String) -> Result[String, String]
+
 pub fn request(@json.Json) -> Result[Request, Answer]
 
 pub fn sealed_token(@json.Json) -> Result[String, Answer]
 
+pub fn service_verb(String) -> Bool
+
+pub let service_verbs : ReadOnlyArray[(String, String)]
+
 pub fn snapshot_of(@json.Json) -> Result[Snapshot, Answer]
+
+pub fn streak(Int32, Bool) -> Int32
+
+pub fn target(String, String) -> String?
 
 pub let unscoped : Grant
 
@@ -206,6 +216,8 @@ pub(all) enum Request {
   Inventory(host~ : String?)
   Environment(user~ : String)
   Manage(Change)
+  Incidents(id~ : String?)
+  Service(verb~ : String, id~ : String?, confirm~ : String?, dry_run~ : Bool)
   Diagnose(peer~ : String, side~ : String, relay_port~ : Int32?)
   Replay(observations~ : String)
   Changes(since~ : String?, follow~ : Bool, change_kind~ : String?, limit~ : Int32)

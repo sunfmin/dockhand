@@ -44,3 +44,29 @@ pub fn transition(tx : @db.Tx, state : State, restart : Bool) -> State raise {
   )
   after
 }
+
+///|
+/// Keep scheduling and lease recovery on the same (possibly simulated) clock.
+pub fn clock(tx : @db.Tx) -> Int64 raise {
+  tx.query("SELECT \{now}", [])[0].int64(0)
+}
+
+///|
+/// Enqueue in the transaction reserving the work.
+pub fn enqueue(tx : @db.Tx, command : Json) -> Int64 raise {
+  tx.execute("INSERT INTO jobs(command,status) VALUES (?, 'queued')", [
+    Text(command.stringify()),
+  ])
+  tx.query("SELECT last_insert_rowid()", [])[0].int64(0)
+}
+
+///|
+/// Avoid launching getconf on every idle pass of the scheduler.
+pub fn ready(tx : @db.Tx) -> Bool raise {
+  !tx
+  .query(
+    "SELECT 1 FROM jobs WHERE status='queued' OR (status='running' AND lease_until < \{now}) LIMIT 1",
+    [],
+  )
+  .is_empty()
+}
