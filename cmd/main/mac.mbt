@@ -14,7 +14,7 @@ fn mac_help() -> @help.CommandHelp {
       #|
       #|## Installed Mac
       #|
-      #|Run dockhand mac check desk. Expect {"mac":"check","name":"desk","host":"net-a/self","ready":false,"steps":[{"step":"login","status":"pending","fix":"…"}]}. Check uses live local evidence without opening a local store. Host is the system node ID or null. Verify remote access independently. Local readiness cannot prove ACLs or interactive control. Use dockhand ls and enroll for duties. Use service install as the agent user in a GUI session. The scheduler starts at login, the system daemon at boot.
+      #|Run dockhand mac check desk. Expect {"mac":"check","name":"desk","host":"net-a/self","ready":false,"steps":[{"step":"login","status":"pending","fix":"…"}],"resume":"dockhand mac check desk"}. Follow each pending fix with the responsible person, then run resume on the same Mac and account. Check uses live local evidence without opening a local store. Host is the system node ID or null. Verify remote access independently. Local readiness cannot prove ACLs or interactive control. Use dockhand ls and enroll for duties. Use service install as the agent user in a GUI session. The scheduler starts at login, the system daemon at boot.
       #|
       #|Run dockhand mac profile | jq -er .mobileconfig > access.mobileconfig. Upload the generated SystemPolicyAllFiles profile in Hexnode and approve there. The answer {"mac":"profile","mobileconfig":"…"} requires the running system daemon and its valid designated requirement. Repeat after upgrades. Grant screen recording and input control separately in Sharing. An unreadable permission stays pending.
       #|

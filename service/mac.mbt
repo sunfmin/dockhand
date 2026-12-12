@@ -224,6 +224,7 @@ async fn mac_check(name : String, observed : Array[Json]) -> @core.Answer {
   )
   report({
     "mac": "check",
+    "resume": Json::string("dockhand mac check \{name}"),
     "name": Json::string(name),
     "host": @core.optional_json(self.map(host_id)),
     "ready": Json::boolean(steps.all(row => row is { "status": "ready", .. })),
