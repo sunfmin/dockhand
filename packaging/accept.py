@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cut-side coordinator. Only signed, current runs can reach the two publishers."""
+"""Coordinate an independent, signed trial on two authorized Macs."""
 import base64
 import hashlib
 import json
@@ -10,12 +10,9 @@ import secrets
 import signal
 import subprocess as sp
 import sys
-import tempfile
 import time
 
 CONFIG = Path.home() / ".config/dockhand/release"
-API = "https://api.github.com"
-REPO = "sunfmin/dockhand"
 STEPS = ("account", "suspend", "resume", "restart", "repair", "export",
          "import", "switch", "return", "withdraw", "destination-clean", "source-clean")
 START = time.monotonic()
@@ -37,59 +34,6 @@ def sha(data):
 def sign(namespace, message):
     return run("ssh-keygen", "-Y", "sign", "-n", namespace, "-f", CONFIG / "signer",
                data=message)
-
-
-def api(path):
-    return json.loads(run("curl", "-fsS", "--max-time", "25", API + path))
-
-
-def verify(line, signature):
-    with tempfile.TemporaryDirectory() as tmp:
-        allowed, sig = Path(tmp) / "allowed", Path(tmp) / "sig"
-        allowed.write_text("".join("cut " + row["key"] + "\n"
-                                   for row in api("/users/sunfmin/ssh_signing_keys")))
-        sig.write_bytes(signature)
-        run("ssh-keygen", "-Y", "verify", "-n", "dockhand-release", "-f", allowed,
-            "-I", "cut", "-s", sig, data=line)
-
-
-def proof(tag, head, current=None):
-    # Check the live ref too. A cancelled cut can leave a workflow in the queue.
-    ref = "refs/tags/" + tag
-    oid = current or run("git", "rev-parse", ref).decode().strip()
-    require(run("git", "ls-remote", "origin", ref).decode().split() == [oid, ref])
-    obj = run("git", "cat-file", "tag", oid)
-    headers, body = obj.split(b"\n\n", 1)
-    require(headers.startswith(f"object {head}\ntype commit\ntag {tag}\ntagger ".encode()))
-    line, signature = body.split(b"\n", 1)
-    verify(line, signature)
-    receipt = json.loads(line)
-    require(receipt["tag"] == tag and receipt["head"] == head and
-            receipt["steps"] == list(STEPS) and 0 <= time.time() - receipt["at"] < 2700 and
-            re.fullmatch("[0-9a-f]{40}", receipt["blob"]) and
-            re.fullmatch("[0-9a-f]{64}", receipt["sha256"]))
-    return receipt
-
-
-def download(receipt):
-    blob = api("/repos/" + REPO + "/git/blobs/" + receipt["blob"])
-    data = base64.b64decode(blob["content"])
-    require(sha(data) == receipt["sha256"])
-    return data
-
-
-def consume(mode, tag, head, path):
-    require(os.environ["GITHUB_RUN_ATTEMPT"] == "1")
-    if mode == "publish":
-        require(os.environ["GITHUB_EVENT_NAME"] == "push" and
-                os.environ["GITHUB_REF"] == "refs/tags/" + tag and
-                os.environ["GITHUB_SHA"] == head and os.environ["GITHUB_REPOSITORY"] == REPO)
-    receipt = proof(tag, head)
-    if mode == "tap":
-        require(os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch")
-        path.write_bytes(download(receipt))
-        path.chmod(0o755)
-        require(run(path, "--version").strip() == ("dockhand " + tag[1:]).encode())
 
 
 def report(step, status):
@@ -192,7 +136,7 @@ def exercise(config, identity, binary):
         require(not failures)
 
 
-def attest(tag, head, path, publish, current=None):
+def test(tag, head, path):
     binary = path.read_bytes()
     identity = dict(tag=tag, head=head, sha256=sha(binary), run=secrets.token_hex(16))
     print(json.dumps(identity), file=sys.stderr, flush=True)
@@ -206,25 +150,6 @@ def attest(tag, head, path, publish, current=None):
     require(sha(path.read_bytes()) == identity["sha256"] and
             run("git", "rev-parse", "HEAD").decode().strip() == head and
             not run("git", "status", "--porcelain"))
-    if not publish:
-        return
-    if current:
-        require(download(proof(tag, head, current)) == binary)
-        print(current)
-        return
-    # Carry the tested bytes through the existing tap interface without
-    # committing a binary to the tree or distributing an unsigned release.
-    blob = hashlib.sha1(b"blob %d\0" % len(binary) + binary).hexdigest()
-    receipt = dict(identity, blob=blob, at=int(time.time()), steps=STEPS)
-    line = json.dumps(receipt, sort_keys=True).encode()
-    signature = sign("dockhand-release", line)
-    verify(line, signature)
-    content = json.dumps(dict(content=base64.b64encode(binary).decode(), encoding="base64"))
-    created = run("gh", "api", f"repos/{REPO}/git/blobs", "--input", "-", data=content.encode(),
-                  timeout=90)
-    require(json.loads(created)["sha"] == blob and download(receipt) == binary)
-    headers = f"object {head}\ntype commit\ntag {tag}\ntagger Dockhand <cut@localhost> {receipt['at']} +0000\n\n"
-    print(run("git", "mktag", data=headers.encode() + line + b"\n" + signature).decode().strip())
 
 
 def interrupt(*_):
@@ -236,14 +161,10 @@ if __name__ == "__main__":
         for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGALRM):
             signal.signal(sig, interrupt)
         signal.alarm(900)
-        mode, tag, *args = sys.argv[1:]
-        head = run("git", "rev-parse", "HEAD").decode().strip()
-        if mode in ("attest", "test"):
-            require(head == args[0] and not run("git", "status", "--porcelain"))
-            attest(tag, head, Path(args[1]), mode == "attest", *args[2:])
-        else:
-            require(mode in ("tap", "publish"))
-            consume(mode, tag, head, Path(args[0]) if args else None)
+        mode, tag, head, path = sys.argv[1:]
+        require(mode == "test" and run("git", "rev-parse", "HEAD").decode().strip() == head
+                and not run("git", "status", "--porcelain"))
+        test(tag, head, Path(path))
     except Exception as error:
         report("refused", type(error).__name__)
         sys.exit(1)

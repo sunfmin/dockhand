@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Run the real release script with isolated tools, SSH signing and no network."""
-import base64
-import json
+"""Replay the two GitHub checkouts and the cut without any network or credentials."""
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -9,99 +8,131 @@ import subprocess as sp
 import tempfile
 
 root = Path(__file__).resolve().parent.parent
-tag = "v0.1.0"
+tag, head, tap_head = "v0.1.1", "a"*40, "b"*40
+repo, tap = "sunfmin/dockhand", "sunfmin/homebrew-tap"
+ref = "refs/tags/" + tag
 with tempfile.TemporaryDirectory() as tmp:
     home = Path(tmp).resolve()
     tools = home / ".moon/bin"
     tools.mkdir(parents=True)
-    for name in ("ssh", "gh", "curl", "git", "moon", "lipo", "strip", "ruby"):
+    forbidden = ("ssh", "ssh-keygen", "curl", "python3", "optokens")
+    for name in (*forbidden, "gh", "git", "moon", "lipo", "strip", "ruby"):
         (tools / name).symlink_to(root / "tests/release-peer")
-    for name in ("packaging/release.sh", "packaging/accept.py", "scripts/version.sh",
-                 "moon.mod", ".moon-version"):
+    for name in ("packaging/release.sh", "scripts/version.sh", "moon.mod", ".moon-version"):
         (home / name).parent.mkdir(exist_ok=True)
         shutil.copy(root / name, home / name)
     candidate = home / "main.exe"
-    candidate.write_text("#!/bin/sh\necho dockhand 0.1.0\n")
+    candidate.write_text('#!/bin/sh\necho "dockhand 0.1.1"\n')
     candidate.chmod(0o755)
-    settings = home / ".config/dockhand/release"
-    settings.mkdir(parents=True, mode=0o700)
-    hosts = settings / "hosts.json"
-    hosts.write_text('{"source":"source","destination":"destination"}')
-    hosts.chmod(0o600)
-    sp.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", settings / "signer"], check=True)
-    env = dict(HOME=tmp, PATH=os.environ["PATH"], GITHUB_EVENT_NAME="push",
-               GITHUB_REPOSITORY="sunfmin/dockhand", GITHUB_RUN_ATTEMPT="1",
-               GITHUB_REF="refs/tags/"+tag, GITHUB_SHA="a"*40)
-    log = home / "calls"
-    def release(command, *args, fault="", ok=False, **extra):
+    log, live = home / "calls", home / "tag"
+    env = dict(HOME=str(home), PATH=os.environ["PATH"], HEAD=head, TAP_HEAD=tap_head,
+               FACTORIUM_VERSION=tag, TAG=tag)
+    def workflow(slug, event, branch, sha):
+        return dict(GITHUB_ACTIONS="true", GITHUB_REPOSITORY=slug, GITHUB_EVENT_NAME=event,
+                    GITHUB_REF=branch, GITHUB_SHA=sha, GITHUB_WORKFLOW_SHA=sha,
+                    GITHUB_WORKFLOW_REF=f"{slug}/.github/workflows/release.yml@{branch}",
+                    GITHUB_RUN_ATTEMPT="1", GITHUB_WORKSPACE=str(home))
+
+    linux = dict(workflow(repo, "push", ref, head), GH_REPO=repo)
+    mac = dict(workflow(tap, "workflow_dispatch", "refs/heads/main", tap_head),
+               REPO="dockhand", ARCHS="arm64")
+    out, dist = home / "out", home / "dist"
+    dist.mkdir()
+    x86, arm = ["dockhand-0.1.1-linux-"+arch+".tar.gz" for arch in ("x86_64", "arm64")]
+    (dist / "stray.db").touch()
+    (dist / x86).write_bytes(b"x86")
+    linux.update(X86_SHA256=hashlib.sha256(b"x86").hexdigest(),
+                 ARM_SHA256=hashlib.sha256(b"arm").hexdigest())
+
+    def release(command, *args, fault="", ok=False, version=tag, **extra):
         log.write_text("")
         (home / "dispatch").unlink(missing_ok=True)
-        proc = sp.run(["packaging/release.sh", command, tag, *args], cwd=home,
+        proc = sp.run(["packaging/release.sh", command, version, *args], cwd=home,
                       env=dict(env, FAULT=fault, **extra), capture_output=True, timeout=40)
-        assert (proc.returncode == 0) == ok, (command, fault, proc.stdout, proc.stderr)
-        return log.read_text().splitlines()
+        calls = log.read_text().splitlines()
+        assert (proc.returncode == 0) == ok, (command, fault, proc.stdout, proc.stderr, calls)
+        assert not any(c.split()[0] in forbidden or "/git/blobs" in c for c in calls), calls
+        return calls
 
-    runs = set()
-    for fault in ("missing", "account", "skip", "digest", "old", "timeout", "replay",
-                  "restart", "switch", "withdraw", "destination-clean", "exit", "", "", "repair", ""):
-        calls = release("cut", fault=fault, ok=not fault)
-        effects = [i for i, c in enumerate(calls) if c.split()[0] in
-                   ("push", "workflow", "api", "release")]
-        if fault:
-            assert not effects, (fault, calls)
-        else:
-            assert len(effects) == 3 and calls[effects[0]-1].startswith("source-clean ")
-            assert calls[effects[0]].startswith("api ") and calls[effects[1]].startswith("push ")
-            assert calls[effects[2]].startswith("workflow run ")
-            runs.add(calls[0].split()[1])
-    assert len(runs) == 3 and not (home / "recover").exists()
-    for fault in ("retry-fail", "retry-pass"):
-        calls = release("cut", fault=fault, ok=fault == "retry-pass")
-        assert sum(c.startswith("workflow run") for c in calls) == (1 if fault == "retry-fail" else 2)
-        assert sum(c.startswith("account ") for c in calls) == 2
-        assert sum(c.startswith("api repos/sunfmin/dockhand/git/blobs") for c in calls) == 1
-        assert sum(c.startswith("push f") for c in calls) == 1
+    def writes(calls):
+        return [c for c in calls if c.startswith(("git push", "gh workflow", "gh release",
+                                                   "gh run cancel"))]
 
+    for fault in ("offline", "build", "dirty", "arch", "origin", "push-url", "master", "tamper"):
+        assert not writes(release("cut", fault=fault))
+    for version in ("main", "v0.1.2", tag+"\nBAD"):
+        assert not writes(release("cut", version=version))
+    for fault in ("red", "queued"):
+        (home / "exists").touch()
+        effects = writes(release("cut", fault=fault, RELEASE_WAIT_LIMIT="0"))
+        assert effects[-2].startswith(f"gh release delete {tag} -R {repo}")
+        assert effects[-1].endswith(f"origin :{ref}") and not live.exists()
+        assert any("run cancel" in c for c in effects) == (fault == "queued")
+    effects = writes(release("cut", fault="retry-moved"))
+    assert len(effects) == 2 and live.read_text().strip() == "other"
+    assert not writes(release("cut"))
+    live.unlink()
 
-    tap = dict(GITHUB_REPOSITORY="sunfmin/homebrew-tap", GITHUB_EVENT_NAME="workflow_dispatch")
-    release("build", home / "tap", ok=True, **tap)
-    assert (home / "tap/dockhand").read_bytes() == candidate.read_bytes()
-    (home / "blob").write_bytes(base64.b64encode(b"wrong"))
-    release("build", home / "tap2", **tap)
+    # No settings or trial credentials. A failed/expired trial must have no effect either.
+    for state in ("absent", "failed", "expired"):
+        if state != "absent":
+            settings = home / ".config/dockhand/release"
+            settings.mkdir(parents=True, exist_ok=True)
+            (settings / "hosts.json").write_text('{"source":"denied"}')
+            (settings / "receipt").write_text('{"status":"%s","at":1}' % state)
+        calls = release("cut", ok=True, fault="retry" if state == "expired" else "")
+        effects = writes(calls)
+        assert calls.index("moon test --target native") < calls.index(effects[0])
+        assert effects[0].endswith(f"origin {head}:{ref}") and live.read_text().strip() == head
+        assert len(effects) == (3 if state == "expired" else 2)
+        assert all(c.startswith("gh workflow run ") for c in effects[1:])
+        assert any(c.startswith("moon build ") for c in release("build", out, ok=True, **mac))
+        assert (out / "dockhand").read_bytes() == candidate.read_bytes()
+        formula = (out / "dockhand.rb").read_text()
+        assert 'version "0.1.1"' in formula and 'sha256 "@SHA256@"' in formula
+        release("verify", ok=True, **linux)
+        if state == "absent":
+            assert not writes(release("publish", dist, **linux))
+            (dist / arm).write_bytes(b"arm")
+        effects = writes(release("publish", dist, ok=True, **linux))
+        assert effects[1].startswith(f"gh release create {tag} --verify-tag ")
+        assert effects[-1] == f"gh release edit {tag} --verify-tag --draft=false"
+        assert "stray" not in str(effects)
+        if state != "expired":
+            live.unlink()
+    print("test_release_without_trials")
 
-    dist = home / "dist"
-    dist.mkdir()
-    x86, arm = ["dockhand-0.1.0-linux-"+arch+".tar.gz" for arch in ("x86_64", "arm64")]
-    (dist / x86).write_text("x86")
-    (dist / "stray.db").touch()
-    assert not release("publish", dist)
-    (dist / arm).write_text("arm")
-    assert not release("publish", dist, GITHUB_RUN_ATTEMPT="2")
-    assert not release("publish", dist, GITHUB_EVENT_NAME="workflow_dispatch")
-    proof = home / "tag"
-    saved = proof.read_bytes()
-    proof.write_bytes(saved.replace(b"restart", b"skipped"))
-    assert not release("publish", dist)
-    header, body = saved.split(b"\n\n", 1)
-    expired = json.dumps(dict(json.loads(body.splitlines()[0]), at=1)).encode()
-    sig = sp.run(["ssh-keygen", "-Y", "sign", "-n", "dockhand-release", "-f", settings / "signer"],
-                 input=expired, capture_output=True, check=True).stdout
-    proof.write_bytes(header+b"\n\n"+expired+b"\n"+sig)
-    assert not release("publish", dist)
-    proof.write_bytes(saved)
-    calls = release("publish", dist, ok=True)
-    assert sum(c.startswith("release create v0.1.0 --verify-tag ") for c in calls) == 1
-    assert calls[-1] == "release edit v0.1.0 --verify-tag --draft=false"
-    assert len((dist / "SHA256SUMS").read_text().splitlines()) == 2
+    for command, args, context in (("build", [out], mac), ("verify", [], linux),
+                                   ("publish", [dist], linux)):
+        for fault in ("origin", "local-tag", "moved", "master", "dirty"):
+            assert not writes(release(command, *args, fault=fault, **context))
+        for key in ("GITHUB_REPOSITORY", "GITHUB_EVENT_NAME", "GITHUB_RUN_ATTEMPT",
+                    "GITHUB_WORKFLOW_REF", "GITHUB_REF", "GITHUB_WORKFLOW_SHA", "GITHUB_SHA"):
+            assert not writes(release(command, *args, **{**context, key: "wrong"}))
+        assert not writes(release(command, *args, version="v0.1.2", **context))
+    for key in ("TAG", "ARCHS", "REPO"):
+        release("build", out, **{**mac, key: "other"})
+    release("build", out, fault="tamper", **mac)
+    release("build", out, fault="arch", **mac)
+    candidate.write_text("#!/bin/sh\necho dockhand 0.1.2\n")
+    release("build", out, **mac)
+    assert not writes(release("cut"))
+    assert not writes(release("publish", dist, **dict(linux, GH_REPO="other")))
+    print("test_release_source_and_version")
+
+    sums = dist / "SHA256SUMS"
+    assert len(sums.read_text().splitlines()) == 2
     def valid():
         return not sp.run(["sha256sum", "-c", "SHA256SUMS"], cwd=dist, capture_output=True).returncode
     assert valid()
-    (dist / arm).write_text("corrupt")
+    (dist / arm).write_bytes(b"corrupt")
     assert not valid()
-    (dist / arm).write_text("arm")
+    assert not writes(release("publish", dist, **linux))
+    (dist / arm).write_bytes(b"arm")
+    assert not writes(release("publish", dist, **dict(linux, ARM_SHA256="")))
     (home / "exists").touch()
-    calls = release("publish", dist, ok=True)
-    assert f"release upload v0.1.0 --clobber -- {x86} {arm} SHA256SUMS" in calls
-    assert "stray" not in str(calls)
-    assert not any(c.startswith("release edit") for c in release("publish", dist, fault="upload"))
-    print("release: two consecutive accepted runs, failed retry then fresh success, tap and Linux verified")
+    effects = writes(release("publish", dist, ok=True, **linux))
+    assert f"gh release upload {tag} --clobber -- {x86} {arm} SHA256SUMS" in effects
+    assert "stray" not in str(effects)
+    assert not any(c.startswith("gh release edit") for c in release("publish", dist, fault="upload", **linux))
+    print("test_linux_archive_integrity")

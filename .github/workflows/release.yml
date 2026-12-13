@@ -19,6 +19,10 @@ jobs:
     name: linux-${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
+    # Pass the smoke-tested digests independently of the artifact download.
+    outputs:
+      x86_64: ${{ steps.package.outputs.x86_64 }}
+      arm64: ${{ steps.package.outputs.arm64 }}
     strategy:
       fail-fast: false
       matrix:
@@ -30,9 +34,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Require a current accepted tag before staging release artifacts
+      - name: Verify the tag push against the promoted commit
         if: github.event_name == 'push'
-        run: python3 packaging/accept.py publish "$TAG"
+        run: packaging/release.sh verify "$TAG"
       - name: Build with the pinned MoonBit toolchain
         run: |
           tag=$TAG
@@ -41,7 +45,12 @@ jobs:
           packaging/release.sh binary "$tag" bin
           echo "VERSION=${tag#v}" >>"$GITHUB_ENV"
       - name: Package and test the installed binary
+        id: package
         run: |
+          case "${{ matrix.arch }}:$(uname -m)" in
+            x86_64:x86_64|arm64:aarch64) ;;
+            *) exit 1 ;;
+          esac
           base=dockhand-$VERSION-linux-${{ matrix.arch }}
           mkdir dist pkg "pkg/$base"
           cp bin/dockhand README.md "pkg/$base/"
@@ -49,6 +58,7 @@ jobs:
           tar -czf "dist/$base.tar.gz" -C pkg "$base"
           tar -xzf "dist/$base.tar.gz" -C "$RUNNER_TEMP"
           packaging/smoke.sh "$RUNNER_TEMP/$base/dockhand" "$VERSION"
+          echo "${{ matrix.arch }}=$(sha256sum "dist/$base.tar.gz" | cut -d' ' -f1)" >>"$GITHUB_OUTPUT"
       - name: Check publication offline
         run: tests/release
       - uses: actions/upload-artifact@v4
@@ -71,10 +81,13 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          path: dist
+          path: ${{ runner.temp }}/dist
+          pattern: linux-*
           merge-multiple: true
       - name: Publish both archives and SHA256SUMS
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: packaging/release.sh publish "$TAG" dist
+          X86_SHA256: ${{ needs.build.outputs.x86_64 }}
+          ARM_SHA256: ${{ needs.build.outputs.arm64 }}
+        run: packaging/release.sh publish "$TAG" "$RUNNER_TEMP/dist"

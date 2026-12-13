@@ -634,9 +634,15 @@ check = ["contract account", "test activation requires trusted shared Rex before
 
 [[promise]]
 name = "release-tag-proof"
-says = "Both publishers check the live tag, signer and age within the cut limit."
+says = "Only the promoted Dockhand commit can supply the live release tag to either workflow."
 source = "docs/adr/0023-release-acceptance.md:5"
-check = ["test test_publishers_require_current_signed_tag"]
+check = ["test test_release_source_and_version", "test test_release_without_trials"]
+
+[[promise]]
+name = "linux-build-digests"
+says = "Linux publishes only archives matching the digests from the two smoke-tested builds."
+source = "docs/adr/0023-release-acceptance.md:5"
+check = ["test test_linux_archive_integrity"]
 
 [[promise]]
 name = "release-personal-pairing"

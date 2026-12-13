@@ -1,12 +1,12 @@
-# Accept the exact Mac binary before tagging
+# Separate release checks from authorized Mac trials
 
-The operator asked to “用真机做 dockhand 各种功能的真实测试”, allowed “rex 服务器什么的重启” and accepted the full sequence with “都按照你的建议来吧”. The deployment constraint was “发版必须能连续无人值守运行”. Authorize the builder and disposable slots once.
+On 2026-12-13 Felix clarified “发版不应该依赖真机测试”. A missing Mac runner returned empty output and stopped an otherwise buildable cut. The earlier requirement to sign a trial receipt and transfer the tested binary also blocked both publishers. Keep the requested full Mac exercise independent of landing, promotion, release and installation.
 
-The first tag starts Linux publication. The tap runs build again. Send the accepted bytes as a Git blob and bind its ID, SHA-256, promoted commit, version, fresh run and completed steps in a signed tag message. The tap retrieves those bytes before signing. Both publishers check the live tag, signer and age within the cut limit. A rerun needs another acceptance. A nightly observation cannot authorize publication.
+Only the promoted Dockhand commit can supply the live release tag to either workflow. Factorium chooses the version after the offline gate. The cut reruns native tests, builds and pushes that commit. It rechecks the tag on dispatch. The tap builds from the tag on its main workflow, checks version and arm64, then signs and notarizes as in ADR 0005. Linux publishes only archives matching the digests from the two smoke-tested builds. Run `tests/release` for the offline replay.
 
 ## Deployment
 
-Use a dedicated trusted builder with strict SSH host keys. Protect ~/.config/dockhand/release at 0700 and hosts.json at 0600 with source and destination SSH aliases. Register the builder's signer as an SSH signing key of the repository owner. Keep it outside worktrees, accessible only to trusted builds. Use separate SSH credentials restricted to the installed command.
+Use a dedicated trusted builder with strict SSH host keys. Protect ~/.config/dockhand/release at 0700 and hosts.json at 0600 with source and destination SSH aliases. Keep the trial signer outside worktrees. Provision its public key directly on the two test devices. No GitHub key registration is needed. Use separate SSH credentials restricted to the installed command.
 
 Independently review and provision [the runner](../../packaging/trial.py) on two authorized physical Macs as /usr/local/libexec/dockhand-trial. Require a root-owned forced command, trusted tools, exclusive provisioning and a disposable test environment. Its root-owned /private/var/db/dockhand-trial needs mode 0711, an allowed signers file named allowed for principal cut, and device.json with role and machine (SHA-256 of the platform UUID). Reserve dhtrial and ports 48900–48999 outside permanent management.
 
@@ -16,4 +16,4 @@ Preserve both homes through withdrawal. A lost handoff keeps the source active u
 
 ## Replay
 
-An SSH command exiting 19 returned 0 to the caller. Recheck with `ssh "$alias" 'exit 19'`. Require positive readbacks through both cleanups. Run `tests/release` offline. For a nonpublishing trial on the promoted tip run `packaging/release.sh build "$tag" _build/trial` and `python3 packaging/accept.py test "$tag" "$(git rev-parse HEAD)" _build/trial/dockhand`. With only unprivileged access run `python3 packaging/probe.py _build/trial/dockhand` for private foreground evidence alone. Supply `--expect` with an incorrect digest to rehearse refusal.
+An SSH command exiting 19 returned 0 to the caller. Recheck with `ssh "$alias" 'exit 19'`. Require positive readbacks through both cleanups. For a nonpublishing trial on the promoted tip run `packaging/release.sh build "$tag" _build/trial` and `python3 packaging/accept.py test "$tag" "$(git rev-parse HEAD)" _build/trial/dockhand`. With only unprivileged access run `python3 packaging/probe.py _build/trial/dockhand` for private foreground evidence alone. Supply `--expect` with an incorrect digest to rehearse refusal.
