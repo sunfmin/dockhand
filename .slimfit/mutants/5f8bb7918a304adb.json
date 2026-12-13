@@ -1,0 +1,7 @@
+{
+  "tree": "cecfbc8472ea5a29982b7ebdff1b9f1da7dd958c+d1fba762150c532c",
+  "picker": "agy:fb54450a-2ec0-445f-adea-3d71b6ba035c:default",
+  "author": "codex:4cda645d-40c7-50c3-acb2-0bbe6dfab006:default",
+  "none": "Slimfit lists no MoonBit mutant candidates because the only MoonBit change adds two static help text lines in cmd/main/workflow.mbt with no executable logic.",
+  "added_lines": 2
+}
