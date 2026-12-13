@@ -20,6 +20,14 @@
       "commits_90d": 25,
       "commits_total": 25,
       "reason": "handle gives local and authenticated HTTP callers the same Request to Answer interface. It checks the caller and input before opening a store, retries only the open, and audits refusals and plans. Splitting by transport would duplicate those rules. The CLI suite compares both transports and the peer fixture supplies socket evidence at the internal authentication seam."
+    },
+    {
+      "suite": "moonbit",
+      "file": "core/json.mbt",
+      "prod_lines": 799,
+      "commits_90d": 25,
+      "commits_total": 25,
+      "reason": "request and the JSON traits share one versioned format for saved jobs, files and HTTP. Checking supplied fields against the encoder rejects unknown keys and lossy values without a second field list. Per-command codecs would scatter that rule and the precedence of untagged answers. Round trips and malformed input tests exercise the public interface."
     }
   ],
   "kept_spans": [
