@@ -60,6 +60,14 @@
       "end": 993,
       "hash": "137267cf991263de",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt “operator issue shows its token once and list never…” and “an irreversible command without --confirm…” (listing and reviewed revocation), “preflight preview, retry and follow preserve a single intent and job” (export cursor, job and events), “cancel a queued check once and refuse its wait”, “a killed runner resumes after its last checkpoint” and “all served commands authenticate and enforce roles on decoded requests”"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/rex.mbt",
+      "start": 13,
+      "end": 349,
+      "hash": "2861b04e2c8553d9",
+      "reason": "run through the built program by cmd/main/rex_wbtest.mbt “Rex inspection binds the socket and ignores an unrelated namesake”, “Rex protects live work and binds a forced restart to one reviewed instance”, “Rex rolls back a failed upgrade and leaves a socket winner untouched” and “Rex verifies the staged copy before publishing and the rollback pin before stopping”"
     }
   ],
   "kept_mutants": [
