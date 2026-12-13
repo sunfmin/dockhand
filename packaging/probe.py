@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Optional unprivileged rehearsal. Never emits a release receipt."""
+"""Optional unprivileged rehearsal on the authorized source Mac."""
 import fcntl
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess as sp
 import sys
 import tempfile
@@ -76,26 +77,45 @@ def probe():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 2 or sys.argv[2:3] == ["--expect"]:
+    if sys.argv[0] != "-c":
         import shlex
         sys.dont_write_bytecode = True
-        from accept import CONFIG, ssh
-        path = Path(sys.argv[1]).resolve()
-        version = sp.check_output([path, "--version"]).decode().strip().split()[1]
-        target = json.loads((CONFIG / "hosts.json").read_text())["source"]
-        data = path.read_bytes()
-        cmd = shlex.join(["/usr/bin/python3", "-I", "-c", Path(__file__).read_text(),
-                          version, sys.argv[3] if len(sys.argv) == 4 else hashlib.sha256(data).hexdigest()])
-        start = time.monotonic()
-        result = sp.run([*ssh(target), cmd], input=data, timeout=100, capture_output=True)
-        lines = result.stdout.decode().splitlines()
-        for item in lines:
-            if item.startswith((version + " ", "directory readable", "unprivileged add",
-                                "candidate inspect", "rehearsal failed", SUCCESS)):
-                print(item)
-        code = result.returncode or int(not lines or lines[-1] != SUCCESS)
-        print("rehearsal exit", code, "seconds", round(time.monotonic()-start, 2))
-        sys.exit(code)
+        from accept import empty_response, failure, hosts, require, run, ssh
+        expect = len(sys.argv) == 4 and sys.argv[2] == "--expect"
+        if sys.argv[1:] == ["--help"] or (len(sys.argv) != 2 and not expect):
+            print("usage: probe.py <binary> [--expect <SHA256>]", file=sys.stderr)
+            sys.exit(0 if sys.argv[1:] == ["--help"] else 2)
+        stage = "probe configuration"
+        try:
+            target = hosts("source")["source"]
+            stage = "probe candidate"
+            path = Path(sys.argv[1]).resolve()
+            version = run(path, "--version").decode().strip().split()[1]
+            data = path.read_bytes()
+            digest = hashlib.sha256(data).hexdigest()
+            cmd = shlex.join(["/usr/bin/python3", "-I", "-c", Path(__file__).read_text(),
+                              version, sys.argv[3] if expect else digest])
+            stage = "source probe"
+            result = sp.run([*ssh(target), cmd], input=data, timeout=100, capture_output=True)
+            lines = result.stdout.decode(errors="replace").splitlines()
+            if not lines:
+                empty_response(result.returncode)
+            require(lines[0] == f"{version} {digest} verified", "missing candidate verification")
+            stage = "source directory"
+            require(len(lines) > 1 and re.fullmatch(
+                r"directory readable, GUI (True|False) system Rex (True|False)", lines[1]),
+                "missing directory report")
+            print(lines[1])
+            stage = "source preview"
+            require(lines[2:3] == ["unprivileged add preview exit 18"], "unexpected preview")
+            stage = "source private restart"
+            require(lines[3:5] == ["candidate inspect socket verified PID matches True sessions 1"]*2,
+                    "missing Rex readback")
+            require(lines[5:] == [SUCCESS] and result.returncode == 0, "missing clean exit")
+            print(SUCCESS)
+            sys.exit(0)
+        except Exception as error:
+            sys.exit(failure(stage, error))
     try:
         with open(Path.home() / ".dockhand-probe.lock", "a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

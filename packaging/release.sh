@@ -30,7 +30,7 @@
 #                             arch check, no formula. What
 #                             .github/workflows/release.yml runs on each
 #                             runner
-#   release.sh cut <vX.Y.Z>   build, accept on both Macs, push the signed tag, run the tap's
+#   release.sh cut <vX.Y.Z>   test the promoted tip, build, push its tag, run the tap's
 #                             release.yml on it and wait for that run, bounded
 #                             (RELEASE_WAIT_LIMIT seconds from its start,
 #                             default 2400); a failing `gh run list` / `gh run
@@ -41,10 +41,11 @@
 #                             the GitHub release the tag it pushed made and
 #                             takes away that tag; a green one leaves the
 #                             tag, the one push that runs release.yml.
-#                             Uploads the accepted binary as a Git blob
+#   release.sh verify <vX.Y.Z>  verify the Linux tag push and checkout
 #   release.sh publish <vX.Y.Z> <dir>
 #                             <dir>'s archives and their SHA256SUMS, written
-#                             there, as this repo's GitHub release <tag>:
+#                             there after checking both build job digests,
+#                             as this repo's GitHub release <tag>:
 #                             uploaded to it when it is there, a draft among
 #                             it (a cut that failed after a publish took its
 #                             tag away, and GitHub made the release a draft),
@@ -73,10 +74,10 @@ NAME=$(sed -n 's/^name = "\(.*\)"$/\1/p' moon.mod)
 NAME=${NAME##*/}
 # The formula's class: the name in CamelCase, as Homebrew names it.
 CLASS=$(printf '%s\n' "$NAME" | awk -F- '{ for (i = 1; i <= NF; i++) printf "%s%s", toupper(substr($i, 1, 1)), substr($i, 2) }')
-SLUG=sunfmin/$NAME
-REPO=https://github.com/$SLUG
+SLUG=sunfmin/dockhand
+URL=https://github.com/$SLUG
 TAP=sunfmin/homebrew-tap
-ARCHS=arm64
+export GH_HOST=github.com
 # The installer at cli.moonbitlang.com names a toolchain by moonc's version;
 # .moon-version holds moon's. build checks the one it installs says what
 # .moon-version holds, and dry checks the moonc here is this one, so the two
@@ -90,16 +91,65 @@ MOONC=1.0.0-rc2+ca74ebe6d
 STAMP=cmd/main/version.mbt
 
 usage() {
-    echo "usage: release.sh build <vX.Y.Z[-pre]> <outdir> | binary <vX.Y.Z[-pre]> <outdir> | cut <vX.Y.Z> | publish <vX.Y.Z> <dir> | moon | dry [<outdir>]" >&2
+    echo "usage: release.sh build <vX.Y.Z[-pre]> <outdir> | binary <vX.Y.Z[-pre]> <outdir> | cut <vX.Y.Z> | verify <vX.Y.Z> | publish <vX.Y.Z> <dir> | moon | dry [<outdir>]" >&2
     exit 2
 }
 
 # check_tag <tag> [pre]: a version tag vX.Y.Z (with pre, vX.Y.Z-<pre> too),
 # or usage.
 check_tag() {
+    case "$1" in *[!0-9a-zA-Z.-]*) usage ;; esac
     pattern='^v[0-9]+\.[0-9]+\.[0-9]+$'
     [ -z "${2:-}" ] || pattern='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
     printf '%s\n' "$1" | grep -Eq "$pattern" || usage
+}
+
+refuse() {
+    echo "release: $1" >&2
+    exit 1
+}
+
+# Check the expanded URLs, including pushurl and any Git URL rewrites.
+check_origin() {
+    case "$1" in "$URL"|"$URL.git") ;; *) refuse "unexpected Dockhand origin" ;; esac
+}
+
+live_ref() {
+    [ "$(git ls-remote --refs origin "$1")" = "$(printf '%s\t%s' "$head" "$1")" ]
+}
+
+promoted() {
+    [ "$NAME" = dockhand ] || refuse "wrong package"
+    check_origin "$(git remote get-url --all origin)"
+    changes=$(git status --porcelain)
+    [ -z "$changes" ] || refuse "dirty Dockhand checkout"
+    [ "$(git rev-parse HEAD)" = "$head" ] || refuse "checkout changed during build"
+    live_ref refs/heads/master || refuse "expected Dockhand master at $head"
+}
+
+# The tap runs on its own main and checks out Dockhand in a second tree.
+# Linux runs on the pushed tag itself. Both consume a lightweight tag.
+workflow() {
+    [ "${GITHUB_REPOSITORY:-}" = "$1" ] && [ "${GITHUB_EVENT_NAME:-}" = "$2" ] &&
+        [ "${GITHUB_RUN_ATTEMPT:-}" = 1 ] && [ "${GITHUB_REF:-}" = "$3" ] &&
+        [ "${GITHUB_WORKFLOW_REF:-}" = "$1/.github/workflows/release.yml@$3" ] &&
+        [ "${GITHUB_WORKFLOW_SHA:-}" = "$4" ] && [ "${GITHUB_SHA:-}" = "$4" ] ||
+        refuse "unexpected release workflow or revision"
+}
+
+consumer() {
+    promoted
+    ref=refs/tags/$1
+    [ "$(git rev-parse "$ref")" = "$head" ] || refuse "wrong local tag"
+    live_ref "$ref" || refuse "$ref does not point to the promoted commit"
+    if [ "$2" = tap ]; then
+        [ "${REPO:-}" = "$NAME" ] && [ "${TAG:-}" = "$1" ] && [ "${ARCHS:-}" = arm64 ] ||
+            refuse "unexpected tap inputs"
+        tap_head=$(git -C "$GITHUB_WORKSPACE/tap" rev-parse HEAD)
+        workflow "$TAP" workflow_dispatch refs/heads/main "$tap_head"
+    else
+        workflow "$SLUG" push "$ref" "$head"
+    fi
 }
 
 # moon_installed: the moon .moon-version pins, at $HOME/.moon/bin, installed
@@ -162,28 +212,22 @@ binary() {
     # Moon's runtime carries absolute paths to the builder's home in
     # debug symbols. Strip the distribution copy before the tap signs it.
     case $(uname -s) in Darwin|Linux) strip -S "$bin" ;; esac
-    version=$("$bin" --version | tr -d '\r' | sed "s/^$NAME //")
-    [ -z "$1" ] || [ "$version" = "$1" ] || {
-        echo "release: $bin --version says '$NAME $version', not '$NAME $1'" >&2
-        exit 1
-    }
+    digest=$(shasum -a 256 "$bin")
+    answer=$("$bin" --version)
+    answer=$(printf '%s' "$answer" | tr -d '\r')
+    version=${answer#"$NAME "}
+    [ "$answer" = "$NAME $version" ] || refuse "wrong binary name"
+    [ -z "$1" ] || [ "$version" = "$1" ] || refuse "wrong binary version"
 }
 
 # build <release or empty> <outdir>: the macOS arm64 binary and the formula
 # in <outdir>; answers (in $version) the version the binary says. An empty
 # release builds the development form.
 build() {
-    if [ "${GITHUB_REPOSITORY:-}" = "$TAP" ] && [ -n "$1" ]; then
-        version=$1
-        bin=$2/$NAME
-        mkdir -p "$2"
-        python3 packaging/accept.py tap "v$version" "$bin"
-    else
-        binary "$1" "$2"
-    fi
+    binary "$1" "$2"
     archs=$(lipo -archs "$bin")
-    [ "$archs" = "$ARCHS" ] || {
-        echo "release: $bin holds '$archs', not '$ARCHS'" >&2
+    [ "$archs" = arm64 ] || {
+        echo "release: $bin holds '$archs', expected arm64" >&2
         exit 1
     }
     desc=$(sed -n 's/^description = "\(.*\)"$/\1/p' moon.mod)
@@ -191,7 +235,7 @@ build() {
     cat >"$2/$NAME.rb" <<FORMULA
 class $CLASS < Formula
   desc "$desc"
-  homepage "$REPO"
+  homepage "$URL"
   url "@URL@"
   sha256 "@SHA256@"
   version "$version"
@@ -209,6 +253,7 @@ class $CLASS < Formula
 end
 FORMULA
     ruby -c "$2/$NAME.rb" >/dev/null
+    [ "$(shasum -a 256 "$bin")" = "$digest" ] || refuse "Mac binary changed during checks"
 }
 
 # Publish the two Linux archives and their checksums. Name the files
@@ -220,6 +265,8 @@ publish() {
         arm=$NAME-${1#v}-linux-arm64.tar.gz
         rm -f SHA256SUMS
         sha256sum -- "$x86" "$arm" >SHA256SUMS
+        printf '%s  %s\n' "${X86_SHA256:?}" "$x86" "${ARM_SHA256:?}" "$arm" |
+            cmp - SHA256SUMS || refuse "Linux archives differ from tested builds"
         cat SHA256SUMS
         if gh release view "$1" >/dev/null 2>&1; then
             gh release upload "$1" --clobber -- "$x86" "$arm" SHA256SUMS
@@ -252,6 +299,7 @@ finish() {
         [ -z "$run" ] || gh run cancel "$run" -R "$TAP" >&2 || true
     fi
     [ -n "$pushed" ] || return 0
+    live_ref "refs/tags/$tag" || refuse "tag moved, leaving remote release untouched"
     if gh release view "$tag" -R "$SLUG" >/dev/null 2>&1; then
         echo "release: deleting $SLUG's release $tag" >&2
         gh release delete "$tag" -R "$SLUG" --yes >&2 ||
@@ -264,20 +312,19 @@ finish() {
 # the cut accepts the tag on that same commit; a cut that fails takes it away
 # again (finish).
 push_tag() {
-    [ "$(git rev-parse HEAD)" = "$head" ]
-    git push --quiet origin "$accepted:refs/tags/$1"
-    pushed=$accepted
-}
-
-accept() {
-    accepted=$(python3 packaging/accept.py attest "$tag" "$head" "$bin" "$pushed")
-    [ -n "$accepted" ] && [ "$(git rev-parse "$accepted^{}")" = "$head" ] || exit 1
+    promoted
+    check_origin "$(git remote get-url --push --all origin)"
+    ref=refs/tags/$1
+    existing=$(git ls-remote --refs origin "$ref")
+    [ -z "$existing" ] || refuse "tag already exists"
+    git push --quiet --force-with-lease="$ref:" origin "$head:$ref"
+    pushed=$head
 }
 
 # latest_run <tag>: the id of the newest run of the tap's release.yml on
 # $NAME <tag>, or nothing.
 latest_run() {
-    gh run list -R "$TAP" --workflow release.yml --event workflow_dispatch --limit 50 \
+    gh run list -R "$TAP" --workflow release.yml --branch main --event workflow_dispatch --limit 50 \
         --json databaseId,displayTitle \
         --jq "[.[] | select(.displayTitle == \"$NAME $1\") | .databaseId] | max // empty"
 }
@@ -296,7 +343,9 @@ in_time() {
 
 # dispatch: runs the tap's release.yml on $tag and waits for $run, its run.
 dispatch() {
-    gh workflow run release.yml -R "$TAP" -f repo="$NAME" -f "tag=$tag" -f "archs=$ARCHS"
+    promoted
+    live_ref "refs/tags/$tag" || refuse "tag moved before dispatch"
+    gh workflow run release.yml -R "$TAP" --ref main -f repo="$NAME" -f "tag=$tag" -f archs=arm64
     pending=yes
     run=
     while :; do
@@ -345,8 +394,16 @@ case "${1:-}" in
 build)
     [ $# -eq 3 ] || usage
     check_tag "$2" pre
-    build "${2#v}" "$3"
-    echo "release: built $NAME $version, $ARCHS, in $3"
+    if [ -n "${GITHUB_ACTIONS:-}${GITHUB_REPOSITORY:-}" ]; then
+        check_tag "$2"
+        head=$(git rev-parse HEAD)
+        consumer "$2" tap
+        build "${2#v}" "$3"
+        consumer "$2" tap
+    else
+        build "${2#v}" "$3"
+    fi
+    echo "release: built $NAME $version, arm64, in $3"
     exit 0
     ;;
 binary)
@@ -356,10 +413,19 @@ binary)
     echo "release: built $bin, $NAME $version"
     exit 0
     ;;
+verify)
+    [ $# -eq 2 ] || usage
+    check_tag "$2"
+    head=$(git rev-parse HEAD)
+    consumer "$2" linux
+    exit 0
+    ;;
 publish)
     [ $# -eq 3 ] || usage
     check_tag "$2"
-    python3 packaging/accept.py publish "$2"
+    [ "${GH_REPO:-}" = "$SLUG" ] || refuse "wrong publication target"
+    head=$(git rev-parse HEAD)
+    consumer "$2" linux
     publish "$2" "$3"
     echo "release: published $NAME $2"
     exit 0
@@ -386,7 +452,7 @@ dry)
         echo "release: $out/$NAME --version says '$version', not X.Y.Z+<commits>.g<commit>[.dirty] or X.Y.Z+0.dirty" >&2
         exit 1
     }
-    echo "release: dry ok ($NAME $version, $ARCHS, $out)"
+    echo "release: dry ok ($NAME $version, arm64, $out)"
     exit 0
     ;;
 cut) [ $# -eq 2 ] || usage ;;
@@ -405,9 +471,11 @@ lost=
 tmp=$(mktemp -d)
 trap finish EXIT
 head=$(git rev-parse HEAD)
-[ -z "$(git status --porcelain)" ] || exit 1
+[ "${FACTORIUM_VERSION:-}" = "$tag" ] || refuse "wrong Factorium version"
+promoted
+moon_installed
+moon test --target native
 build "${tag#v}" "$tmp/dist"
-accept
 before=$(latest_run "$tag")
 push_tag "$tag"
 dispatch
@@ -429,9 +497,6 @@ while :; do
             lost="${lost:-; GitHub gave no runner to run} $run"
             if in_time; then
                 echo "release: run $run of $NAME $tag was never given a runner: running it again" >&2
-                # Never reuse a green run for a second dispatch.
-                accept
-                in_time || exit 1
                 before=$run
                 dispatch
                 continue
@@ -448,5 +513,6 @@ while :; do
     }
     sleep 15
 done
+live_ref "refs/tags/$tag" || refuse "tag moved during release"
 pushed=
 echo "release: $NAME $tag is published ($(($(date +%s) - started))s)"

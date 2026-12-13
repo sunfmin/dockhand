@@ -634,18 +634,49 @@ check = ["contract account", "test activation requires trusted shared Rex before
 
 [[promise]]
 name = "release-tag-proof"
-says = "Both publishers check the live tag, signer and age within the cut limit."
+says = "Only the promoted Dockhand commit can supply the live release tag to either workflow."
 source = "docs/adr/0023-release-acceptance.md:5"
-check = ["test test_publishers_require_current_signed_tag"]
+check = ["test test_release_source_and_version", "test test_release_without_trials"]
 
 [[promise]]
-name = "release-personal-pairing"
+name = "linux-build-digests"
+says = "Linux publishes only archives matching the digests from the two smoke-tested builds."
+source = "docs/adr/0023-release-acceptance.md:5"
+check = ["test test_linux_archive_integrity"]
+
+[[standin]]
+name = "trial-ssh"
+run = ["tests/trial-contract", "tests/fake/trial-ssh"]
+real = ["tests/trial-contract", "ssh"]
+inputs = ["packaging/accept.py", "tests/contract_result.py"]
+needs = "DOCKHAND_TEST_SSH naming an authorized disposable shell alias with trusted host key"
+ready = ["sh", "-c", 'test -n "$DOCKHAND_TEST_SSH"']
+version = ["sh", "-c", "ssh -V 2>&1"]
+faults = ["remote-exit"]
+
+[[standin.case]]
+name = "regression-empty-stdout"
+args = ["empty"]
+
+[[standin.case]]
+name = "regression-remote-exit"
+args = ["exit"]
+fault = "remote-exit"
+
+[[promise]]
+name = "trial-readback"
+says = "Never count a missing or invalid device response as a pass."
+source = "docs/adr/0023-release-acceptance.md:19"
+check = ["contract trial-ssh", "test test_trial_missing_and_invalid_replies", "test test_trial_readbacks_and_recovery"]
+
+[[promise]]
+name = "trial-personal-pairing"
 says = "Never automate personal pairing."
 source = "docs/adr/0023-release-acceptance.md:13"
 check = ["test test_unpaired_server_stops_trial", "test Rex hands login to the owner and repairs disabled networking"]
 
 [[promise]]
-name = "release-trial-retirement"
+name = "trial-retirement"
 says = "Retire only the new trial identities and discard their isolated state."
 source = "docs/adr/0023-release-acceptance.md:15"
 check = ["test test_trial_retirement_refuses_foreign_identity", "test test_cleanup_discards_only_the_reserved_workspace"]

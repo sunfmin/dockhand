@@ -5,6 +5,8 @@ fn onboard_topic() -> @help.Topic {
     (
       #|Bring one Mac or Linux relay into service and resume after approval.
       #|
+      #|Install the signed and notarized tap build on Mac or verify the Linux archive against its release checksums. Releases and installation use no test devices or personal logins. Verify access, pairing and rollback separately on each authorized host.
+      #|
       #|Run one line at a time in a trusted local shell. Clear inherited DOCKHAND_SERVER for local work. Check the release and each command's --help first. Keep a separate console open. Use a private absolute DOCKHAND_DB per account. No shared store or controller is needed.
       #|
       #|```sh

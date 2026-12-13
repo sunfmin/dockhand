@@ -1,5 +1,4 @@
 """Exercise release decisions with no signing, host calls or account access."""
-import json
 from pathlib import Path
 import sys
 import tempfile
@@ -8,35 +7,10 @@ import unittest
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packaging"))
-import accept
 import trial
 
 
 class ReleasePromises(unittest.TestCase):
-    def test_publishers_require_current_signed_tag(self):
-        tag, head = "v1.0.0", "a" * 40
-        ref = "refs/tags/" + tag
-        receipt = dict(tag=tag, head=head, blob="b" * 40, sha256="c" * 64,
-                       steps=accept.STEPS, at=100)
-        header = f"object {head}\ntype commit\ntag {tag}\ntagger test\n\n"
-        obj = (header + json.dumps(receipt) + "\nsignature").encode()
-        for mode in ("tap", "publish"):
-            event = "push" if mode == "publish" else "workflow_dispatch"
-            env = dict(GITHUB_RUN_ATTEMPT="1", GITHUB_EVENT_NAME=event,
-                       GITHUB_REF=ref, GITHUB_SHA=head, GITHUB_REPOSITORY=accept.REPO)
-            for fault in ("moved", "signer", "expired", "valid"):
-                live = "other" if fault == "moved" else "oid"
-                replies = [b"oid", f"{live} {ref}".encode(), obj, b"dockhand 1.0.0"]
-                with patch.dict(accept.os.environ, env), patch.object(accept, "run", side_effect=replies), \
-                     patch.object(accept, "verify", side_effect=ValueError if fault == "signer" else None), \
-                     patch.object(accept.time, "time", return_value=2800 if fault == "expired" else 101), \
-                     patch.object(accept, "download", return_value=b"test"):
-                    if fault == "valid":
-                        accept.consume(mode, tag, head, Mock())
-                    else:
-                        with self.assertRaises(ValueError):
-                            accept.consume(mode, tag, head, Mock())
-
     def test_cleanup_discards_only_the_reserved_workspace(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

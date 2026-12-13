@@ -1,6 +1,6 @@
 # Check stand-ins at landing and compare them on the host
 
-On 2026-12-12 Felix asked “这个项目用了 true fit 里面的功能了吗” and answered “都按照你的建议来吧”. Run contracts and promises on landing, compare the main branch nightly on an authorized Mac and repeat the full workflow before release. Capture a real discrepancy as a case before fixing it.
+Run contracts and promises on landing. Compare master nightly on an authorized Mac. ADR 0023 supersedes the earlier requirement to repeat this before release. Capture a real discrepancy as a case before fixing it.
 
 ## Landing
 
@@ -20,6 +20,10 @@ Retest `truefit contract --real lsof` for `regression-one-loopback-listener` on 
 
 Retest `truefit contract --real lsof` for `regression-one-system-backend` on macOS 27.2.1 — not run. Neither backend was visible. See ADR 0006.
 
-## Release
+Retest `truefit contract --real trial-ssh` for `regression-empty-stdout` on OpenSSH 10.5p1 — not run. A missing runner yielded empty stdout. Set DOCKHAND_TEST_SSH to an authorized disposable shell alias to compare empty output without running a trial.
 
-Run `./scripts/fast`, then `uv run --no-project --offline --python 3.13 truefit contract --real` in disposable copies on authorized hosts. Keep versioned differences for review. Avoid daily date commits. Use the registry's needs for GUI, Linux and test cloud reads. Run the relay lab in ADR 0013. Check access and account changes separately under ADR 0010 and ADR 0015 on disposable systems. A read does not verify writes or permissions.
+Retest `truefit contract --real trial-ssh` for `regression-remote-exit` on OpenSSH 10.5p1 — not run. A remote exit of 19 previously appeared as zero. Compare the projected exit and output on that transport before trusting its status.
+
+## Independent retests
+
+Run `uv run --no-project --offline --python 3.13 truefit contract --real` in disposable copies on authorized hosts. Keep versioned differences for review. Avoid daily date commits. Use the registry's needs for GUI, Linux and test cloud reads. Run the relay lab in ADR 0013. Check access and account changes separately under ADR 0010 and ADR 0015 on disposable systems. A read does not verify writes or permissions.

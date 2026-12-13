@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Independent trial transport for the offline rehearsal and SSH contract."""
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+
+home = Path.home()
+args = sys.argv[1:]
+failure = os.getenv("FAULT")
+
+
+def record(event):
+    with (home / "calls").open("a") as log:
+        print(event, file=log)
+
+
+def send(**row):
+    print(json.dumps(row), flush=True)
+
+
+if args[-1] in ("exit 0", "exit 19"):
+    sys.exit(19 if os.getenv("TRUEFIT_FAULT") == "remote-exit" else 0)
+
+role = args[-2].split("-")[0]
+print("private-sentinel", file=sys.stderr)
+if failure == "unreachable":
+    sys.exit(255)
+if failure == "empty":
+    sys.exit(0)
+if failure == "invalid":
+    print("candidate inspect private-sentinel")
+    sys.exit(0)
+if failure == "bad-hello":
+    send(role=role, challenge="private-sentinel")
+    sys.exit(0)
+if failure == "missing" and role == "destination":
+    sys.exit(127)
+if failure == "probe":
+    print("0.1.1", hashlib.sha256(sys.stdin.buffer.read()).hexdigest(), "verified")
+    print("directory readable, GUI False system Rex False")
+    print("unprivileged add preview exit 18")
+    for _ in range(2):
+        print("candidate inspect socket verified PID matches True sessions 1")
+    print("private foreground restart and cleanup passed, managed acceptance NOT RUN")
+    sys.exit(0)
+assert args[-1] == "/usr/local/libexec/dockhand-trial"
+
+stream = sys.stdin.buffer
+if role == "source" and (home / "recover").exists():
+    send(recovery="destination")
+    assert stream.readline() == b"reconciled\n"
+    (home / "recover").unlink()
+send(role=role, challenge="a"*64)
+line = stream.readline().rstrip(b"\n")
+request = json.loads(line)
+signature = home / (role + ".sig")
+signature.write_bytes(base64.b64decode(stream.readline()))
+subprocess.run(["ssh-keygen", "-Y", "verify", "-n", "dockhand-trial", "-I", "cut",
+                "-f", home / "allowed", "-s", signature], input=line, check=True,
+               stdout=subprocess.DEVNULL)
+data = stream.read(request.pop("size"))
+request.pop("role")
+request.pop("challenge")
+assert request["sha256"] == hashlib.sha256(data).hexdigest()
+if failure == "digest":
+    request["sha256"] = "0"*64
+if failure == "old":
+    request["tag"] = "v0.0.9"
+send(**request)
+
+
+def event(name, **extra):
+    if failure == "bad-event" and name == "suspend":
+        send(step=name, run=request["run"], failed="private-sentinel")
+        sys.exit(1)
+    if failure == name:
+        if name == "withdraw":
+            (home / "recover").touch()
+        sys.exit(1)
+    if failure == "skip" and name == "resume":
+        return
+    record(name + " " + request["run"])
+    send(step=name, run=request["run"] if failure != "replay" else "old", **extra)
+
+
+if role == "source":
+    if stream.readline() != b"start\n":
+        sys.exit(1)
+    if failure == "timeout":
+        os.kill(os.getppid(), signal.SIGALRM)
+        sys.exit(1)
+    for name in ["account", "suspend", "resume", "restart", "repair"]:
+        event(name)
+    event("export", archive="YWJj", digest=hashlib.sha256(b"abc").hexdigest(),
+          identity="1"*64, snapshot="2"*64)
+    assert stream.readline() == b"handoff\n"
+    send(handoff=request["run"])
+    assert stream.readline() == b"return\n"
+    event("return")
+    assert stream.readline() == b"finish\n"
+else:
+    assert json.loads(stream.readline())["archive"] == "YWJj"
+    event("import")
+    event("switch")
+    assert stream.readline() == b"withdraw\n"
+    event("withdraw")
+event(role+"-clean")
+if failure == "exit":
+    sys.exit(1)
+if failure == "trailing":
+    print("private-sentinel")
