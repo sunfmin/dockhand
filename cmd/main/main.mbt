@@ -732,11 +732,11 @@ async fn main {
   match manual.parse(argv, env=@env.get_env_vars()) {
     Answer(text) => @output.markdown(text)
     Refused(why) => finish(@core.Answer::usage(why))
-    Run(Ls, args) => finish(carry(Inventory(host=None), args))
+    Run(Ls, args) => dispatch(Inventory(host=None), args)
     Run(Inspect, args) =>
       match (given(args, "host"), given(args, "incident")) {
-        (Some(host), None) => finish(carry(Inventory(host=Some(host)), args))
-        (None, Some(id)) => finish(carry(Incidents(id=Some(id)), args))
+        (Some(host), None) => dispatch(Inventory(host=Some(host)), args)
+        (None, Some(id)) => dispatch(Incidents(id=Some(id)), args)
         _ =>
           finish(
             @core.Answer::usage("Use inspect HOST or inspect --incident ID."),
@@ -751,141 +751,125 @@ async fn main {
             Ok(data) => Some(data.stringify())
           }
       }
-      finish(
-        carry(
-          RelayHost({
-            verb: value(args, "verb"),
-            site: {
-              provider: value(args, "provider"),
-              public_ip: value(args, "public"),
-              peer: value(args, "peer"),
-              region: value(args, "region"),
-              instance: value(args, "instance"),
-            },
-            port: value(args, "port"),
-            source: value(args, "source"),
-            evidence,
-            confirm: given(args, "confirm"),
-            dry_run: flag(args, "dry-run"),
-          }),
-          args,
-        ),
+      dispatch(
+        RelayHost({
+          verb: value(args, "verb"),
+          site: {
+            provider: value(args, "provider"),
+            public_ip: value(args, "public"),
+            peer: value(args, "peer"),
+            region: value(args, "region"),
+            instance: value(args, "instance"),
+          },
+          port: value(args, "port"),
+          source: value(args, "source"),
+          evidence,
+          confirm: given(args, "confirm"),
+          dry_run: flag(args, "dry-run"),
+        }),
+        args,
       )
     }
     Run(Relay, args) =>
-      finish(
-        carry(
-          Relay(
-            verb=value(args, "verb"),
-            route={
-              id: value(args, "id"),
-              public_ip: value(args, "public"),
-              bind: value(args, "bind"),
-              to: value(args, "to"),
-              system: value(args, "system"),
-              node: value(args, "node"),
-              reporter: value(args, "reporter"),
-              access: value(args, "access"),
-              pin: value(args, "pin"),
-            },
-            confirm=given(args, "confirm"),
-            dry_run=flag(args, "dry-run"),
-          ),
-          args,
+      dispatch(
+        Relay(
+          verb=value(args, "verb"),
+          route={
+            id: value(args, "id"),
+            public_ip: value(args, "public"),
+            bind: value(args, "bind"),
+            to: value(args, "to"),
+            system: value(args, "system"),
+            node: value(args, "node"),
+            reporter: value(args, "reporter"),
+            access: value(args, "access"),
+            pin: value(args, "pin"),
+          },
+          confirm=given(args, "confirm"),
+          dry_run=flag(args, "dry-run"),
         ),
+        args,
       )
-    Run(Incidents, args) => finish(carry(Incidents(id=None), args))
+    Run(Incidents, args) => dispatch(Incidents(id=None), args)
     Run(Mac, args) =>
-      finish(
-        carry(
-          Mac(
-            verb=value(args, "verb"),
-            name=given(args, "name"),
-            confirm=given(args, "confirm"),
-            dry_run=flag(args, "dry-run"),
-          ),
-          args,
+      dispatch(
+        Mac(
+          verb=value(args, "verb"),
+          name=given(args, "name"),
+          confirm=given(args, "confirm"),
+          dry_run=flag(args, "dry-run"),
         ),
+        args,
       )
     Run(Mapping, args) =>
-      finish(
-        carry(
-          Mapping(
-            verb=value(args, "verb"),
-            node=value(args, "node"),
-            port=given(args, "port"),
-            psid=given(args, "psid"),
-            confirm=given(args, "confirm"),
-            dry_run=flag(args, "dry-run"),
-          ),
-          args,
+      dispatch(
+        Mapping(
+          verb=value(args, "verb"),
+          node=value(args, "node"),
+          port=given(args, "port"),
+          psid=given(args, "psid"),
+          confirm=given(args, "confirm"),
+          dry_run=flag(args, "dry-run"),
         ),
+        args,
       )
     Run(Proxy, _) => @output.markdown(manual.command_help("proxy"))
     Run(Dev, args) => {
       fn amount(key : String) {
         given(args, key).map(t => whole(t).unwrap_or(-1)).unwrap_or(0)
       }
-      finish(
-        carry(
-          Dev({
-            verb: value(args, "verb"),
-            name: value(args, "name"),
-            templates: args.values.get("template").unwrap_or([]),
-            pins: args.values.get("pin").unwrap_or([]),
-            url: value(args, "url"),
-            sha256: value(args, "sha256"),
-            bytes: amount("bytes"),
-            cents: amount("cents"),
-            download: amount("download"),
-            proxy: flag(args, "proxy"),
-            dry_run: flag(args, "dry-run"),
-            confirm: given(args, "confirm"),
-          }),
-          args,
-        ),
+      dispatch(
+        Dev({
+          verb: value(args, "verb"),
+          name: value(args, "name"),
+          templates: args.values.get("template").unwrap_or([]),
+          pins: args.values.get("pin").unwrap_or([]),
+          url: value(args, "url"),
+          sha256: value(args, "sha256"),
+          bytes: amount("bytes"),
+          cents: amount("cents"),
+          download: amount("download"),
+          proxy: flag(args, "proxy"),
+          dry_run: flag(args, "dry-run"),
+          confirm: given(args, "confirm"),
+        }),
+        args,
       )
     }
     Run(Migrate, args) =>
-      finish(
-        carry(
-          Migrate({
-            verb: value(args, "verb"),
-            name: value(args, "name"),
-            batch: value(args, "batch"),
-            sha256: value(args, "sha256"),
-            port_base: given(args, "port-base").map(t => whole(t).unwrap_or(0)),
-            dry_run: flag(args, "dry-run"),
-            confirm: given(args, "confirm"),
-          }),
-          args,
-        ),
+      dispatch(
+        Migrate({
+          verb: value(args, "verb"),
+          name: value(args, "name"),
+          batch: value(args, "batch"),
+          sha256: value(args, "sha256"),
+          port_base: given(args, "port-base").map(t => whole(t).unwrap_or(0)),
+          dry_run: flag(args, "dry-run"),
+          confirm: given(args, "confirm"),
+        }),
+        args,
       )
     Run(User, args) =>
-      finish(
-        carry(
-          Account({
-            verb: value(args, "verb"),
-            name: value(args, "name"),
-            port_base: given(args, "port-base").map(t => whole(t).unwrap_or(0)),
-            keep_home: flag(args, "keep-home"),
-            dry_run: flag(args, "dry-run"),
-            confirm: given(args, "confirm"),
-          }),
-          args,
-        ),
+      dispatch(
+        Account({
+          verb: value(args, "verb"),
+          name: value(args, "name"),
+          port_base: given(args, "port-base").map(t => whole(t).unwrap_or(0)),
+          keep_home: flag(args, "keep-home"),
+          dry_run: flag(args, "dry-run"),
+          confirm: given(args, "confirm"),
+        }),
+        args,
       )
     Run(Rex, args) =>
-      finish(
-        carry(
-          Rex(
-            verb=value(args, "verb"),
-            force=flag(args, "force"),
-            confirm=given(args, "confirm"),
-            dry_run=flag(args, "dry-run"),
-          ),
-          args,
+      dispatch(
+        Rex(
+          verb=value(args, "verb"),
+          force=flag(args, "force"),
+          confirm=given(args, "confirm"),
+          dry_run=flag(args, "dry-run"),
         ),
+        args,
       )
     Run(Service, args) if value(args, "verb") == "run" &&
       value(args, "server") != "" =>
@@ -893,41 +877,37 @@ async fn main {
         @core.Answer::usage("The service runner is local. Remove --server."),
       )
     Run(Service, args) =>
-      finish(
-        carry(
-          Service(
-            verb=value(args, "verb"),
-            id=given(args, "id"),
-            confirm=given(args, "confirm"),
-            dry_run=flag(args, "dry-run"),
-          ),
-          args,
+      dispatch(
+        Service(
+          verb=value(args, "verb"),
+          id=given(args, "id"),
+          confirm=given(args, "confirm"),
+          dry_run=flag(args, "dry-run"),
         ),
+        args,
       )
     Run(Environment, args) =>
-      finish(carry(Environment(user=value(args, "user")), args))
+      dispatch(Environment(user=value(args, "user")), args)
     Run(Enroll | Unenroll as action, args) => {
       let duties = value(args, "duties")
       if action is Enroll && duties == "" {
         return finish(@core.Answer::usage("Specify --duties for enroll."))
       }
-      finish(
-        carry(
-          Manage({
-            host: value(args, "host"),
-            duties,
-            reason: value(args, "reason"),
-            revision: given(args, "if-revision"),
-            confirm: given(args, "confirm"),
-            dry_run: flag(args, "dry-run"),
-          }),
-          args,
-        ),
+      dispatch(
+        Manage({
+          host: value(args, "host"),
+          duties,
+          reason: value(args, "reason"),
+          revision: given(args, "if-revision"),
+          confirm: given(args, "confirm"),
+          dry_run: flag(args, "dry-run"),
+        }),
+        args,
       )
     }
-    Run(Legacy, args) => finish(carry(Legacy, args))
-    Run(Report, args) => finish(carry(Report, args))
-    Run(Doctor, args) => finish(carry(Doctor, args))
+    Run(Legacy, args) => dispatch(Legacy, args)
+    Run(Report, args) => dispatch(Report, args)
+    Run(Doctor, args) => dispatch(Doctor, args)
     Run(Network, args) => {
       let target = value(args, "target")
       let verb = value(args, "verb")
@@ -988,7 +968,7 @@ async fn main {
             }),
           )
       }
-      finish(carry(request, args))
+      dispatch(request, args)
     }
     Run(Changes, args) => {
       let since = given(args, "since")
@@ -997,46 +977,38 @@ async fn main {
       guard whole(value(args, "limit")) is Some(limit) else {
         return finish(@core.Answer::usage("Use a positive --limit."))
       }
-      stream(Changes(since~, follow~, change_kind~, limit~), args)
+      dispatch(Changes(since~, follow~, change_kind~, limit~), args)
     }
-    Run(Db, args) => finish(carry(Db(Export), args))
+    Run(Db, args) => dispatch(Db(Export), args)
     Run(Backup, args) =>
-      finish(
-        carry(
-          Backup(host=given(args, "host"), rollback=given(args, "rollback")),
-          args,
-        ),
+      dispatch(
+        Backup(host=given(args, "host"), rollback=given(args, "rollback")),
+        args,
       )
     Run(Verify | Restore as action, args) =>
       match @service.read_input(value(args, "file")) {
         Err(answer) => finish(answer)
         Ok(data) => {
           let archive = data.stringify()
-          finish(
-            carry(
-              if action is Verify {
-                Verify(archive~)
-              } else {
-                Restore(
-                  archive~,
-                  host=value(args, "host"),
-                  confirm=given(args, "confirm"),
-                  dry_run=flag(args, "dry-run"),
-                )
-              },
-              args,
-            ),
+          dispatch(
+            if action is Verify {
+              Verify(archive~)
+            } else {
+              Restore(
+                archive~,
+                host=value(args, "host"),
+                confirm=given(args, "confirm"),
+                dry_run=flag(args, "dry-run"),
+              )
+            },
+            args,
           )
         }
       }
     Run(Request, args) =>
       match @service.read_request(value(args, "file")) {
         Err(answer) => finish(answer)
-        Ok(request) =>
-          match request {
-            Job(_) | Changes(..) => stream(request, args)
-            _ => finish(carry(request, args))
-          }
+        Ok(request) => dispatch(request, args)
       }
     Run(Preflight, args) => preflight(args)
     Run(Job, args) => job(args)
@@ -1107,11 +1079,13 @@ async fn serve(manual : @help.Help[Command], args : @argparse.Matches) -> Unit {
 }
 
 ///|
-/// Runs the stream command `request`: in this process, on stdin and stdout,
-/// or on the server `--server` names, stdin sent as it is read,
-/// each event printed as it happens, then its answer; exits with the
-/// answer's code.
-async fn stream(request : @core.Request, args : @argparse.Matches) -> Unit {
+/// Dispatch a decoded request from arguments or JSON. Print its answer
+/// once and exit with its code. Job and change streams write the answer
+/// themselves after their events, locally and through --server.
+async fn dispatch(request : @core.Request, args : @argparse.Matches) -> Unit {
+  guard request is (Job(_) | Changes(..)) else {
+    return finish(carry(request, args))
+  }
   let answer = match value(args, "server") {
     "" =>
       @stream.here((_, events) => {
@@ -1148,7 +1122,7 @@ async fn preflight(args : @argparse.Matches) -> Unit {
       ),
       args,
     ) {
-    Queued(job~, ..) if wait => stream(Job(Wait(id=job, timeout~)), args)
+    Queued(job~, ..) if wait => dispatch(Job(Wait(id=job, timeout~)), args)
     answer => finish(answer)
   }
 }
@@ -1194,7 +1168,7 @@ async fn job(args : @argparse.Matches) -> Unit {
     "cancel" => Cancel(id~, confirm~, dry_run~)
     _ => Resume(id~, confirm~, dry_run~)
   }
-  stream(Job(verb), args)
+  dispatch(Job(verb), args)
 }
 
 ///|
@@ -1279,7 +1253,7 @@ async fn operator(args : @argparse.Matches) -> Unit {
         dry_run=flag(args, "dry-run"),
       )
   }
-  finish(carry(Operator(verb), args))
+  dispatch(Operator(verb), args)
 }
 
 ///|
