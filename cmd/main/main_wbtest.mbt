@@ -1,6 +1,18 @@
 ///|
-/// The binary built for native: the path of its executable.
+/// Share only the executable path within this test process. A new run
+/// asks moon to build again, including when testing a mutant.
+let built_path : Ref[String?] = Ref(None)
+
+///|
+let build_lock : @async.Mutex = @async.Mutex()
+
+///|
 async fn binary() -> String {
+  build_lock.acquire()
+  defer build_lock.release()
+  if built_path.val is Some(path) {
+    return path
+  }
   let built = @process.run(
     "moon",
     ["build", "--target", "native", "cmd/main"],
@@ -21,6 +33,7 @@ async fn binary() -> String {
   guard path.next() is Some(path) else {
     fail("`moon build` named no main.exe: \{built.stdout_text()}")
   }
+  built_path.val = Some(path)
   path
 }
 

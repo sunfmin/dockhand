@@ -8,6 +8,8 @@ Dockhand helps an operator check a development host or relay. It distinguishes w
 
 **Serving machine** — The **machine** that receives an operator’s request and owns the management decisions it affects.
 
+**Request** — A command decoded from arguments or versioned JSON. The CLI dispatches the same request locally or to the **serving machine**. Job and change requests can stream events before the final answer, which determines the exit code.
+
 **Preflight** — A recorded check that the **serving machine** can start the programs it needs for network diagnostics and credential access. A repeat request with the same key refers to the same check.
 
 **Node** — A Tailscale identity within one tailnet. Its display name and addresses may change.

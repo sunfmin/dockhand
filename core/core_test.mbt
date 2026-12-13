@@ -18,6 +18,30 @@ test "a request is its command under `command`" {
 }
 
 ///|
+test "legacy proxy handoff starts with holder inspection and keeps rollback available" {
+  guard @core.replacements("test") is Array(rows) else { fail("no checklist") }
+  let proxy = rows.filter(row => {
+    row is { "source": "mac-host/scripts/mihomo.sh", .. }
+  })
+  guard proxy
+    is [
+      {
+        "command": "proxy legacy",
+        "requires": String(review),
+        "rollback": String(undo),
+        "acceptance": "pending",
+        "retire": False,
+        ..
+      },
+    ] else {
+    fail("expected one pending proxy handoff")
+  }
+  assert_true(review.contains("proxy takeover --dry-run"))
+  assert_true(undo.contains("proxy rollback"))
+  assert_true(undo.contains("proxy recover"))
+}
+
+///|
 test "an answer is its fields alone, and reads back" {
   let found = @core.Answer::Doctor(findings=[{ finding: "f", fix: "x", }])
   assert_eq(

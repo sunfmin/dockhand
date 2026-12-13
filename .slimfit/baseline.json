@@ -1,17 +1,35 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 19195,
-      "test_lines": 9527,
-      "tests": 232,
+      "prod_lines": 19170,
+      "test_lines": 9573,
+      "tests": 233,
       "failures": 0,
       "test_seconds": 3.076,
-      "covered_lines": 2681,
+      "covered_lines": 2725,
       "uncovered_lines": 195
     }
   },
   "loosened": [],
   "kept": [],
+  "kept_files": [
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "prod_lines": 1011,
+      "commits_90d": 25,
+      "commits_total": 25,
+      "reason": "handle gives local and authenticated HTTP callers the same Request to Answer interface. It checks the caller and input before opening a store, retries only the open, and audits refusals and plans. Splitting by transport would duplicate those rules. The CLI suite compares both transports and the peer fixture supplies socket evidence at the internal authentication seam."
+    },
+    {
+      "suite": "moonbit",
+      "file": "core/json.mbt",
+      "prod_lines": 799,
+      "commits_90d": 25,
+      "commits_total": 25,
+      "reason": "request and the JSON traits share one versioned format for saved jobs, files and HTTP. Checking supplied fields against the encoder rejects unknown keys and lossy values without a second field list. Per-command codecs would scatter that rule and the precedence of untagged answers. Round trips and malformed input tests exercise the public interface."
+    }
+  ],
   "kept_spans": [
     {
       "suite": "moonbit",
@@ -44,6 +62,38 @@
       "end": 646,
       "hash": "84a7740b6c957ef2",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt “every command in the manual has its path, served, with no list of its own” (help api lists served paths and excludes proxy)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/relay.mbt",
+      "start": 11,
+      "end": 464,
+      "hash": "8ca41b5aca62e82a",
+      "reason": "run through the built program by tests/relay-linux (setup, failure_and_recovery and after_boot check reviewed deploys, reporter authorization, live forwarding, DERP, rollback and sync) and cmd/main/relay_wbtest.mbt “relay inventory starts in observation on both transports”"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 468,
+      "end": 993,
+      "hash": "137267cf991263de",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt “operator issue shows its token once and list never…” and “an irreversible command without --confirm…” (listing and reviewed revocation), “preflight preview, retry and follow preserve a single intent and job” (export cursor, job and events), “cancel a queued check once and refuse its wait”, “a killed runner resumes after its last checkpoint” and “all served commands authenticate and enforce roles on decoded requests”"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/rex.mbt",
+      "start": 13,
+      "end": 349,
+      "hash": "2861b04e2c8553d9",
+      "reason": "run through the built program by cmd/main/rex_wbtest.mbt “Rex inspection binds the socket and ignores an unrelated namesake”, “Rex protects live work and binds a forced restart to one reviewed instance”, “Rex rolls back a failed upgrade and leaves a socket winner untouched” and “Rex verifies the staged copy before publishing and the rollback pin before stopping”"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/migrate.mbt",
+      "start": 3,
+      "end": 353,
+      "hash": "158c32727cddc717",
+      "reason": "run through the built program by cmd/main/migrate_wbtest.mbt “migration binds a new identity and accepts only a verified login and private Rex before switching”, “migration refuses links sockets secrets and stale snapshots without exporting” and “a corrupt or conflicting move is refused and an interrupted import resumes without overwrites”"
     }
   ],
   "kept_mutants": [
@@ -62,8 +112,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 4012,
-      "test_seconds": 143.617
+      "uncovered_lines": 3956,
+      "test_seconds": 129.062
     }
   }
 }
