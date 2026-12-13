@@ -11,9 +11,7 @@
 # upgrade`s the formula.
 #
 #   release.sh build <vX.Y.Z[-pre]> <outdir>
-#                             install the moon .moon-version pins when
-#                             $HOME/.moon/bin has none (the tap's runner has
-#                             none) and update its registry index, build
+#                             use the gate's MoonBit toolchain to build
 #                             cmd/main for native with the tag's version
 #                             stamped (RELEASE_VERSION, read by
 #                             scripts/version.sh; moon.mod is not edited),
@@ -54,11 +52,7 @@
 #                             Neither step makes a tag origin lacks
 #                             (--verify-tag). What release.yml's publish job
 #                             runs
-#   release.sh moon           install the moon .moon-version pins, as build
-#                             does, on this host: macOS arm64, Linux or
-#                             Windows (Git Bash, through moon's PowerShell
-#                             installer); what a CI runner runs before the
-#                             tests (tide-cli's ADR 0018)
+#   release.sh moon           resolve and print the gate's toolchain
 #   release.sh dry [<outdir>] what the gate runs: build at the development form
 #                             X.Y.Z+<commits>.g<commit>[.dirty] (X.Y.Z+0.dirty
 #                             before the first commit) into <outdir>
@@ -67,8 +61,6 @@
 #                             check the formula, publish nothing
 set -eu
 cd "$(dirname "$0")/.."
-PATH="$HOME/.moon/bin:$PATH"
-export PATH
 
 NAME=$(sed -n 's/^name = "\(.*\)"$/\1/p' moon.mod)
 NAME=${NAME##*/}
@@ -78,11 +70,6 @@ SLUG=sunfmin/dockhand
 URL=https://github.com/$SLUG
 TAP=sunfmin/homebrew-tap
 export GH_HOST=github.com
-# The installer at cli.moonbitlang.com names a toolchain by moonc's version;
-# .moon-version holds moon's. build checks the one it installs says what
-# .moon-version holds, and dry checks the moonc here is this one, so the two
-# cannot drift apart unseen.
-MOONC=1.0.0-rc2+ca74ebe6d
 # The binary's version, written by cmd/main's pre-build. moon runs it again
 # only when the stamp is missing (its input is moon.mod), so build removes a
 # stamp that is not the one this build wants, and a release's build removes
@@ -152,43 +139,10 @@ consumer() {
     fi
 }
 
-# moon_installed: the moon .moon-version pins, at $HOME/.moon/bin, installed
-# there when it has none. A fresh install's registry index predates modules
-# moon.mod may name, so it is brought up to date (`moon update`) at once; a
-# moon already here keeps the index it has, which the gate's builds use.
-moon_installed() {
-    want=$(cat .moon-version)
-    if ! command -v moon >/dev/null 2>&1; then
-        echo "release: no moon at $HOME/.moon/bin, installing moonc $MOONC" >&2
-        moon_home=$HOME/.moon
-        installer=$(mktemp -d)
-        case $(uname -s) in
-        MINGW* | MSYS*)
-            curl -fsSL https://cli.moonbitlang.com/install/powershell.ps1 -o "$installer/install.ps1"
-            MOONBIT_INSTALL_VERSION=$MOONC MOON_HOME=$(cygpath -w "$moon_home") \
-                powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$installer/install.ps1")" >&2
-            ;;
-        *)
-            curl -fsSL https://cli.moonbitlang.com/install/unix.sh -o "$installer/install.sh"
-            # A HOME of its own: the installer appends to the shell's rc files.
-            HOME=$installer MOON_HOME=$moon_home bash "$installer/install.sh" "$MOONC" >&2
-            ;;
-        esac
-        rm -rf "$installer"
-        moon update >&2
-    fi
-    have=$(moon version)
-    [ "$have" = "$want" ] || {
-        echo "release: moon is '$have', .moon-version pins '$want'" >&2
-        exit 1
-    }
-}
-
 # binary <release or empty> <outdir>: the binary in <outdir>, `<name>`, or
 # `<name>.exe` on Windows; answers (in $version) the version it says, and (in
 # $bin) its path. An empty release builds the development form.
 binary() {
-    moon_installed
     if [ -n "$1" ]; then export RELEASE_VERSION="$1"; else unset RELEASE_VERSION; fi
     rm -rf "$2"
     mkdir -p "$2"
@@ -390,6 +344,14 @@ never_started() {
     [ -n "$1" ] && ! echo "$1" | grep -qv ' 0 0$'
 }
 
+# The gate exports its verified pair. Publication alone needs no compiler.
+case "${1:-}" in
+build|binary|cut|moon|dry)
+    . scripts/moon-path
+    echo "release: $TIDE_CLI_MOON, moonc $TIDE_CLI_MOONC" >&2
+    ;;
+esac
+
 case "${1:-}" in
 build)
     [ $# -eq 3 ] || usage
@@ -432,8 +394,6 @@ publish)
     ;;
 moon)
     [ $# -eq 1 ] || usage
-    moon_installed
-    echo "release: $(moon version)"
     exit 0
     ;;
 dry)
@@ -441,11 +401,6 @@ dry)
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     out=${2:-$tmp/dist}
-    have=$(moonc -v | cut -d' ' -f1)
-    [ "$have" = "v$MOONC" ] || {
-        echo "release: moonc here is '$have'; MOONC in packaging/release.sh names 'v$MOONC'" >&2
-        exit 1
-    }
     build "" "$out"
     # +0.dirty: a repository with no commit yet, as `tide-cli new` leaves it.
     printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\+([0-9]+\.g[0-9a-f]+(\.dirty)?|0\.dirty)$' || {
@@ -473,7 +428,6 @@ trap finish EXIT
 head=$(git rev-parse HEAD)
 [ "${FACTORIUM_VERSION:-}" = "$tag" ] || refuse "wrong Factorium version"
 promoted
-moon_installed
 moon test --target native
 build "${tag#v}" "$tmp/dist"
 before=$(latest_run "$tag")

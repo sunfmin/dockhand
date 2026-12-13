@@ -31,7 +31,7 @@ Jobs need `/bin/sh` and `getconf` on PATH. SQLite is bundled. See the [agent ski
 
 ## Develop
 
-Use the pinned MoonBit toolchain. Run `. scripts/moon-path && moon build --target native --release cmd/main` and `./scripts/fast` with Python 3.11+. Factorium releases offline-tested `master` automatically. For independent Mac trials see ADR 0023 and for real comparisons ADR 0024. Read `tide-cli help all` before CLI or runtime changes.
+Use MoonBit’s default channel. Run `. scripts/moon-path && moon build --target native --release cmd/main` and `./scripts/fast` with Python 3.11+. Factorium releases offline-tested `master` automatically. For independent Mac trials see ADR 0023 and for real comparisons ADR 0024. Read `tide-cli help all` before CLI or runtime changes.
 
 ## Local scheduler
 

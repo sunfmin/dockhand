@@ -1,5 +1,10 @@
 """Exercise release decisions with no signing, host calls or account access."""
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+import os
 from pathlib import Path
+import runpy
+import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -11,6 +16,44 @@ import trial
 
 
 class ReleasePromises(unittest.TestCase):
+    def test_gate_requires_current_passing_tests(self):
+        script = Path(__file__).resolve().parents[1] / "scripts/promise-tests"
+        with tempfile.TemporaryDirectory() as tmp:
+            listing = Path(tmp) / ".slimfit/out/moonbit/moon-test.txt"
+            listing.parent.mkdir(parents=True)
+            env = dict(HOME=tmp, PATH=os.environ["PATH"], DOCKHAND_GATE=tmp)
+
+            def refused(reason):
+                result = subprocess.run([script], cwd=tmp, env=env, capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertIn(reason, result.stderr)
+                self.assertNotIn("private-sentinel", result.stderr)
+
+            passed = '[dockhand] test sample.mbt:1 ("one") ok\n'
+            listing.write_text(passed + "Total tests: 1, passed: 1, failed: 0.\n")
+            os.utime(listing, (1, 1))
+            refused("slimfit did not write")
+            for log in ("", passed, passed + "Total tests: 2, passed: 1, failed: 1.\nprivate-sentinel"):
+                listing.write_text(log)
+                refused("inconsistent moon test summary")
+
+        # A late failure can leave a plausible list on stdout and sensitive
+        # assertions on either stream. Preserve the child code and both locations.
+        result = subprocess.CompletedProcess(
+            ["moon"], 27, passed + '[dockhand] test service/proxy_wbtest.mbt:2 ("one") failed: private-sentinel',
+            '  File "/private-sentinel/tests/proxy-lab", line 298\nAssertionError: private-sentinel')
+        with patch.dict(os.environ, {"PATH": os.environ["PATH"], "HOME": "/"}, clear=True), \
+             patch("subprocess.run", return_value=result), \
+             redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err, \
+             self.assertRaises(SystemExit) as failure:
+            runpy.run_path(str(script))
+        self.assertEqual(failure.exception.code, 27)
+        self.assertEqual(out.getvalue(), "")
+        for detail in ("service/proxy_wbtest.mbt:2", "tests/proxy-lab:298", "AssertionError", "exited 27"):
+            self.assertIn(detail, err.getvalue())
+        self.assertNotIn("private-sentinel", err.getvalue())
+
     def test_cleanup_discards_only_the_reserved_workspace(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

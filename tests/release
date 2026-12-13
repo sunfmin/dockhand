@@ -16,16 +16,18 @@ with tempfile.TemporaryDirectory() as tmp:
     tools = home / ".moon/bin"
     tools.mkdir(parents=True)
     forbidden = ("ssh", "ssh-keygen", "curl", "python3", "optokens")
-    for name in (*forbidden, "gh", "git", "moon", "lipo", "strip", "ruby"):
+    for name in (*forbidden, "gh", "git", "moon", "moonc", "lipo", "strip", "ruby"):
         (tools / name).symlink_to(root / "tests/release-peer")
-    for name in ("packaging/release.sh", "scripts/version.sh", "moon.mod", ".moon-version"):
+    for name in ("packaging/release.sh", "scripts/version.sh", "moon.mod", "scripts/moon-path"):
         (home / name).parent.mkdir(exist_ok=True)
         shutil.copy(root / name, home / name)
     candidate = home / "main.exe"
     candidate.write_text('#!/bin/sh\necho "dockhand 0.1.1"\n')
     candidate.chmod(0o755)
     log, live = home / "calls", home / "tag"
-    env = dict(HOME=str(home), PATH=os.environ["PATH"], HEAD=head, TAP_HEAD=tap_head,
+    env = dict(HOME=str(home), PATH=f"{tools}:{os.environ['PATH']}", HEAD=head, TAP_HEAD=tap_head,
+               TIDE_CLI_MOON_HOME=str(tools.parent), TIDE_CLI_MOON="moon fixture",
+               TIDE_CLI_MOONC="moonc fixture",
                FACTORIUM_VERSION=tag, TAG=tag)
     def workflow(slug, event, branch, sha):
         return dict(GITHUB_ACTIONS="true", GITHUB_REPOSITORY=slug, GITHUB_EVENT_NAME=event,

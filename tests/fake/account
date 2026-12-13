@@ -154,7 +154,11 @@ if sys.argv[1]=="receive" and os.path.isfile(os.environ["HOME"]+"/interrupt"):
         original(*args)
     os.link=link
 '
-      exec /usr/bin/env -i HOME="$HOME$target" PATH="$HOME$target/bin:/usr/bin:/bin" "$7" "$8" "$9" "${10}" "${11}" python3 -I -S -c "$script${17}" "${@:18}"
+      # spawn_probe admits only HOME and PATH. Then challenge the real
+      # env -i from as_user even if sudo were to supply its own proxies.
+      [[ -z ${HTTPS_PROXY-}${https_proxy-}${DOCKHAND_OPERATOR_TOKEN-} ]] || exit 1
+      export HTTPS_PROXY=trap https_proxy=trap DOCKHAND_OPERATOR_TOKEN=trap
+      exec "$4" "$5" HOME="$HOME$target" PATH="$HOME$target/bin:/usr/bin:/bin" "$7" "$8" "$9" "${10}" "${11}" python3 -I -S -c "$script${17}" "${@:18}"
     fi
     [[ ${13} == /bin/bash && ${14} == -c ]] || exit 1
     [[ ${18} == '/usr/local/libexec/Rex Server.app/Contents/MacOS/rex' &&

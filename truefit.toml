@@ -4,7 +4,7 @@
 # tool's agents what to do, and promises nothing of the tool.
 [promises]
 sources = ["docs/adr/*.md"]
-# moon test -v prints `[module] test <file>:<line> ("<name>") ok` for each test.
+# List the passing MoonBit suite and run the separate release and trial fixtures.
 tests = "scripts/promise-tests"
 
 [[promise]]
@@ -34,9 +34,6 @@ check = [
   "test overlapping labels count once and failures stay out of latency",
   "test overlapping probe and request views with different bounds count once",
 ]
-
-[contract]
-standins = ["tests/fake/**/*"]
 
 [[standin]]
 name = "tailscale"
@@ -680,6 +677,12 @@ name = "trial-retirement"
 says = "Retire only the new trial identities and discard their isolated state."
 source = "docs/adr/0023-release-acceptance.md:15"
 check = ["test test_trial_retirement_refuses_foreign_identity", "test test_cleanup_discards_only_the_reserved_workspace"]
+
+[[promise]]
+name = "passing-native-suite"
+says = "Use only this gate’s complete passing log."
+source = "docs/adr/0024-real-contracts.md:5"
+check = ["test test_gate_requires_current_passing_tests"]
 
 [[standin]]
 name = "mihomo"

@@ -177,6 +177,7 @@ async test "a personal proxy never falls through to direct and failed downloads 
     )
     @fs.write_text(home + "/proxy.env", "preserve")
     env["HTTPS_PROXY"] = "unrelated"
+    env["https_proxy"] = "http://127.0.0.1:1"
     archive(exe, env, home, "jq", "1.7.1") |> ignore
     let (_, size) = archive(exe, env, home, "node", "22.14.0", network=true)
     let offline = ["apply", "sample", "--template", "web@1", "--proxy"]

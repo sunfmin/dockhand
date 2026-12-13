@@ -2,6 +2,7 @@
 import contextlib, io, json, os, plistlib, runpy, signal, subprocess, sys, tempfile
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 work = Path(sys.argv[1])
 source = (work/'client').read_text()
@@ -288,14 +289,27 @@ exit 37
     pin = 'node@1.0'
     pkg = dict(pin=pin,bytes=10,url='https://example.invalid/node',sha256='a'*64)
     (home/'fail').touch()
-    os.environ.update(PATH=str(home)+'/bin:/usr/bin:/bin',DEV_PORT_BASE=str(port-98))
-    cwd = Path.cwd()
-    sys.argv[1:] = ['apply',str(port),json.dumps([pkg]),json.dumps([pin])]
-    with contextlib.redirect_stdout(io.StringIO()) as out:
-        exec(installer,dict(c))
-    os.chdir(cwd)
-    assert json.loads(out.getvalue())['rows'][0]['step']=='proxy_download'
-    assert (home/'verified-input').exists() and b.cfg['authentication'][0] not in out.getvalue()
+    # Only the installer runs after as_user's env -i. Keep the caller's
+    # environment for the proxy client and restore it even on failure.
+    target = dict(HOME=str(home),USER='alice',LOGNAME='alice',SHELL='/bin/zsh',
+                  PATH=str(home)+'/bin:/usr/bin:/bin',DEV_PORT_BASE=str(port-98),
+                  DEV_PORT_END=str(port+1))
+    def download(mode):
+        args = ['installer',mode,str(port),json.dumps([pkg]),json.dumps([pin])]
+        with patch.dict(os.environ,target,clear=True), patch.object(sys,'argv',args), \
+             contextlib.chdir(home), contextlib.redirect_stdout(io.StringIO()) as out:
+            exec(installer,dict(c))
+        assert json.loads(out.getvalue())['rows'][0]['step']=='proxy_download'
+        assert b.cfg['authentication'][0] not in out.getvalue()
+        assert (home/'verified-input').exists(), mode
+        (home/'verified-input').unlink()
+
+    trap = 'http://127.0.0.1:1'
+    with patch.dict(os.environ,{},clear=True):
+        download('probe')
+    with patch.dict(os.environ,https_proxy=trap,HTTPS_PROXY=trap,DOCKHAND_OPERATOR_TOKEN=sentinel):
+        download('apply')
+        assert os.environ['https_proxy']==trap
     call('stop')
     assert not jobs and not agent.exists()
     spawn('run','git','proxy','a b;*',code=1)

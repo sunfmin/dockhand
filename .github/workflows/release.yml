@@ -37,11 +37,10 @@ jobs:
       - name: Verify the tag push against the promoted commit
         if: github.event_name == 'push'
         run: packaging/release.sh verify "$TAG"
-      - name: Build with the pinned MoonBit toolchain
+      - name: Build with the gate’s MoonBit toolchain
         run: |
           tag=$TAG
           [ -n "$tag" ] || tag=v$(sed -n 's/^version = "\(.*\)"$/\1/p' moon.mod)-check
-          packaging/release.sh moon
           packaging/release.sh binary "$tag" bin
           echo "VERSION=${tag#v}" >>"$GITHUB_ENV"
       - name: Package and test the installed binary
