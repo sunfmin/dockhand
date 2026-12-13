@@ -1,7 +1,14 @@
 ///|
+/// The peer fixture hides all tools except its own tailscale. The proxy
+/// lab starts Python in this same async test process.
+let test_path_lock : @async.Mutex = @async.Mutex()
+
+///|
 async test "a remote request needs the pinned socket peer and its own live bearer" {
   let dir = @fs.tmpdir(prefix="peer-")
   defer @fs.remove(dir, recursive=true)
+  test_path_lock.acquire()
+  defer test_path_lock.release()
   let path = @env.get_env_var("PATH").unwrap()
   defer @env.set_env_var("PATH", path)
   let fake = @fs.read_text(
