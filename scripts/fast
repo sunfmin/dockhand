@@ -9,9 +9,9 @@ trap 'rm -f "$DOCKHAND_CASES"; rmdir "$DOCKHAND_GATE"' EXIT
 : > "$DOCKHAND_CASES"
 unset TRUEFIT_FAULT PYTHONOPTIMIZE
 
-# The generated gate calls plain slimfit check. Invalidate its disposable
-# cache and listing together so even an unchanged tree gets a new result.
-rm -f .slimfit/out/measurement.json .slimfit/out/moonbit/moon-test.txt
+# The generated gate calls plain slimfit check. Either cache can replay
+# the last result on an unchanged tree without producing a fresh listing.
+rm -f .slimfit/out/measurement.json .slimfit/out/timed.json .slimfit/out/moonbit/moon-test.txt
 ./gate.sh || {
     status=$?
     scripts/promise-tests --diagnose || :
