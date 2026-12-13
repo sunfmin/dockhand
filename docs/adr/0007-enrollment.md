@@ -14,4 +14,4 @@ External requests require both a credential bound to the peer and agreement betw
 
 A saved plan names the credential as well as the operator. Confirmation compares the affected state under SQLite's write lock. An explicit revision permits a reversible replacement without saving a plan. Irreversible operations require confirmation. Previews roll back. A management change and its audit evidence always commit together.
 
-The audit records fixed reason categories, the object, prior and verified state, and the recovery action. It omits contact details, raw requests and bearer tokens. Recheck with the native tests of `cmd/main` and `service` using the pinned toolchain.
+The audit records fixed reason categories, the object, prior and verified state, and the recovery action. It omits contact details, raw requests and bearer tokens. Recheck with the native tests of `cmd/main` and `service` using the gate’s toolchain.

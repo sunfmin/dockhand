@@ -47,11 +47,12 @@ git)
     esac ;;
 moon)
     case "$1" in
-    version) cat .moon-version ;;
+    version) echo "moon fixture" ;;
     test) [ "$FAULT" != offline ] ;;
     build) [ "$FAULT" != build ]; echo "built native $HOME/main.exe" ;;
     *) exit 2 ;;
     esac ;;
+moonc) [ "$1" = -v ]; echo "moonc fixture" ;;
 lipo)
     if [ "$FAULT" = tamper ]; then echo '# changed' >>"$2"; fi
     if [ "$FAULT" = arch ]; then echo x86_64; else echo arm64; fi ;;
