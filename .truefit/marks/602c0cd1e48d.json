@@ -1,6 +1,0 @@
-{
-  "mark": "not",
-  "sentence": "For a nonpublishing trial on the promoted tip run `packaging/release.sh build \"$tag\" _build/trial` and `python3 packaging/accept.py test \"$tag\" \"$(git rev-parse HEAD)\" _build/trial/dockhand`. With only unprivileged access run `python3 packaging/probe.py _build/trial/dockhand` for private foreground evidence alone.",
-  "source": "docs/adr/0023-release-acceptance.md:19",
-  "why": "These are operator instructions for provisioning the signing key and choosing a replay command according to host access."
-}

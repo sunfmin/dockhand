@@ -1,6 +1,6 @@
 # Check stand-ins at landing and compare them on the host
 
-On 2026-12-12 Felix asked “这个项目用了 true fit 里面的功能了吗” and answered “都按照你的建议来吧”. Run contracts and promises on landing, and compare the main branch nightly on an authorized Mac. The release prerequisite was superseded by the decision in ADR 0023. Capture a real discrepancy as a case before fixing it.
+Run contracts and promises on landing. Compare master nightly on an authorized Mac. ADR 0023 supersedes the earlier requirement to repeat this before release. Capture a real discrepancy as a case before fixing it.
 
 ## Landing
 
@@ -19,6 +19,10 @@ Retest `truefit contract --real account` for `regression-private-rex-missing-fro
 Retest `truefit contract --real lsof` for `regression-one-loopback-listener` on macOS 27.2.1 — agree. Combined exit 1 retained a row. Separate exits were 0 with a row and 1 without.
 
 Retest `truefit contract --real lsof` for `regression-one-system-backend` on macOS 27.2.1 — not run. Neither backend was visible. See ADR 0006.
+
+Retest `truefit contract --real trial-ssh` for `regression-empty-stdout` on OpenSSH 10.5p1 — not run. A missing runner yielded empty stdout. Set DOCKHAND_TEST_SSH to an authorized disposable shell alias to compare empty output without running a trial.
+
+Retest `truefit contract --real trial-ssh` for `regression-remote-exit` on OpenSSH 10.5p1 — not run. A remote exit of 19 previously appeared as zero. Compare the projected exit and output on that transport before trusting its status.
 
 ## Independent retests
 

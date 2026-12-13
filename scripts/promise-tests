@@ -10,4 +10,5 @@ else
 fi | sed -n 's/.*("\(.*\)") ok$/\1/p'
 # Run the isolated release script and trial checks. Each prints names after success.
 tests/release
+tests/trial
 python3 -B tests/release-promises
