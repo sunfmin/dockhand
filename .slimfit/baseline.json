@@ -12,6 +12,16 @@
   },
   "loosened": [],
   "kept": [],
+  "kept_files": [
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "prod_lines": 1011,
+      "commits_90d": 25,
+      "commits_total": 25,
+      "reason": "handle gives local and authenticated HTTP callers the same Request to Answer interface. It checks the caller and input before opening a store, retries only the open, and audits refusals and plans. Splitting by transport would duplicate those rules. The CLI suite compares both transports and the peer fixture supplies socket evidence at the internal authentication seam."
+    }
+  ],
   "kept_spans": [
     {
       "suite": "moonbit",
