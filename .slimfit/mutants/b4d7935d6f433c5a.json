@@ -1,0 +1,22 @@
+{
+  "tree": "6b113efe7f701838af61f9beb42204f6092fa09c+d1fba762150c532c",
+  "picker": "agy:dfbd427c-ff9e-4526-840a-68f65ea55024:default",
+  "author": "codex:20b441f6-193e-5e53-b2bc-0f83114cd21a:default",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "cmd/main/main.mbt:994:16: replace action is Verify with false in main [m-5b11436ba385facc]",
+        "why": "Routes the CLI verify subcommand to Restore with an empty host and no confirm flag; survives unless end-to-end tests invoke verify through main.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "cmd/main/main.mbt:994:16: replace action is Verify with true in main [m-4fb95ead3cad4eaf]",
+        "why": "Routes the CLI restore subcommand to Verify and drops host, confirm, and dry-run arguments; survives unless end-to-end tests invoke restore through main.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 145
+}
