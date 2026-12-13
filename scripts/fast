@@ -1,12 +1,20 @@
 #!/bin/sh
-# Factorium's landing and worker gate. Keep tide-cli's gate.sh generated.
+# Factorium runs this wrapper. gate.sh remains tide-cli's.
 set -eu
 cd "$(dirname "$0")/.."
-DOCKHAND_CASES=$(mktemp)
-export DOCKHAND_CASES
-trap 'rm -f "$DOCKHAND_CASES"' EXIT
+DOCKHAND_GATE=$(mktemp -d)
+DOCKHAND_CASES=$DOCKHAND_GATE/answers
+export DOCKHAND_GATE DOCKHAND_CASES
+trap 'rm -f "$DOCKHAND_CASES"; rmdir "$DOCKHAND_GATE"' EXIT
+: > "$DOCKHAND_CASES"
 unset TRUEFIT_FAULT PYTHONOPTIMIZE
-python3 scripts/check-contracts
-./gate.sh
+
+# The generated gate calls plain slimfit check. Invalidate its disposable
+# cache and listing together so even an unchanged tree gets a new result.
+rm -f .slimfit/out/measurement.json .slimfit/out/moonbit/moon-test.txt
+./gate.sh || {
+    status=$?
+    scripts/promise-tests --diagnose || :
+    exit "$status"
+}
 python3 scripts/check-contracts "$DOCKHAND_CASES"
-DOCKHAND_SLIMFIT_PASSED=1 truefit promise

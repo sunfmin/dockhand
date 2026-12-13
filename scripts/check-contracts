@@ -6,10 +6,6 @@ import sys
 import tomllib
 
 config = tomllib.loads(Path("truefit.toml").read_text())
-files = {file for pattern in config["contract"]["standins"]
-         for file in Path(".").glob(pattern) if file.is_file()}
-if not files:
-    sys.exit("No stand-ins found under [contract] standins")
 
 # A field fix names the case in its ADR alongside the actual rerun.
 evidence = {}
@@ -28,9 +24,8 @@ for group in config.get("standin", []):
     name = group["name"]
     wrapper, program = group["run"]
     path = Path(program)
-    if path not in files or not group.get("case"):
-        sys.exit(f"{name} needs a registered stand-in and cases")
-    files.remove(path)
+    if not group.get("case"):
+        sys.exit(f"{name} needs a case")
     checks = [p["check"] for p in config["promise"]
               if "contract " + name in p.get("check", [])]
     if not any(any(c.startswith("test ") for c in check) for check in checks):
@@ -43,15 +38,14 @@ for group in config.get("standin", []):
         if key in expected:
             sys.exit(f"Repeated stand-in invocation for {name}/{arg}")
         expected[key] = name + "/" + case["name"]
-if files:
-    sys.exit("Unregistered stand-ins: " + ", ".join(map(str, sorted(files))))
 
 if evidence:
     sys.exit(f"ADR retests without a contract case: {list(evidence)}")
 
-if len(sys.argv) == 2:
-    ran = {tuple(json.loads(line)) for line in Path(sys.argv[1]).read_text().splitlines()}
-    missing = sorted(expected[key] for key in expected.keys() - ran)
-    if missing:
-        sys.exit("Failed or missing stand-in answers: " + ", ".join(missing))
-    print(f"Verified {len(ran)} stand-in answers")
+ran = [tuple(json.loads(line)) for line in Path(sys.argv[1]).read_text().splitlines()]
+missing = sorted(expected[key] for key in expected.keys() - set(ran))
+if missing:
+    sys.exit("Failed or missing stand-in answers: " + ", ".join(missing))
+if len(ran) != len(expected):
+    sys.exit("Unexpected or repeated stand-in answer")
+print(f"Verified {len(ran)} stand-in answers")

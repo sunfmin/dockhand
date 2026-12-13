@@ -1,5 +1,7 @@
 """Exercise release decisions with no signing, host calls or account access."""
+import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -11,6 +13,28 @@ import trial
 
 
 class ReleasePromises(unittest.TestCase):
+    def test_gate_requires_current_passing_tests(self):
+        script = Path(__file__).resolve().parents[1] / "scripts/promise-tests"
+        with tempfile.TemporaryDirectory() as tmp:
+            listing = Path(tmp) / ".slimfit/out/moonbit/moon-test.txt"
+            listing.parent.mkdir(parents=True)
+            env = dict(HOME=tmp, PATH=os.environ["PATH"], DOCKHAND_GATE=tmp)
+
+            def refused(reason):
+                result = subprocess.run([script], cwd=tmp, env=env, capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertIn(reason, result.stderr)
+                self.assertNotIn("private-sentinel", result.stderr)
+
+            passed = '[dockhand] test sample.mbt:1 ("one") ok\n'
+            listing.write_text(passed + "Total tests: 1, passed: 1, failed: 0.\n")
+            os.utime(listing, (1, 1))
+            refused("slimfit did not write")
+            for log in ("", passed, passed + "Total tests: 2, passed: 1, failed: 1.\nprivate-sentinel"):
+                listing.write_text(log)
+                refused("inconsistent moon test summary")
+
     def test_cleanup_discards_only_the_reserved_workspace(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

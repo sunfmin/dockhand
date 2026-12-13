@@ -1,14 +1,69 @@
-#!/bin/bash
-# The gate has already passed slimfit check on this tree. Outside that
-# invocation, run the tests afresh and propagate even a late failure.
-set -eo pipefail
-. scripts/moon-path
-if [[ ${DOCKHAND_SLIMFIT_PASSED:-} == 1 ]]; then
-    cat .slimfit/out/moonbit/moon-test.txt
-else
-    moon test --target native -v 2>&1
-fi | sed -n 's/.*("\(.*\)") ok$/\1/p'
-# Run the isolated release script and trial checks. Each prints names after success.
-tests/release
-tests/trial
-python3 -B tests/release-promises
+#!/usr/bin/env python3
+"""List passing tests only. Truefit retains the last 20 stderr lines on failure."""
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+listing = Path(".slimfit/out/moonbit/moon-test.txt")
+
+
+def diagnose(log):
+    # Assertions can include credentials, request bodies and private paths.
+    # Report source locations and error classes only, from either stream.
+    locations = re.findall(r'\b([\w/-]+\.mbt):([0-9]+)(?= \(".*"\) failed|:)'
+                           r'|((?:tests|packaging)/[\w.-]+)", line (\d+)', log)
+    for mbt, row, script, line in dict.fromkeys(locations):
+        path = Path(mbt or script)
+        if not path.is_absolute() and path.is_file():
+            print(f"{path}:{row or line}", file=sys.stderr)
+    for error in set(re.findall(r'^(?:AssertionError|ValueError|TypeError|FileNotFoundError|'
+                                r'TimeoutExpired)\b|Error: \[\d+\]', log, re.M)):
+        print(error, file=sys.stderr)
+
+
+def run(*command):
+    label = command[-1] if command[0] == sys.executable else "moon test --target native -v"
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, errors="replace")
+    except OSError as error:
+        sys.exit(f"{label}: {error.strerror}")
+    code = result.returncode
+    if code or not result.stdout.strip():
+        diagnose(result.stdout + "\n" + result.stderr)
+        empty = "" if result.stdout.strip() else " without a test listing"
+        print(f"{label} exited {code}{empty}", file=sys.stderr)
+        sys.exit(128 - code if code < 0 else code or 1)
+    return result.stdout
+
+
+if sys.argv[1:] == ["--diagnose"]:
+    if listing.exists():
+        diagnose(listing.read_text(errors="replace"))
+    sys.exit(0)
+
+os.environ.pop("PYTHONOPTIMIZE", None)
+if "DOCKHAND_GATE" in os.environ:
+    # scripts/fast supplies this run's start marker. The generated gate
+    # reaches truefit only after slimfit has completed successfully.
+    start = Path(os.environ["DOCKHAND_GATE"])
+    if (not listing.is_file() or not start.is_dir() or
+            listing.stat().st_mtime_ns < start.stat().st_mtime_ns):
+        sys.exit(f"slimfit did not write {listing}")
+    log = listing.read_text(errors="replace")
+else:
+    # Standalone checks use the installed compiler, without asking the
+    # channel or trusting an earlier measurement in this checkout.
+    home = Path(os.environ.get("MOON_HOME", Path.home() / ".moon"))
+    os.environ["PATH"] = f"{home}/bin:{os.environ['PATH']}"
+    log = run("moon", "test", "--target", "native", "-v")
+
+names = re.findall(r'^\[dockhand\] test \S+:\d+ \("(.*)"\) ok$', log, re.M)
+summary = f"Total tests: {len(names)}, passed: {len(names)}, failed: 0."
+if not names or summary not in log.splitlines():
+    diagnose(log)
+    sys.exit(f"Missing or inconsistent moon test summary ({len(names)} passing rows)")
+print(*names, sep="\n")
+for script in ("tests/release", "tests/trial", "tests/release-promises"):
+    print(run(sys.executable, "-B", script), end="")
