@@ -228,19 +228,31 @@ async test "local status projects metadata and counters without disclosing ident
 async test "system UDP combines only verified listeners from successful backend probes" {
   let root = @fs.tmpdir(prefix="dockhand-udp-")
   defer @fs.remove(root, recursive=true)
-  local_tools(root)
   let exe = binary()
   let env = { "HOME": root, "PATH": root }
+  // Keep the executables fixed. Only the two backend replies vary between
+  // completed observations. Rex gives doctor a dependency and a separate PID.
+  @fs.write_text(
+    root + "/rex",
+    @fs.read_text("tests/fake/local-tools"),
+    permission=0o700,
+  )
+  @fs.write_text(
+    root + "/lsof",
+    (
+      #|#!/bin/sh
+      #|case "$*" in
+      #|  '-nP -a -c tailscaled -iUDP -Fn') . "$HOME/daemon" ;;
+      #|  '-nP -a -c IPNExtension -iUDP -Fn') . "$HOME/extension" ;;
+      #|  '-nP -a -p 42 -iUDP -Fn') echo 'n*:4200' ;;
+      #|  *) exit 2 ;;
+      #|esac
+    ),
+    permission=0o700,
+  )
   async fn sample(daemon : String, extension : String) {
-    let script =
-      $|#!/bin/sh
-      $|case "$*" in
-      $|  '-nP -a -c tailscaled -iUDP -Fn') \{daemon} ;;
-      $|  '-nP -a -c IPNExtension -iUDP -Fn') \{extension} ;;
-      $|  '-nP -a -p 42 -iUDP -Fn') echo 'n*:4200' ;;
-      $|  *) exit 2 ;;
-      $|esac
-    @fs.write_text("\{root}/lsof", script)
+    @fs.write_text(root + "/daemon", daemon + "\n")
+    @fs.write_text(root + "/extension", extension + "\n")
     let result = invoke(exe, env, ["network", "diagnose", "desk"])
     assert_false(result.stringify().contains("private"))
     assert_false(result.stringify().contains("192.0.2"))
