@@ -68,6 +68,14 @@
       "end": 349,
       "hash": "2861b04e2c8553d9",
       "reason": "run through the built program by cmd/main/rex_wbtest.mbt “Rex inspection binds the socket and ignores an unrelated namesake”, “Rex protects live work and binds a forced restart to one reviewed instance”, “Rex rolls back a failed upgrade and leaves a socket winner untouched” and “Rex verifies the staged copy before publishing and the rollback pin before stopping”"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/migrate.mbt",
+      "start": 3,
+      "end": 353,
+      "hash": "158c32727cddc717",
+      "reason": "run through the built program by cmd/main/migrate_wbtest.mbt “migration binds a new identity and accepts only a verified login and private Rex before switching”, “migration refuses links sockets secrets and stale snapshots without exporting” and “a corrupt or conflicting move is refused and an interrupted import resumes without overwrites”"
     }
   ],
   "kept_mutants": [
