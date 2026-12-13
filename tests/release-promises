@@ -1,6 +1,9 @@
 """Exercise release decisions with no signing, host calls or account access."""
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 import os
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -34,6 +37,22 @@ class ReleasePromises(unittest.TestCase):
             for log in ("", passed, passed + "Total tests: 2, passed: 1, failed: 1.\nprivate-sentinel"):
                 listing.write_text(log)
                 refused("inconsistent moon test summary")
+
+        # A late failure can leave a plausible list on stdout and sensitive
+        # assertions on either stream. Preserve the child code and both locations.
+        result = subprocess.CompletedProcess(
+            ["moon"], 27, passed + '[dockhand] test service/proxy_wbtest.mbt:2 ("one") failed: private-sentinel',
+            '  File "/private-sentinel/tests/proxy-lab", line 298\nAssertionError: private-sentinel')
+        with patch.dict(os.environ, {"PATH": os.environ["PATH"], "HOME": "/"}, clear=True), \
+             patch("subprocess.run", return_value=result), \
+             redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err, \
+             self.assertRaises(SystemExit) as failure:
+            runpy.run_path(str(script))
+        self.assertEqual(failure.exception.code, 27)
+        self.assertEqual(out.getvalue(), "")
+        for detail in ("service/proxy_wbtest.mbt:2", "tests/proxy-lab:298", "AssertionError", "exited 27"):
+            self.assertIn(detail, err.getvalue())
+        self.assertNotIn("private-sentinel", err.getvalue())
 
     def test_cleanup_discards_only_the_reserved_workspace(self):
         with tempfile.TemporaryDirectory() as tmp:
