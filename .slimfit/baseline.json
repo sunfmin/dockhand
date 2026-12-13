@@ -52,6 +52,14 @@
       "end": 464,
       "hash": "8ca41b5aca62e82a",
       "reason": "run through the built program by tests/relay-linux (setup, failure_and_recovery and after_boot check reviewed deploys, reporter authorization, live forwarding, DERP, rollback and sync) and cmd/main/relay_wbtest.mbt “relay inventory starts in observation on both transports”"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 468,
+      "end": 993,
+      "hash": "137267cf991263de",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt “operator issue shows its token once and list never…” and “an irreversible command without --confirm…” (listing and reviewed revocation), “preflight preview, retry and follow preserve a single intent and job” (export cursor, job and events), “cancel a queued check once and refuse its wait”, “a killed runner resumes after its last checkpoint” and “all served commands authenticate and enforce roles on decoded requests”"
     }
   ],
   "kept_mutants": [
