@@ -150,6 +150,14 @@
       "reason": "Negating equality in proof_ensure changes the proof obligation alone. The Boolean returned by transferable is unchanged for every input."
     }
   ],
+  "kept_levels": [
+    {
+      "suite": "moonbit",
+      "metric": "uncovered_lines",
+      "level": 3921.0,
+      "reason": "The rise from 195 to ~3950 is the feature landings #7-#22 (per-machine services, backup, network checks, Rex takeover, Linux UDP relay and DERP, relay hosts, standard accounts, dev templates and personal proxy, migration, reports, legacy replacement). Their effect code runs only inside main.exe, which the cmd/main tests spawn, or against a real Linux/Mac host (tests/relay-linux, tests/trial), so coverage cannot see it; the spans are kept one by one with the tests that run them. Since 2026-12-12 the level is flat (4012 to 3921)."
+    }
+  ],
   "measured": {
     "moonbit": {
       "uncovered_lines": 3921,
