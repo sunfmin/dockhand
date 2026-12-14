@@ -1,0 +1,28 @@
+{
+  "tree": "cd23dc004d2dfc44f6359ddd2f2298ea470a4fbe+d1fba762150c532c",
+  "picker": "codex:01a2758d-1f60-7a90-90c2-331443aea2ae:default",
+  "author": "claude-code:e93ea6ef-672b-5f25-b562-1dcef864b946:claude-opus-5-5",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "serve/serve.mbt:491:13: replace !ready with false in Respond::request [m-bd31c4606c58e803]",
+        "why": "The upload tests may miss a leaked staging directory when writing a multipart file fails after the directory is created.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "tempdir/tempdir.mbt:11:19: replace base.has_prefix(\"/\") with true in make [m-1206dfd8b30c064e]",
+        "why": "The fixtures appear to pass absolute TMPDIR values, so they may miss a relative value producing a path that stops working after a directory change.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "tempdir/tempdir.mbt:11:19: replace base.has_prefix(\"/\") with false in make [m-615feba0c9764a5b]",
+        "why": "Cleanup can still succeed when realpath rewrites an absolute TMPDIR through a symlink, leaving the change to the returned path unnoticed.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 104
+}

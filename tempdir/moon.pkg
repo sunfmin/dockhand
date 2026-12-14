@@ -3,3 +3,7 @@ import {
   "moonbitlang/core/env",
   "moonbitlang/x/crypto",
 }
+
+import {
+  "moonbitlang/core/async",
+} for "test"
