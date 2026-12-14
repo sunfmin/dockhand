@@ -5,7 +5,7 @@ let test_path_lock : @async.Mutex = @async.Mutex()
 
 ///|
 async test "a remote request needs the pinned socket peer and its own live bearer" {
-  let dir = @fs.tmpdir(prefix="peer-")
+  let dir = @tempdir.make("peer-")
   defer @fs.remove(dir, recursive=true)
   test_path_lock.acquire()
   defer test_path_lock.release()

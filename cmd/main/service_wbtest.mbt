@@ -22,7 +22,7 @@ async fn service_fixture(
   os : String,
   body : async (String, String, Map[String, String]) -> Unit,
 ) -> Unit {
-  let root = @fs.tmpdir(prefix="dockhand-service-")
+  let root = @tempdir.make("dockhand-service-")
   defer @fs.remove(root, recursive=true)
   let (_, env) = fixture(root, [])
   managers(root, os)

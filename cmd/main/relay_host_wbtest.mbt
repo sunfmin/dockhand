@@ -389,6 +389,7 @@ async fn cloud_tools(root : String) -> Unit {
 
 ///|
 async test "interrupted firewall confirmation leaves concurrent reviewers one rule" {
+  let mut interrupted_home = ""
   cloud_fixture((exe, root, env) => {
     cloud_tools(root)
     candidate(root)
@@ -415,6 +416,10 @@ async test "interrupted firewall confirmation leaves concurrent reviewers one ru
           @async.sleep(10)
         }
       })
+      // SIGKILL skips the child's defer. The fixture must own its private HOME.
+      interrupted_home = @fs.read_text(root + "/cloud-home").trim().to_owned()
+      assert_true(interrupted_home.has_prefix(root + "/dockhand-cloud-"))
+      assert_true(@fs.exists(interrupted_home))
       group.spawn_bg(() => invoke(exe, env, second, code=32) |> ignore)
       @process.run("kill", ["-KILL", runner.pid.to_string()]) |> ignore
       runner.wait() |> ignore
@@ -428,4 +433,5 @@ async test "interrupted firewall confirmation leaves concurrent reviewers one ru
       2,
     )
   })
+  assert_false(@fs.exists(interrupted_home))
 }

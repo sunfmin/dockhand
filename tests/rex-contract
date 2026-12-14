@@ -16,9 +16,10 @@ import time
 
 exe, case = sys.argv[1:]
 real = exe == "rex"
-with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
+# Keep the default Rex socket path short enough for macOS under TMPDIR.
+with tempfile.TemporaryDirectory(prefix="") as tmp:
     home = Path(tmp)
-    env = dict(HOME=tmp, PATH=os.environ["PATH"])
+    env = dict(HOME=tmp, TMPDIR=tmp, PATH=os.environ["PATH"])
     endpoint = "unix://" + tmp + "/rex.sock"
     client = [exe, "--autostart=false", "--timeout", "1s"]
     if real:

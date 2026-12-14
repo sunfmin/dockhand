@@ -13,7 +13,7 @@ async test "collect runs tailscale status --json and handles failed observations
     }
     println("Authorized Tailscale view parsed")
   }
-  let tmp = @fs.tmpdir(prefix="discovery")
+  let tmp = @tempdir.make("discovery")
   defer @fs.remove(tmp, recursive=true)
   let calls = "\{tmp}/calls"
   let path = @env.get_env_var("PATH").unwrap()

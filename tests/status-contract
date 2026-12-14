@@ -42,7 +42,7 @@ def run():
     args = ["status", "--json"]
     if case in ("running", "whois") or (case != "ping" and "TRUEFIT_FAULT" in os.environ):
         return subprocess.run([program, *args], capture_output=True, timeout=10)
-    with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
+    with tempfile.TemporaryDirectory() as tmp:
         path = tmp + "/daemon"
         if case == "ping":
             args = ["ping", "--c=1", "--until-direct=false", "--timeout=1s", "100.64.0.2"]
@@ -50,7 +50,7 @@ def run():
         with socketserver.UnixStreamServer(path, LocalStatus) as server:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             return subprocess.run([program, "--socket=" + path, *args],
-                                  env={**os.environ, "HOME": tmp},
+                                  env={**os.environ, "HOME": tmp, "TMPDIR": tmp},
                                   capture_output=True, timeout=10)
 
 

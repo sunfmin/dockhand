@@ -1,6 +1,6 @@
 ///|
 async test "diagnose stays unknown without tools or API access and opens no store" {
-  let root = @fs.tmpdir(prefix="dockhand-read-")
+  let root = @tempdir.make("dockhand-read-")
   defer @fs.remove(root, recursive=true)
   let result = @process.run(
     binary(),
@@ -35,7 +35,7 @@ async test "diagnose stays unknown without tools or API access and opens no stor
 
 ///|
 async test "replay separates asymmetric payload from counters and requires both VPN legs for DIRECT" {
-  let root = @fs.tmpdir(prefix="dockhand-replay-")
+  let root = @tempdir.make("dockhand-replay-")
   defer @fs.remove(root, recursive=true)
   let file = "\{root}/observations"
   let exe = binary()
@@ -127,7 +127,7 @@ async fn local_tools(root : String) -> Unit {
 
 ///|
 async test "local status projects metadata and counters without disclosing identities or inferring payload" {
-  let root = @fs.tmpdir(prefix="dockhand-local-")
+  let root = @tempdir.make("dockhand-local-")
   defer @fs.remove(root, recursive=true)
   local_tools(root)
   let exe = binary()
@@ -226,7 +226,7 @@ async test "local status projects metadata and counters without disclosing ident
 
 ///|
 async test "system UDP combines only verified listeners from successful backend probes" {
-  let root = @fs.tmpdir(prefix="dockhand-udp-")
+  let root = @tempdir.make("dockhand-udp-")
   defer @fs.remove(root, recursive=true)
   let exe = binary()
   let env = { "HOME": root, "PATH": root }
@@ -318,7 +318,7 @@ fn without_clock(answer : Json) -> Json raise {
 
 ///|
 async test "refuse unrecognized network inputs with actionable faults" {
-  let root = @fs.tmpdir(prefix="dockhand-invalid-")
+  let root = @tempdir.make("dockhand-invalid-")
   defer @fs.remove(root, recursive=true)
   let exe = binary()
   let file = "\{root}/input"
@@ -370,7 +370,7 @@ async test "refuse unrecognized network inputs with actionable faults" {
 
 ///|
 async test "a stalled daemon times out without losing independent readings" {
-  let root = @fs.tmpdir(prefix="dockhand-stall-")
+  let root = @tempdir.make("dockhand-stall-")
   defer @fs.remove(root, recursive=true)
   local_tools(root)
   @fs.write_text("\{root}/stall", "")
@@ -409,7 +409,7 @@ async test "a stalled daemon times out without losing independent readings" {
 /// More than a pipe buffer on either stream. Waiting before reading, or
 /// reading one stream through EOF before starting the other, would stall.
 async test "a probe drains both full pipes before its deadline" {
-  let root = @fs.tmpdir(prefix="dockhand-pipes-")
+  let root = @tempdir.make("dockhand-pipes-")
   defer @fs.remove(root, recursive=true)
   local_tools(root)
   @fs.write_text(

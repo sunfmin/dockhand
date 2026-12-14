@@ -31,7 +31,7 @@ fn status_of(result : Json, step : String) -> String raise {
 
 ///|
 async test "Hexnode bootstrap resumes without taking over remote access" {
-  let root = @fs.tmpdir(prefix="dockhand-mac-")
+  let root = @tempdir.make("dockhand-mac-")
   defer @fs.remove(root, recursive=true)
   let env = mac_fixture(root)
   let exe = binary()
@@ -111,7 +111,7 @@ async test "Hexnode bootstrap resumes without taking over remote access" {
 
 ///|
 async test "Mac acceptance requires live screen grants and the current daemon requirement" {
-  let root = @fs.tmpdir(prefix="dockhand-mac-")
+  let root = @tempdir.make("dockhand-mac-")
   defer @fs.remove(root, recursive=true)
   let env = mac_fixture(root)
   let exe = binary()

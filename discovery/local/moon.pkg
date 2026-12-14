@@ -8,5 +8,6 @@ import {
 }
 
 import {
+  "dockhand/tempdir",
   "moonbitlang/core/async/fs",
 } for "test"

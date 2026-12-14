@@ -485,7 +485,10 @@ async fn Respond::request(
   if files.is_empty() {
     return Ok((Json::object(fields), None))
   }
-  let dir = @fs.tmpdir(prefix="serve-")
+  let dir = @tempdir.make("serve-")
+  // The responder takes over cleanup only after all files were written.
+  let mut ready = false
+  defer (if !ready { @fs.remove(dir, recursive=true) })
   let request : Map[String, Json] = Map([])
   for key, value in fields {
     request[key] = value
@@ -498,6 +501,7 @@ async fn Respond::request(
       request[name] = Json::string(at)
     }
   }
+  ready = true
   Ok((Json::object(request), Some(dir)))
 }
 
