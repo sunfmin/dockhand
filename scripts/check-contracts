@@ -3,7 +3,12 @@ import json
 from pathlib import Path
 import re
 import sys
-import tomllib
+
+if sys.version_info < (3, 11):
+    sys.exit(f"check-contracts needs Python 3.11 or newer (tomllib); "
+             f"{sys.executable} is {sys.version.split()[0]}")
+
+import tomllib  # noqa: E402
 
 config = tomllib.loads(Path("truefit.toml").read_text())
 
