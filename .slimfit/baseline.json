@@ -110,6 +110,14 @@
       "end": 365,
       "hash": "035f0a0fe9c16410",
       "reason": "run through the built program by cmd/main/user_wbtest.mbt “standard accounts isolate homes port blocks and Rex across suspension”, “interrupted provisioning keeps the allocation and resumes only its own identity”, “served account changes require the reviewing owner and a current reservation” and “killed account confirmation is repaired once under competing retries”"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/relay_host.mbt",
+      "start": 3,
+      "end": 291,
+      "hash": "07f4edf6ef2462a9",
+      "reason": "run through the built program by cmd/main/relay_host_wbtest.mbt “relay host intent resumes across local and authenticated commands”, “Ubuntu and AlmaLinux resume personal login without implying UDP”, “firewall adds only a reviewed live UDP port and reconciles a lost answer” and “a failed candidate trial preserves the old relay and requires both payload directions”"
     }
   ],
   "kept_mutants": [
