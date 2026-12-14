@@ -28,6 +28,14 @@
       "commits_90d": 25,
       "commits_total": 25,
       "reason": "request and the JSON traits share one versioned format for saved jobs, files and HTTP. Checking supplied fields against the encoder rejects unknown keys and lossy values without a second field list. Per-command codecs would scatter that rule and the precedence of untagged answers. Round trips and malformed input tests exercise the public interface."
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "prod_lines": 1306,
+      "commits_90d": 36,
+      "commits_total": 36,
+      "reason": "The binary's thin effect layer, as tide-cli shapes it: one interface (argv) turned into one @core.Request and carried to service.handle, the Answer printed with its exit code. Most of its lines are the manual each command's help answers, read by agents as the only manual; the rest is one match arm per command. Its churn is one arm and one help text per new command. Splitting the manual or the arms across files would add seams without hiding anything; the rules (validation, roles, contracts) already live in core and service."
     }
   ],
   "kept_spans": [
