@@ -1,0 +1,40 @@
+{
+  "tree": "857233b53ff052e9d1cbb166f45980eb35169f22+96eed20fe87637d3",
+  "picker": "agy:874adadf-68f5-41ab-8f06-20e7fa566d6e:default",
+  "author": "codex:5af8a251-df35-523e-a053-ecf28f1cbf5b:default",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "core/core.mbt:225:46: replace != with == in Request::contract [m-c16512f27d81c9e8]",
+        "why": "Account auditing moved from pattern arms to a != comparison that survives if no test asserts Account audit flags.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "core/core.mbt:250:39: replace true with false in Request::contract [m-ed2ab0972c6dbb83]",
+        "why": "Mac(verb=\"apply\") was split out of a shared six-variant rule arm, so its audited=true survives without a Mac apply audit check.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "core/core.mbt:255:39: replace true with false in Request::contract [m-8caa53110019cccf]",
+        "why": "Mapping write verbs were split out of the shared six-variant rule arm into their own audited=true branch.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "core/core.mbt:266:39: replace true with false in Request::contract [m-98d3329fdf47d538]",
+        "why": "Throughput was split out of the shared six-variant rule arm, so flipping its audited flag survives unless Throughput auditing is asserted directly.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "core/core.mbt:273:40: replace true with false in Request::contract [m-ccc22ad74083e3c4]",
+        "why": "Job(Cancel | Resume) was split from Preflight's shared Editor rule arm, so its audited=true survives if tests only check Preflight auditing.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 83
+}
