@@ -1,6 +1,6 @@
 ///|
 async test "report keeps a timed reason for missing collectors without creating a store" {
-  let root = @fs.tmpdir(prefix="dockhand-report-")
+  let root = @tempdir.make("dockhand-report-")
   defer @fs.remove(root, recursive=true)
   let db = root + "/missing"
   let data = invoke(binary(), { "HOME": root, "PATH": root }, [

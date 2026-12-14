@@ -331,8 +331,9 @@ async test "served development plans bind the owner and stale cache observations
         answered(reviewed_command([..via, "user", "add", "sample"])) |> ignore
         let home = s.err.strip_suffix("/err.log").unwrap().to_owned() +
           "/Users/sample"
-        let (_, env) = fixture(@fs.tmpdir(prefix="dockhand-dev-"), [])
-        defer @fs.remove(env["HOME"], recursive=true)
+        let root = @tempdir.make("dockhand-dev-")
+        defer @fs.remove(root, recursive=true)
+        let (_, env) = fixture(root, [])
         env["DOCKHAND_DB"] = db
         archive(binary(), env, home, "jq", "1.7.1") |> ignore
         let args = ["dev", "apply", "sample", "--template", "base@1"]

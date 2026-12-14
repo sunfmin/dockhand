@@ -45,7 +45,7 @@ async fn fixture(
   args : Array[String],
   tools~ : Bool = true,
 ) -> (Array[String], Map[String, String]) {
-  let env : Map[String, String] = { "HOME": root, "PATH": root }
+  let env : Map[String, String] = { "HOME": root, "TMPDIR": root, "PATH": root }
   let argv = []
   let mut field = false
   for arg in args {
@@ -97,7 +97,7 @@ async fn run(
     Some(exe) => exe
     None => binary()
   }
-  let root = @fs.tmpdir(prefix="dockhand-client-")
+  let root = @tempdir.make("dockhand-client-")
   defer @fs.remove(root, recursive=true)
   let (argv, env) = fixture(root, args, tools~)
   let ran = @process.run(
@@ -115,7 +115,7 @@ async fn run(
 
 ///|
 async test "doctor finds missing dependencies and names fixes without creating a store" {
-  let root = @fs.tmpdir(prefix="dockhand-doctor-")
+  let root = @tempdir.make("dockhand-doctor-")
   defer @fs.remove(root, recursive=true)
   let exe = binary()
   async fn check() -> FixedArray[@core.Finding] {
@@ -187,7 +187,7 @@ test "the manual is whole" {
 /// A directory of its own for one test, which `body` uses and the test then
 /// removes, given the path of a store in it.
 async fn with_store(body : async (String) -> Unit) -> Unit {
-  let root = @fs.tmpdir(prefix="dockhand-db-")
+  let root = @tempdir.make("dockhand-db-")
   defer @fs.remove(root, recursive=true)
   body("\{root}/dockhand.db")
 }
@@ -290,7 +290,7 @@ async fn streamed(
   args : Array[String],
   body : async (@process.WriteToProcess, @process.ReadFromProcess) -> Unit,
 ) -> (Int32, String) {
-  let root = @fs.tmpdir(prefix="dockhand-stream-")
+  let root = @tempdir.make("dockhand-stream-")
   defer @fs.remove(root, recursive=true)
   let exe = binary()
   let (argv, env) = fixture(root, args)
@@ -417,7 +417,7 @@ async test "retry starts the original preflight after a crash before spawn" {
 ///|
 async test "preflight preview, retry and follow preserve a single intent and job" {
   with_store(db => {
-    let root = @fs.tmpdir(prefix="dockhand-probe-")
+    let root = @tempdir.make("dockhand-probe-")
     defer @fs.remove(root, recursive=true)
     let (_, env) = fixture(root, [])
     let exe = binary()
@@ -512,7 +512,7 @@ async fn served(
   body : async (Served) -> Unit,
   setup? : async (String) -> Unit,
 ) -> Unit {
-  let root = @fs.tmpdir(prefix="dockhand-serve-")
+  let root = @tempdir.make("dockhand-serve-")
   defer @fs.remove(root, recursive=true)
   let token = credential(here[1], "op1", "owner")
   let (_, env) = fixture(root, [])
@@ -1255,7 +1255,7 @@ async test "interruption between enqueue and commit rolls back intent and cursor
 
 ///|
 async test "concurrent first opens create one store and issue one credential" {
-  let root = @fs.tmpdir(prefix="dockhand-first-")
+  let root = @tempdir.make("dockhand-first-")
   defer @fs.remove(root, recursive=true)
   let db = "\{root}/.local/share/dockhand/dockhand.db"
   let exe = binary()
@@ -1377,7 +1377,7 @@ async test "versioned files stdin and HTTP reject malformed or unknown inputs be
 ///|
 async test "clients refuse external endpoints before optokens and authenticate loopback" {
   with_served(served => {
-    let root = @fs.tmpdir(prefix="dockhand-profile-")
+    let root = @tempdir.make("dockhand-profile-")
     defer @fs.remove(root, recursive=true)
     let (_, env) = fixture(root, [])
     env["TEST_FIELD"] = served.access[1]
@@ -1429,7 +1429,7 @@ async test "clients refuse external endpoints before optokens and authenticate l
 ///|
 async test "a killed runner resumes after its last checkpoint" {
   with_store(db => {
-    let root = @fs.tmpdir(prefix="dockhand-runner-")
+    let root = @tempdir.make("dockhand-runner-")
     defer @fs.remove(root, recursive=true)
     let (_, env) = fixture(root, [])
     let exe = binary()

@@ -25,7 +25,8 @@ with tempfile.TemporaryDirectory() as tmp:
     candidate.write_text('#!/bin/sh\necho "dockhand 0.1.1"\n')
     candidate.chmod(0o755)
     log, live = home / "calls", home / "tag"
-    env = dict(HOME=str(home), PATH=f"{tools}:{os.environ['PATH']}", HEAD=head, TAP_HEAD=tap_head,
+    env = dict(HOME=str(home), TMPDIR=str(home), PATH=f"{tools}:{os.environ['PATH']}",
+               HEAD=head, TAP_HEAD=tap_head,
                TIDE_CLI_MOON_HOME=str(tools.parent), TIDE_CLI_MOON="moon fixture",
                TIDE_CLI_MOONC="moonc fixture",
                FACTORIUM_VERSION=tag, TAG=tag)

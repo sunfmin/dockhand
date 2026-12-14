@@ -21,7 +21,7 @@ async fn lighthouse(
       key != "" else {
       return Json::null()
     }
-    let home = @fs.tmpdir(prefix="dockhand-cloud-")
+    let home = @tempdir.make("dockhand-cloud-")
     defer @fs.remove(home, recursive=true)
     let target = if action
       is ("DescribeInstances" | "DescribeInstancesTrafficPackages") {
@@ -37,6 +37,7 @@ async fn lighthouse(
         extra_env={
           "PATH": @env.get_env_var("PATH").unwrap_or(""),
           "HOME": home,
+          "TMPDIR": home,
           "TENCENTCLOUD_SECRET_ID": id,
           "TENCENTCLOUD_SECRET_KEY": key,
         },

@@ -267,7 +267,7 @@ async test "restore migrates a schema two backup and retries after interruption"
 
 ///|
 async test "wrong and unavailable backup keys reveal no provider data and leave no store" {
-  let root = @fs.tmpdir(prefix="dockhand-key-")
+  let root = @tempdir.make("dockhand-key-")
   defer @fs.remove(root, recursive=true)
   let db = root + "/destination"
   let file = root + "/archive"
@@ -387,7 +387,7 @@ async test "cross machine restore requires current self and preserves destinatio
     let restore = [..dest, "restore", file, "--host"]
     assert_eq(ran([..restore, "old/b"]).0, 28)
     let plan = reviewed_command([..restore, "net-a/self"])
-    let root = @fs.tmpdir(prefix="dockhand-logged-out-")
+    let root = @tempdir.make("dockhand-logged-out-")
     defer @fs.remove(root, recursive=true)
     let (args, env) = fixture(root, plan)
     env["TRUEFIT_FAULT"] = "logged-out"

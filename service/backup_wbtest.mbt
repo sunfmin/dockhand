@@ -39,7 +39,7 @@ async test "even decrypted backups omit identity, history and active credentials
 
 ///|
 async test "online backup reads the last committed enrollment under an open writer" {
-  let dir = @fs.tmpdir(prefix="online-")
+  let dir = @tempdir.make("online-")
   defer @fs.remove(dir, recursive=true)
   let key : Key = { bytes: Bytes::make(32, 0), }
   let db = dir + "/store"

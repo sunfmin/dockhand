@@ -28,7 +28,7 @@ async test "plan prefers measured Tokyo and keeps live alternatives" {
 
 ///|
 async fn planned(exe : String, input : String, status~ : Int32 = 0) -> Json {
-  let root = @fs.tmpdir(prefix="dockhand-paths-")
+  let root = @tempdir.make("dockhand-paths-")
   defer @fs.remove(root, recursive=true)
   let file = root + "/input"
   @fs.write_text(file, input)
