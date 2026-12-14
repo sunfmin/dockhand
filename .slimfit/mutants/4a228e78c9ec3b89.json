@@ -1,0 +1,7 @@
+{
+  "tree": "49af6c51443f00eace68b821f9331bf475d0f951+d1fba762150c532c",
+  "picker": "agy:70ba2594-f3fe-4de1-9d4d-9f835d4c0a73:default",
+  "author": "codex:94418abc-3ddf-57a0-ab2f-05f8c2334009:default",
+  "none": "One candidate cannot build (String subtraction at main.mbt:658), and the other four are directly killed by assertions in this diff (main_wbtest.mbt checks both /job/run and /service/run are unlisted and return 404, and core_test.mbt asserts needs_audit() is false for both an unaudited read and an audited preview).",
+  "added_lines": 87
+}

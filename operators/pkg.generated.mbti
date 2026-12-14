@@ -14,15 +14,15 @@ pub fn audit(@db.Store, who~ : String, request~ : @json.Json, outcome~ : String,
 
 pub fn audited(@db.Store) -> Array[Audited] raise
 
-pub fn[T] confirmed(@db.Store, id~ : String, who~ : String, request~ : @json.Json, (@db.Tx) -> String raise, (@db.Tx) -> T raise, now? : Int64) -> T raise
+pub fn[U] bearer(@db.Store, String, user~ : (String) -> U raise) -> Bearer[U] raise
+
+pub fn[T] irreversible(@db.Store, who~ : String, request~ : @json.Json, confirm~ : String?, (@db.Tx) -> String raise, (@db.Tx) -> T raise, now? : Int64) -> Confirmed[T] raise
 
 pub fn issue(@db.Tx, operator~ : String, role~ : String, contact~ : String, now? : Int64) -> (Credential, String) raise
 
 pub fn live(@db.Tx, operator? : String) -> Array[Credential] raise
 
 pub fn now() -> Int64
-
-pub fn plan(@db.Store, who~ : String, request~ : @json.Json, (@db.Tx) -> String raise, now? : Int64) -> Plan raise
 
 pub let prefix : String
 
@@ -49,6 +49,18 @@ pub(all) struct Audited {
   who : String
   request : String
   outcome : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Bearer[U] {
+  Operator(Credential)
+  User(U)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Confirmed[T] {
+  Planned(Plan)
+  Ran(T)
 }
 
 #derive(Eq, @debug.Debug)

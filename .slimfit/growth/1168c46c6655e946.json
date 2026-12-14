@@ -1,0 +1,10 @@
+{
+  "tree": "6b7d1a2854984b0c416c4c1209ad7cffda809559+d1fba762150c532c",
+  "lines": 678,
+  "serves": "dockhand#5",
+  "considered": "The growth is tide-cli upgrade's skeleton 25 files (help/request.mbt, store/, scratch/, scripts/scratch-left.sh). Dockhand's own change is small: management.mbt calls @operators.irreversible in place of plan and confirmed, db imports store, and the db, jobs and operators tests are the skeleton's again. Weighed not adopting skeleton 25: the drift-skeleton task asks for it.",
+  "reviewer": "codex:01a2758c-511b-72e2-8049-1207c9934e2b:default",
+  "author": "claude-code:a6f436c2-e393-5e22-9011-67f7c06a8717:opus",
+  "cut": "In help/request.mbt, generate each verb declaration from its own case by carrying the verb’s help text into that case, removing the scan of every case and the second lookup in shape.verbs. Reuse fields_of in Help::shapes and Fields::take in Fields::command and Fields::verb to delete the repeated field filter and read tracking while preserving the existing diagnostics.",
+  "answer": "Not made here: help/request.mbt is tide-cli's file, held by the hash in its header line. Editing it under the header makes it neither the skeleton's nor dockhand's, and the next upgrade leaves it. The Fields::take cut is filed as tide-cli#108 for the skeleton to make. The verb-declaration cut is passed on in this record and on dockhand#5."
+}

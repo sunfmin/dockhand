@@ -1,0 +1,29 @@
+{
+  "tip": "49af6c51443f00eace68b821f9331bf475d0f951",
+  "from": "cdef96e36661d3aace4df430e526a580dc9da4cb",
+  "pool": 5,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "cmd/main/main.mbt:651:52: replace != with == in manual [m-28fb317d1011d7fc]",
+        "outcome": "killed"
+      },
+      {
+        "name": "cmd/main/main.mbt:658:80: replace + with - in manual [m-a6b4f2898d1b0f9d]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "cmd/main/main.mbt:651:28: replace != with == in manual [m-8d72618d6e408beb]",
+        "outcome": "killed"
+      },
+      {
+        "name": "cmd/main/main.mbt:651:42: replace && with || in manual [m-d7906a85dae8f19d]",
+        "outcome": "killed"
+      },
+      {
+        "name": "core/core.mbt:280:20: replace && with || in Request::needs_audit [m-0eb7a6139d6aabeb]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
