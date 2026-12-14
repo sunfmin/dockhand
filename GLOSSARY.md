@@ -12,6 +12,8 @@ Dockhand helps an operator check a development host or relay. It distinguishes w
 
 **Command manual** — The command descriptions that parse arguments and define which **requests** the **serving machine** accepts over HTTP. The server and `dockhand help api` use the same list of paths and its streaming subset. Local commands and internal runners stay off that list.
 
+**Request contract** — The least role, audit requirement, preview status and eligibility for a stored job that the **serving machine** derives together from a decoded **request**. A preview keeps the underlying command’s role and audit classification but writes no audit row.
+
 **Preflight** — A recorded check that the **serving machine** can start the programs it needs for network diagnostics and credential access. A repeat request with the same key refers to the same check.
 
 **Node** — A Tailscale identity within one tailnet. Its display name and addresses may change.

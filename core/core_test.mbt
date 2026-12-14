@@ -5,10 +5,21 @@ fn[T : ToJson + @json.FromJson] round_trip(value : T) -> T raise {
 }
 
 ///|
+fn assert_contract(
+  request : @core.Request,
+  role : @core.Role,
+  audited~ : Bool,
+  preview~ : Bool = false,
+  job~ : Bool = false,
+) -> Unit raise {
+  assert_eq(request.contract(), @core.Contract::{ role, audited, preview, job, })
+}
+
+///|
 test "a request is its command under `command`" {
   let inventory = @core.Request::Legacy
   assert_eq(round_trip(inventory), inventory)
-  assert_eq(inventory.rule(), (Owner, false))
+  assert_contract(inventory, Owner, audited=false)
   let doctor = @core.Request::Doctor
   assert_eq(
     ToJson::to_json(doctor).stringify(),
@@ -149,13 +160,13 @@ test "the jobs' requests and answers read back; a timed-out wait exits 19" {
     dry_run=false,
   )
   for
-    request in [
-      preflight,
-      Job(Cancel(id="1", confirm=None, dry_run=true)),
-      Job(Resume(id="1", confirm=None, dry_run=false)),
+    (request, preview, job) in [
+      (preflight, false, true),
+      (Job(Cancel(id="1", confirm=None, dry_run=true)), true, false),
+      (Job(Resume(id="1", confirm=None, dry_run=false)), false, false),
     ] {
     assert_eq(round_trip(request), request)
-    assert_eq(request.rule(), (Editor, true))
+    assert_contract(request, Editor, audited=true, preview~, job~)
   }
   for
     request in [
@@ -166,10 +177,9 @@ test "the jobs' requests and answers read back; a timed-out wait exits 19" {
       Job(Follow(id="1")),
     ] {
     assert_eq(round_trip(request), request)
-    assert_eq(request.rule(), (Viewer, false))
+    assert_contract(request, Viewer, audited=false)
   }
-  assert_true(preflight.job())
-  assert_true(!@core.Request::Job(List).job())
+  assert_true(preflight.needs_audit())
   let queued = @core.Answer::Queued(job="1", changed=true)
   let state = "{\"job\":\"1\",\"status\":\"running\",\"command\":{}}"
   for
@@ -317,8 +327,10 @@ test "a caller runs a command its role admits, else role_needed; none sent, no_c
   for role in @core.Role::all() {
     assert_eq(@core.Role::parse(@help.Table::code(role)), Some(role))
   }
-  assert_true(issue.rule().1 && !@core.Request::Doctor.rule().1)
-  assert_eq(@core.Request::Operator(List(reveal=true)).rule(), (Owner, true))
+  assert_contract(issue, Owner, audited=true)
+  let reveal = @core.Request::Operator(List(reveal=true))
+  assert_contract(reveal, Owner, audited=true)
+  assert_true(reveal.needs_audit())
   assert_eq(@core.Refusal::RoleNeeded.exit_code().get(), 28)
   assert_eq(@core.Refusal::RoleNeeded.status(), 403)
   assert_eq(@core.Refusal::PlanChanged.exit_code().get(), 32)
@@ -354,7 +366,7 @@ test "management requests and answers round trip with scoped grants" {
     revision: None,
   }
   let enroll = @core.Request::Manage(change)
-  assert_eq(enroll.rule(), (Admin, true))
+  assert_contract(enroll, Admin, audited=true)
   for
     request in [
       enroll,
@@ -398,7 +410,7 @@ test "network requests are viewer reads and preserve their JSON over transport" 
       }),
     ] {
     assert_eq(round_trip(req), req)
-    assert_eq(req.rule(), (Viewer, false))
+    assert_contract(req, Viewer, audited=false)
     assert_eq(@core.validate(req), None)
   }
   let transfer = @core.Request::Throughput(
@@ -408,7 +420,7 @@ test "network requests are viewer reads and preserve their JSON over transport" 
     dry_run=false,
   )
   assert_eq(round_trip(transfer), transfer)
-  assert_eq(transfer.rule(), (Owner, true))
+  assert_contract(transfer, Owner, audited=true)
   let answer = @core.Answer::Diagnosis(
     report="{\"observations\":\{data},\"directions\":[],\"findings\":[]}",
   )
@@ -460,12 +472,18 @@ test "only owners review service writes and typed reports survive transport" {
     let req = @core.Request::Service(verb~, id~, confirm=None, dry_run~)
     assert_eq(round_trip(req), req)
     assert_eq(@core.validate(req), None)
-    assert_eq(req.preview(), dry_run)
-    assert_eq(req.rule(), if read { (Viewer, false) } else { (Owner, true) })
+    let role : @core.Role = if read { Viewer } else { Owner }
+    assert_contract(
+      req,
+      role,
+      audited=!read,
+      preview=dry_run,
+      job=verb == "check",
+    )
   }
   for req in [@core.Request::Incidents(id=None), Incidents(id=Some("1"))] {
     assert_eq(round_trip(req), req)
-    assert_eq(req.rule(), (Viewer, false))
+    assert_contract(req, Viewer, audited=false)
   }
   for text in ["{\"incidents\":[]}", "{\"service\":\"check\"}"] {
     let answer = @core.Answer::Report(report=text)
@@ -485,8 +503,7 @@ test "Mac requests share strict labels and owner review across transports" {
     let request = @core.Request::Mac(verb~, name~, confirm=None, dry_run~)
     assert_eq(round_trip(request), request)
     assert_eq(@core.validate(request), None)
-    assert_eq(request.rule(), (Owner, dry_run))
-    assert_eq(request.preview(), dry_run)
+    assert_contract(request, Owner, audited=dry_run, preview=dry_run)
   }
   for
     name in [
@@ -512,8 +529,7 @@ test "only an owner may inspect Rex or confirm a specific interruption" {
       dry_run=write,
     )
     assert_eq(round_trip(req), req)
-    assert_eq(req.rule(), (Owner, write))
-    assert_eq(req.preview(), write)
+    assert_contract(req, Owner, audited=write, preview=write)
     assert_eq(@core.validate(req), None)
     assert_true(
       @core.validate(Rex(verb~, force=true, confirm=Some("a"), dry_run=true))
@@ -587,8 +603,7 @@ test "MAP-E only accepts allocated UDP ports and owner requests round trip" {
       dry_run=write,
     )
     assert_eq(round_trip(req), req)
-    assert_eq(req.rule(), (Owner, write))
-    assert_eq(req.preview(), write)
+    assert_contract(req, Owner, audited=write, preview=write)
     assert_eq(@core.validate(req), None)
   }
   assert_eq(@core.mapping_port(None, Some("0")), 61455)
@@ -667,7 +682,7 @@ test "account verbs round trip and refuse other roles and unsafe names" {
     let request = @core.Request::Account(c)
     assert_eq(round_trip(request), request)
     assert_eq(@core.validate(request), None)
-    assert_eq(request.rule(), (Owner, verb != "inspect"))
+    assert_contract(request, Owner, audited=verb != "inspect")
     for
       name in [
         "", "x", "Sample", "test/id", "root", "-rf", "op_secret", "test;id",
@@ -725,8 +740,12 @@ test "development requests keep owner review and reject credentials or ambiguous
     let request = @core.Request::Dev(c)
     assert_eq(round_trip(request), request)
     assert_eq(@core.validate(request), None)
-    assert_eq(request.rule(), (Owner, !(c.verb is ("catalog" | "inspect"))))
-    assert_eq(request.preview(), c.dry_run)
+    assert_contract(
+      request,
+      Owner,
+      audited=!(c.verb is ("catalog" | "inspect")),
+      preview=c.dry_run,
+    )
   }
   for
     url in [
@@ -852,7 +871,7 @@ test "migration commands round trip and allow only owner review" {
     assert_eq(@core.validate(req), None)
     assert_eq(round_trip(req), req)
     let read = verb is ("compare" | "verify" | "handoff")
-    assert_eq(req.rule(), (Owner, !read))
+    assert_contract(req, Owner, audited=!read)
     for batch in ["", "../x", "bad;", "a b", "a".repeat(49)] {
       assert_true(@core.validate(Migrate({ ..c, batch, })) is Some(_))
     }
@@ -913,28 +932,18 @@ test "home manifests reject unknown fields and invalid template revisions" {
 ///|
 test "a request's contract names its preview and job" {
   let doctor = @core.Request::Doctor
-  assert_eq(doctor.contract(), @core.Contract::{
-    role: Viewer,
-    audited: false,
-    preview: false,
-    job: false,
-  })
-  assert_true(!doctor.job())
-  let check = @core.Request::Service(
-    verb="check",
-    id=Some("rex"),
-    confirm=None,
-    dry_run=false,
-  )
-  assert_true(check.job())
-  assert_false(check.preview())
-  assert_false(
-    @core.Request::Service(verb="check", id=None, confirm=None, dry_run=false).job(),
+  assert_contract(doctor, Viewer, audited=false)
+  assert_false(doctor.needs_audit())
+  assert_contract(
+    Service(verb="check", id=None, confirm=None, dry_run=false),
+    Viewer,
+    audited=false,
   )
   let preview = @core.Request::Preflight(
     key="check",
     confirm=None,
     dry_run=true,
   )
-  assert_true(preview.preview() && preview.job())
+  assert_contract(preview, Editor, audited=true, preview=true, job=true)
+  assert_false(preview.needs_audit())
 }

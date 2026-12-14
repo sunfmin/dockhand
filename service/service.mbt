@@ -259,7 +259,7 @@ async fn audit(
   request : @core.Request,
   answer : @core.Answer,
 ) -> Unit {
-  guard request.rule().1 && !request.preview() else { return }
+  guard request.needs_audit() else { return }
   let outcome = match answer {
     Refused(faults~, ..) if faults.length() > 0 =>
       @help.Table::code(faults[0].code)
@@ -389,7 +389,7 @@ fn denied(refusal : @core.Refusal, request : @core.Request) -> @core.Answer {
     RoleNeeded =>
       @core.Answer::refuse(
         RoleNeeded,
-        "the caller's role does not admit `\{@core.binary} \{named}`, which takes `\{@help.Table::code(request.rule().0)}`",
+        "the caller's role does not admit `\{@core.binary} \{named}`, which takes `\{@help.Table::code(request.contract().role)}`",
         "ask an owner for a credential of that role, and send it through optokens",
       )
     _ => uncredentialed(refusal, "\{@core.binary} \{named}")
