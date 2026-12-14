@@ -849,3 +849,29 @@ test "home manifests reject unknown fields and invalid template revisions" {
   }
   assert_true(@core.within_budget(1500000, 1500000))
 }
+
+///|
+test "a request's contract names its preview and job" {
+  let doctor = @core.Request::Doctor
+  assert_eq(doctor.contract(), @core.Contract::{
+    role: Viewer,
+    audited: false,
+    preview: false,
+    job: false,
+  })
+  assert_true(!doctor.job())
+  let check = @core.Request::Service(
+    verb="check",
+    id=Some("rex"),
+    confirm=None,
+    dry_run=false,
+  )
+  assert_true(check.job())
+  assert_false(check.preview())
+  assert_false(
+    @core.Request::Service(verb="check", id=None, confirm=None, dry_run=false).job(),
+  )
+  assert_true(
+    @core.Request::Preflight(key="check", confirm=None, dry_run=false).job(),
+  )
+}

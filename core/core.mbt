@@ -81,10 +81,10 @@ pub(all) enum JobVerb {
 }
 
 ///|
-/// Whether `request` runs as a job: answered at once, run by a process of
-/// its own. Declared here, once; the command's help says so.
+/// Whether `request` names work a stored job can run: a dependency preflight,
+/// or a scheduled service check with its object. Declared here, once.
 pub fn Request::job(self : Request) -> Bool {
-  self is Preflight(..)
+  self.contract().job
 }
 
 ///|
@@ -122,6 +122,19 @@ pub(all) enum Role {
   User
   Admin
   Owner
+}
+
+///|
+/// What a request needs from the machine that answers it: its least role and
+/// whether its call is audited, whether it previews, and whether a stored job
+/// can run it. One total `match`, so a command added to `Request` without
+/// these does not compile.
+#derive(Eq, Debug)
+pub(all) struct Contract {
+  role : Role
+  audited : Bool
+  preview : Bool
+  job : Bool
 }
 
 ///|
@@ -187,50 +200,96 @@ pub fn Role::parse(code : String) -> Role? {
 }
 
 ///|
+/// A contract with the given fields; the defaults describe a read by a
+/// viewer that previews nothing and runs no job.
+fn contract_of(
+  role~ : Role = Viewer,
+  audited~ : Bool = false,
+  preview~ : Bool = false,
+  job~ : Bool = false,
+) -> Contract {
+  Contract::{ role, audited, preview, job, }
+}
+
+///|
+/// The total contract of `request`: who may run it, what it audits, whether
+/// it previews, and whether a stored job runs it.
+pub fn Request::contract(self : Request) -> Contract {
+  match self {
+    Doctor | Diagnose(..) | Replay(..) | Plan(..) => contract_of()
+    Report => contract_of()
+    Legacy => contract_of(role=Owner)
+    Inventory(..) | Changes(..) | Incidents(..) | History(_) => contract_of()
+    Environment(..) => contract_of(role=User)
+    Account(c) =>
+      contract_of(role=Owner, audited=c.verb != "inspect", preview=c.dry_run)
+    Migrate(c) =>
+      contract_of(
+        role=Owner,
+        audited=!(c.verb is ("handoff" | "compare" | "verify")),
+        preview=c.dry_run,
+      )
+    Dev(c) =>
+      contract_of(
+        role=Owner,
+        audited=!(c.verb is ("catalog" | "inspect")),
+        preview=c.dry_run,
+      )
+    Manage(change) =>
+      contract_of(role=Admin, audited=true, preview=change.dry_run)
+    RelayHost({ verb: "init" | "retire" | "firewall", dry_run, .. }) =>
+      contract_of(role=Owner, audited=true, preview=dry_run)
+    RelayHost({ dry_run, .. }) => contract_of(role=Owner, preview=dry_run)
+    Relay(verb="report", dry_run~, ..) =>
+      contract_of(audited=true, preview=dry_run)
+    Relay(verb="ls" | "inspect", dry_run~, ..) =>
+      contract_of(role=Owner, preview=dry_run)
+    Relay(dry_run~, ..) =>
+      contract_of(role=Owner, audited=true, preview=dry_run)
+    Mac(verb="apply", dry_run~, ..) =>
+      contract_of(role=Owner, audited=true, preview=dry_run)
+    Mac(verb="bootstrap" | "profile" | "check", dry_run~, ..) =>
+      contract_of(role=Owner, preview=dry_run)
+    Mac(dry_run~, ..) => contract_of(role=Owner, preview=dry_run)
+    Mapping(verb="inspect", dry_run~, ..) =>
+      contract_of(role=Owner, preview=dry_run)
+    Mapping(verb="import", dry_run=true, ..) =>
+      contract_of(role=Owner, audited=true, preview=true)
+    Mapping(dry_run~, ..) =>
+      contract_of(role=Owner, audited=true, preview=dry_run)
+    Rex(verb="inspect" | "ls", dry_run~, ..) =>
+      contract_of(role=Owner, preview=dry_run)
+    Rex(dry_run~, ..) => contract_of(role=Owner, audited=true, preview=dry_run)
+    Service(verb="check", id=Some(_), dry_run~, ..) =>
+      contract_of(preview=dry_run, job=true)
+    Service(verb="status" | "check", dry_run~, ..) =>
+      contract_of(preview=dry_run)
+    Service(dry_run~, ..) =>
+      contract_of(role=Owner, audited=true, preview=dry_run)
+    Throughput(dry_run~, ..) =>
+      contract_of(role=Owner, audited=true, preview=dry_run)
+    Db(_) | Backup(..) | Verify(..) => contract_of(role=Owner)
+    Restore(dry_run~, ..) =>
+      contract_of(role=Owner, audited=true, preview=dry_run)
+    Preflight(dry_run~, ..) =>
+      contract_of(role=Editor, audited=true, preview=dry_run, job=true)
+    Job(Cancel(dry_run~, ..) | Resume(dry_run~, ..)) =>
+      contract_of(role=Editor, audited=true, preview=dry_run)
+    Job(_) => contract_of()
+    Operator(Issue(dry_run~, ..) | Revoke(dry_run~, ..)) =>
+      contract_of(role=Owner, audited=true, preview=dry_run)
+    Operator(List(reveal=false)) => contract_of()
+    Operator(List(reveal=true)) => contract_of(role=Owner, audited=true)
+  }
+}
+
+///|
 /// The least role that may run `self`, and whether its call is a row of the
 /// audit, answered or refused: a write, or a read that reveals personal
-/// fields. One exhaustive `match`, so a command added to `Request` without
-/// them does not compile. Revealing personal fields takes `Owner`.
+/// fields. Revealing personal fields takes `Owner`.
 pub fn Request::rule(self : Request) -> (Role, Bool) {
-  match self {
-    Doctor
-    | Report
-    | History(_)
-    | Diagnose(..)
-    | Replay(..)
-    | Plan(..)
-    | Inventory(..)
-    | Changes(..) => (Viewer, false)
-    Incidents(..) | Service(verb="status" | "check", ..) => (Viewer, false)
-    RelayHost({ verb: "init" | "retire" | "firewall", .. }) => (Owner, true)
-    RelayHost(_) => (Owner, false)
-    Relay(verb="report", ..) => (Viewer, true)
-    Relay(verb="ls" | "inspect", ..) => (Owner, false)
-    Mapping(verb="inspect", ..) | Rex(verb="inspect" | "ls", ..) =>
-      (Owner, false)
-    Mac(verb="apply", ..)
-    | Throughput(..)
-    | Mapping(..)
-    | Rex(..)
-    | Relay(..)
-    | Service(..) => (Owner, true)
-    Legacy | Mac(..) => (Owner, false)
-    Migrate({ verb: "handoff" | "compare" | "verify", .. }) => (Owner, false)
-    Migrate(_) => (Owner, true)
-    Dev({ verb: "catalog" | "inspect", .. }) => (Owner, false)
-    Dev(_) => (Owner, true)
-    Account({ verb: "inspect", .. }) => (Owner, false)
-    Account(_) => (Owner, true)
-    Manage(_) => (Admin, true)
-    Environment(..) => (User, false)
-    Db(Export) | Backup(..) | Verify(..) => (Owner, false)
-    Restore(..) => (Owner, true)
-    Preflight(..) | Job(Cancel(..) | Resume(..)) => (Editor, true)
-    Job(List | Show(..) | Wait(..) | Follow(..)) => (Viewer, false)
-    Operator(List(reveal=false)) => (Viewer, false)
-    Operator(List(reveal=true)) => (Owner, true)
-    Operator(Issue(..) | Revoke(..)) => (Owner, true)
-  }
+  let contract = self.contract()
+  (contract.role, contract.audited)
 }
 
 ///|
@@ -738,24 +797,7 @@ pub fn Answer::exit_code(
 ///|
 /// A preview never appends an audit row or starts a runner.
 pub fn Request::preview(self : Request) -> Bool {
-  match self {
-    Throughput(dry_run~, ..)
-    | Restore(dry_run~, ..)
-    | Mac(dry_run~, ..)
-    | Mapping(dry_run~, ..)
-    | Rex(dry_run~, ..)
-    | RelayHost({ dry_run, .. })
-    | Relay(dry_run~, ..)
-    | Service(dry_run~, ..)
-    | Migrate({ dry_run, .. })
-    | Dev({ dry_run, .. })
-    | Account({ dry_run, .. })
-    | Manage({ dry_run, .. })
-    | Preflight(dry_run~, ..)
-    | Job(Cancel(dry_run~, ..) | Resume(dry_run~, ..))
-    | Operator(Issue(dry_run~, ..) | Revoke(dry_run~, ..)) => dry_run
-    _ => false
-  }
+  self.contract().preview
 }
 
 ///|
