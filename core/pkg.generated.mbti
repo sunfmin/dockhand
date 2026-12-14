@@ -177,6 +177,14 @@ pub(all) struct Change {
 pub fn Change::line(Self) -> String
 
 #derive(Eq, @debug.Debug)
+pub(all) struct Contract {
+  role : Role
+  audited : Bool
+  preview : Bool
+  job : Bool
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum DbVerb {
   Export
 }
@@ -427,6 +435,7 @@ pub(all) enum Request {
   Job(JobVerb)
   Operator(OperatorVerb)
 }
+pub fn Request::contract(Self) -> Contract
 pub fn Request::job(Self) -> Bool
 pub fn Request::preview(Self) -> Bool
 pub fn Request::rule(Self) -> (Role, Bool)
