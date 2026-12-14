@@ -94,6 +94,14 @@
       "end": 353,
       "hash": "158c32727cddc717",
       "reason": "run through the built program by cmd/main/migrate_wbtest.mbt “migration binds a new identity and accepts only a verified login and private Rex before switching”, “migration refuses links sockets secrets and stale snapshots without exporting” and “a corrupt or conflicting move is refused and an interrupted import resumes without overwrites”"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/dev.mbt",
+      "start": 6,
+      "end": 328,
+      "hash": "f78193832cd6c6a4",
+      "reason": "run through the built program by cmd/main/dev_wbtest.mbt “development templates are versioned locally and refuse incompatible pins”, “cached tools deduplicate and verify as standard users with explicit login handoff” and “a wrong version preserves active tools and rollback reselects the last working set”"
     }
   ],
   "kept_mutants": [
