@@ -38,7 +38,7 @@ async test "legacy inventory never approves retirement or initializes a store" {
       } else {
         assert_eq(field(row, "acceptance"), "pending")
         let words = field(row, "command").split(" ").collect()
-        let help = manual().command_help(words[0].to_owned())
+        let help = test_manual.help.command_help(words[0].to_owned())
         if words.length() > 1 {
           assert_true(help.contains(words[1]), msg=source)
         }

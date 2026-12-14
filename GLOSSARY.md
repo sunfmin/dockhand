@@ -10,6 +10,8 @@ Dockhand helps an operator check a development host or relay. It distinguishes w
 
 **Request** — A command decoded from arguments or versioned JSON. The CLI dispatches the same request locally or to the **serving machine**. Job and change requests can stream events before the final answer, which determines the exit code.
 
+**Command manual** — The command descriptions that parse arguments and define which **requests** the **serving machine** accepts over HTTP. The server and `dockhand help api` use the same list of paths and its streaming subset. Local commands and internal runners stay off that list.
+
 **Preflight** — A recorded check that the **serving machine** can start the programs it needs for network diagnostics and credential access. A repeat request with the same key refers to the same check.
 
 **Node** — A Tailscale identity within one tailnet. Its display name and addresses may change.

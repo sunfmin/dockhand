@@ -154,13 +154,13 @@ async test "--version names the binary and its stamped version" {
 }
 
 ///|
-let test_manual : @help.Help[Command] = manual()
+let test_manual : Manual = manual()
 
 ///|
 async test "--help answers the manual's index" {
   let (code, out, err) = run(["--help"], tools=false)
   assert_eq((code, err), (0, ""))
-  assert_eq(out, test_manual.index())
+  assert_eq(out, test_manual.help.index())
 }
 
 ///|
@@ -180,7 +180,7 @@ async test "a command there is not is refused: usage, exit 2" {
 
 ///|
 test "the manual is whole" {
-  @help.check(test_manual)
+  @help.check(test_manual.help)
 }
 
 ///|
@@ -601,9 +601,8 @@ async test "all served commands authenticate and enforce roles on decoded reques
     @fs.write_text(plan, plan_input)
     let archive = replay + ".backup"
     @fs.write_text(archive, answered([..served.here, "backup"]).stringify())
-    let commands = paths(test_manual)
-    assert_true(commands.length() > 0)
-    for (_, path, _) in commands {
+    assert_false(test_manual.paths.is_empty())
+    for path in test_manual.paths {
       let argv = path
         .split("/")
         .filter(w => w != "")
@@ -836,24 +835,44 @@ async test "every command in the manual has its path, served, with no list of it
     .collect()
   let (code, api, _) = run(["help", "api"], tools=false)
   assert_eq(code, 0)
-  assert_false(api.contains("POST /proxy"))
+  let listed = []
+  for line in api.split("\n") {
+    if line.strip_prefix("- `POST ") is Some(rest) &&
+      rest.find("`") is Some(end) {
+      let path = rest[:end].to_owned()
+      assert_eq(
+        line.has_suffix(" A stream."),
+        path == "/changes" || path.has_prefix("/job/"),
+        msg=path,
+      )
+      listed.push(path)
+    }
+  }
+  assert_eq(listed, test_manual.paths)
+  for name in named {
+    assert_true(
+      listed.any(p => p == "/" + name || p.has_prefix("/\{name}/")),
+      msg=name,
+    )
+  }
   with_served(served => {
-    let (head, body) = @http.post_json(served.url + "/proxy", {
-      "command": "proxy",
-    })
-    assert_eq((head.code, fault_code(body.json())), (404, "unknown_path"))
-    let commands = paths(test_manual)
-    for name in named {
-      assert_true(api.contains("- `POST /\{name}"), msg="\{name}: \{api}")
-      for command in commands {
-        if command.1.has_prefix("/\{name}") {
-          let (head, body) = @http.post_json(served.url + command.1, {
-            "command": Json::string(name),
-          })
-          assert_true(fault_code(body.json()) != "unknown_path", msg=command.1)
-          ignore(head)
-        }
-      }
+    for path in ["/proxy", "/job/run", "/service/run"] {
+      assert_false(listed.contains(path))
+      let (head, body) = @http.post_json(served.url + path, {
+        "command": "proxy",
+      })
+      assert_eq(
+        (head.code, fault_code(body.json())),
+        (404, "unknown_path"),
+        msg=path,
+      )
+    }
+    for path in listed {
+      let name = path.split("/").collect()[1].to_owned()
+      let (_, body) = @http.post_json(served.url + path, {
+        "command": Json::string(name),
+      })
+      assert_true(fault_code(body.json()) != "unknown_path", msg=path)
     }
   })
 }
