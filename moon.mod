@@ -2,7 +2,7 @@ name = "dockhand"
 
 version = "0.1.0"
 
-description = "Operate Mac development hosts and Linux relays"
+description = "Onboards Mac dev hosts and Linux relays, and diagnoses Tailscale and Rex paths"
 
 readme = "README.md"
 
