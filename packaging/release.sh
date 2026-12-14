@@ -200,18 +200,28 @@ described() {
     exit 1
 }
 
-# for_agents: answers (in $agent) the formula's line marking the tool an
-# agent's, `# audience: agent`, when the repo holds skills/<name>/SKILL.md,
-# and nothing otherwise.
+# Keep the formula's selection sentence in sync with the skill's front matter.
 for_agents() {
     agent=
-    [ ! -f "skills/$NAME/SKILL.md" ] || agent="  # audience: agent
+    skill="skills/$NAME/SKILL.md"
+    [ -f "$skill" ] || return 0
+    when=$(awk '
+        NR == 1 { if ($0 != "---") exit 1; next }
+        /^---$/ { closed = 1; exit }
+        /^description:/ { count++; sub(/^description:[[:blank:]]*/, ""); text = $0 }
+        END {
+            if (!closed || count != 1 || text !~ /^Use when .+/) exit 1
+            print text
+        }
+    ' "$skill") || refuse "$skill needs one front matter description starting with Use when"
+    agent="  # audience: agent
+  # agent-when: $when
 "
 }
 
 # build <release or empty> <outdir>: the macOS arm64 binary and the formula
 # in <outdir>; answers (in $version) the version the binary says. An empty
-# release builds the development form. The formula's desc and agent line are
+# release builds the development form. The formula's desc and agent lines are
 # checked first, before anything is built.
 build() {
     described

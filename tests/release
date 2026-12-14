@@ -140,8 +140,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not any(c.startswith("gh release edit") for c in release("publish", dist, fault="upload", **linux))
     print("test_linux_archive_integrity")
 
-    # The formula's desc is moon.mod's description, held to one standard, and
-    # its `# audience: agent` follows the skill. A refused desc builds nothing.
+    # The formula's desc comes from moon.mod and its agent lines from the skill.
     good = "Onboards Mac dev hosts and Linux relays, and diagnoses Tailscale and Rex paths"
     assert f'description = "{good}"' in (root / "moon.mod").read_text()
     mod = (home / "moon.mod").read_text()
@@ -161,11 +160,19 @@ with tempfile.TemporaryDirectory() as tmp:
     candidate.write_text('#!/bin/sh\necho "dockhand 0.1.1"\n')
     release("build", out, ok=True, version=tag)
     formula = (out / "dockhand.rb").read_text()
-    assert f'  desc "{good}"' in formula and "# audience: agent" not in formula
-    (home / "skills/dockhand").mkdir(parents=True)
-    shutil.copy(root / "skills/dockhand/SKILL.md", home / "skills/dockhand/SKILL.md")
+    assert f'  desc "{good}"' in formula
+    assert "# audience: agent" not in formula and "# agent-when:" not in formula
+    skill = home / "skills/dockhand/SKILL.md"
+    skill.parent.mkdir(parents=True)
+    shutil.copy(root / "skills/dockhand/SKILL.md", skill)
+    when = next(line.removeprefix("description: ") for line in skill.read_text().splitlines()
+                if line.startswith("description: "))
     release("build", out, ok=True, version=tag)
     formula = (out / "dockhand.rb").read_text()
-    assert formula.count("# audience: agent") == 1, formula
-    assert formula.index("# audience: agent") < formula.index("  desc ")
+    assert formula.count("# audience: agent") == formula.count("# agent-when:") == 1
+    assert formula.splitlines()[1:4] == [
+        "  # audience: agent", f"  # agent-when: {when}", f'  desc "{good}"']
+    for invalid in ("", "description: Missing prefix\n", f"description: {when}\n" * 2):
+        skill.write_text(f"---\nname: dockhand\n{invalid}---\ndescription: Use when reading the body.\n")
+        assert not any(c.startswith("moon build") for c in release("build", out))
     print("test_release_formula_desc")
