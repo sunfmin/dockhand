@@ -1,6 +1,6 @@
 ---
 name: dockhand
-description: Onboard a Mac development host or Linux relay, diagnose Tailscale and Rex paths across networks, protect active work, add or roll back relays, migrate employees and hand verified results to Factorium.
+description: Use when asked to check a Mac’s network speed or find out why it feels slow (Mac Studio 网速慢), diagnose Tailscale or Rex paths across networks, onboard a Mac development host or Linux relay, protect active work, add or roll back relays, migrate employees or hand verified results to Factorium.
 ---
 
 # Dockhand
