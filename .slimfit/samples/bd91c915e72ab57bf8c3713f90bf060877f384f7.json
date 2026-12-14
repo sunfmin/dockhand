@@ -1,0 +1,29 @@
+{
+  "tip": "bd91c915e72ab57bf8c3713f90bf060877f384f7",
+  "from": "9bcf6164f4f1ef1491dd7720f13c8da96d83c098",
+  "pool": 97,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "help/request.mbt:111:13: replace != with == in doc [m-f670c927fd42734a]",
+        "outcome": "survived"
+      },
+      {
+        "name": "help/request.mbt:296:8: replace shape.verbs.is_empty() with false in Help::request_source [m-9e2c7945545f8cf8]",
+        "outcome": "survived"
+      },
+      {
+        "name": "help/request.mbt:564:8: replace field is List(_) && !(arg.kind is Valued(repeatable=true)) with true in field_faults [m-8ba2abdc35b59298]",
+        "outcome": "survived"
+      },
+      {
+        "name": "help/request.mbt:117:25: replace + with - in doc [m-5efe03dc1a870458]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "help/request.mbt:171:6: replace inner == \"\" with true in applied [m-33c27c624de84072]",
+        "outcome": "survived"
+      }
+    ]
+  }
+}

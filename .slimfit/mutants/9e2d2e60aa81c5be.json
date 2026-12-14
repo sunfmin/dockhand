@@ -1,0 +1,40 @@
+{
+  "tree": "bd91c915e72ab57bf8c3713f90bf060877f384f7+51b61a02cb3af2e3",
+  "picker": "agy:4160ec77-4c72-409d-ae9b-971d941a4d37:default",
+  "author": "codex:548e6000-e1db-551f-bc71-39b060e9dc32:default",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "help/help.mbt:195:21: replace true with false in CommandHelp::new [m-7de8ac13ea4c644f]",
+        "why": "Flips the default of whether commands generate a Request, which no existing test exercises since no command yet declares fields or calls request_source.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/request.mbt:84:39: replace || with && in fields_of [m-49f3dd45f3dc9a2c]",
+        "why": "Drops all fields for verb commands in both request_source and Help::request, and the newly added help/request.mbt has no tests in the diff.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/request.mbt:465:8: replace !self.read.contains(key) with false in Fields::end [m-7d5b2f5c94c687e3]",
+        "why": "Disables unknown-key rejection during JSON request decoding, which is untested here and would survive any happy-path test.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/request.mbt:579:32: replace || with && in field_faults [m-4b4cac02a6cb34e9]",
+        "why": "Misses duplicate field keys shared between a global argument and a verb-scoped argument in help::check, which no manual or test triggers.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "store/store.mbt:14:26: replace || with && in after [m-d6a990c3e47113d9]",
+        "why": "Makes the empty-cursor and >18-digit length guard always false, while store/contract.mbt only tests a non-digit cursor (\"x1\") for NotACursor.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 726
+}

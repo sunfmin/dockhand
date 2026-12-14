@@ -1,12 +1,12 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 19191,
-      "test_lines": 9694,
-      "tests": 235,
+      "prod_lines": 19884,
+      "test_lines": 9898,
+      "tests": 247,
       "failures": 0,
       "test_seconds": 3.076,
-      "covered_lines": 2761,
+      "covered_lines": 3028,
       "uncovered_lines": 195
     }
   },
@@ -55,38 +55,6 @@
     }
   ],
   "kept_spans": [
-    {
-      "suite": "moonbit",
-      "file": "help/parse.mbt",
-      "start": 13,
-      "end": 159,
-      "hash": "8bcae477be0c0b71",
-      "reason": "run through the built program by cmd/main/main_wbtest.mbt tests “--help answers the manual's index”, “a command there is not is refused: usage, exit 2”, “changes --since a cursor answers each change after it once, and db export the store” and “a store that cannot be opened is refused bad_store; a cursor not handed out, usage” (db nosuch)"
-    },
-    {
-      "suite": "moonbit",
-      "file": "help/help.mbt",
-      "start": 606,
-      "end": 608,
-      "hash": "2e5818ef7fbde17e",
-      "reason": "run through the built program by tests/walkthrough examples (help all succeeds) and cmd/main/main_wbtest.mbt “versioned files stdin and HTTP reject malformed or unknown inputs before writes” (help all has no unresolved placeholders)"
-    },
-    {
-      "suite": "moonbit",
-      "file": "help/help.mbt",
-      "start": 637,
-      "end": 637,
-      "hash": "8eb56e681473229a",
-      "reason": "run through the built program by tests/walkthrough examples (help all succeeds) and cmd/main/main_wbtest.mbt “versioned files stdin and HTTP reject malformed or unknown inputs before writes” (help all has no unresolved placeholders)"
-    },
-    {
-      "suite": "moonbit",
-      "file": "help/help.mbt",
-      "start": 644,
-      "end": 646,
-      "hash": "84a7740b6c957ef2",
-      "reason": "run through the built program by cmd/main/main_wbtest.mbt “every command in the manual has its path, served, with no list of its own” (help api lists served paths and excludes proxy)"
-    },
     {
       "suite": "moonbit",
       "file": "service/relay.mbt",
@@ -190,8 +158,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 3921,
-      "test_seconds": 98.634
+      "uncovered_lines": 3957,
+      "test_seconds": 85.561
     }
   }
 }
