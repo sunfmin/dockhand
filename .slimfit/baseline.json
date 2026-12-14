@@ -1,16 +1,24 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 19191,
-      "test_lines": 9694,
-      "tests": 235,
+      "prod_lines": 19206,
+      "test_lines": 9718,
+      "tests": 236,
       "failures": 0,
       "test_seconds": 3.076,
-      "covered_lines": 2761,
+      "covered_lines": 2767,
       "uncovered_lines": 195
     }
   },
-  "loosened": [],
+  "loosened": [
+    {
+      "suite": "moonbit",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 1.0,
+      "reason": "serve.mbt:491 !ready->false only skips removing the request's temp dir when writing an uploaded file into that just-made private dir fails; no fast test can make that write fail without fault injection"
+    }
+  ],
   "kept": [],
   "kept_files": [
     {
@@ -144,8 +152,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 3921,
-      "test_seconds": 91.259
+      "uncovered_lines": 3923,
+      "test_seconds": 129.08
     }
   }
 }

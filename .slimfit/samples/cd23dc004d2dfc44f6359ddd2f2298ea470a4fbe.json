@@ -1,0 +1,29 @@
+{
+  "tip": "cd23dc004d2dfc44f6359ddd2f2298ea470a4fbe",
+  "from": "cdef96e36661d3aace4df430e526a580dc9da4cb",
+  "pool": 14,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "tempdir/tempdir.mbt:12:52: replace + with - in make [m-0c2c634c2a76e4fe]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "cmd/main/main.mbt:658:80: replace + with - in manual [m-a6b4f2898d1b0f9d]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "serve/serve.mbt:504:11: replace true with false in Respond::request [m-d3a683d5b984c381]",
+        "outcome": "killed"
+      },
+      {
+        "name": "cmd/main/main.mbt:651:42: replace && with || in manual [m-d7906a85dae8f19d]",
+        "outcome": "killed"
+      },
+      {
+        "name": "tempdir/tempdir.mbt:12:58: replace + with - in make [m-aadf90f9b758fe8e]",
+        "outcome": "unviable"
+      }
+    ]
+  }
+}
