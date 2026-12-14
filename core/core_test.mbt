@@ -747,6 +747,54 @@ test "development requests keep owner review and reject credentials or ambiguous
 }
 
 ///|
+test "development downloads share one byte allowance across the observed pins" {
+  fn tool(pin : String, bytes : Int32, cents : Int32) -> @core.Package {
+    {
+      pin,
+      bytes,
+      cents,
+      url: "https://example.invalid/" + pin.replace(old="@", new="-"),
+      sha256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    }
+  }
+  let jq = tool("jq@1.7.1", 400, 2)
+  let node = tool("node@22.14.0", 600, 7)
+  let packages = [jq, node]
+  let probe : Json = {
+    "state": "pending",
+    "writable": true,
+    "proxy": "off",
+    "rows": Json::array(
+      packages.map(pkg => {
+        "pin": Json::string(pkg.pin),
+        "step": "download",
+        "observed": "",
+        "cached": false,
+        "login": "none",
+      }),
+    ),
+  }
+  assert_true(@core.observation(probe, [node, jq]) is None)
+  guard @core.observation(probe, packages) is Some(seen) else {
+    fail("expected the probe to match both pins")
+  }
+  let (plan, allowed, blocked) = seen.plan(packages, 999)
+  assert_eq((allowed, blocked), ([jq.pin], "budget"))
+  assert_true(
+    plan
+    is {
+      "download_bytes": "1000",
+      "estimated_cents": 9,
+      "blocked": "budget",
+      "tools": [{ "next": "download", .. }, { "next": "budget", .. }],
+      ..
+    },
+  )
+  let (_, allowed, blocked) = seen.plan(packages, 1000)
+  assert_eq((allowed, blocked), ([jq.pin, node.pin], ""))
+}
+
+///|
 test "report round trips and excludes arbitrary names and process details from aggregate usage" {
   let request = @core.Request::Report
   assert_eq(round_trip(request), request)
