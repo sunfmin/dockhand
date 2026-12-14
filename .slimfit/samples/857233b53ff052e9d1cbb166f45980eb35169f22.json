@@ -1,0 +1,29 @@
+{
+  "tip": "857233b53ff052e9d1cbb166f45980eb35169f22",
+  "from": "9f89120ac36595e84f5a84690f36258d9aa55d70",
+  "pool": 15,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "core/core.mbt:258:58: replace true with false in Request::contract [m-952b78484a30b3b4]",
+        "outcome": "killed"
+      },
+      {
+        "name": "core/core.mbt:271:40: replace true with false in Request::contract [m-ce872e5538705936]",
+        "outcome": "survived"
+      },
+      {
+        "name": "core/core.mbt:260:40: replace true with false in Request::contract [m-a79c71df8297723f]",
+        "outcome": "killed"
+      },
+      {
+        "name": "core/core.mbt:207:21: replace false with true in contract_of [m-691358ebe37a448b]",
+        "outcome": "killed"
+      },
+      {
+        "name": "core/core.mbt:239:39: replace true with false in Request::contract [m-4674a8adbe407c3d]",
+        "outcome": "survived"
+      }
+    ]
+  }
+}
