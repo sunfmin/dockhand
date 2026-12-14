@@ -97,14 +97,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "service/relay_host.mbt",
-      "start": 3,
-      "end": 291,
-      "hash": "07f4edf6ef2462a9",
-      "reason": "run through the built program by cmd/main/relay_host_wbtest.mbt “relay host intent resumes across local and authenticated commands”, “Ubuntu and AlmaLinux resume personal login without implying UDP”, “firewall adds only a reviewed live UDP port and reconciles a lost answer” and “a failed candidate trial preserves the old relay and requires both payload directions”"
-    },
-    {
-      "suite": "moonbit",
       "file": "service/relay_linux.mbt",
       "start": 3,
       "end": 314,
@@ -134,6 +126,14 @@
       "end": 365,
       "hash": "035f0a0fe9c16410",
       "reason": "run through the built program by cmd/main/user_wbtest.mbt \"user add dry-run checks both Mac UIDs and rejects incomplete process lists\", \"account creation rejects name UID and port collisions and privilege drift\", \"retirement rechecks the suspended identity work and home and repairs after deletion\", \"interrupted provisioning keeps the allocation and resumes only its own identity\" and \"served account changes require the reviewing owner and a current reservation\", which spawn main.exe against the account stand-in and assert reservations, refusals and repairs"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/relay_host.mbt",
+      "start": 3,
+      "end": 291,
+      "hash": "07f4edf6ef2462a9",
+      "reason": "run through the built program by cmd/main/relay_host_wbtest.mbt \"relay host intent resumes across local and authenticated commands\", \"Lighthouse capacity isolates optokens and preserves unknown readings\", \"firewall adds only a reviewed live UDP port and reconciles a lost answer\", \"a failed candidate trial preserves the old relay and requires both payload directions\" and \"interrupted firewall confirmation leaves concurrent reviewers one rule\", which spawn main.exe against the relay-host, lighthouse and trial-ssh stand-ins and assert plans, checks and refusals"
     }
   ],
   "kept_mutants": [
