@@ -97,14 +97,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "service/dev.mbt",
-      "start": 6,
-      "end": 328,
-      "hash": "f78193832cd6c6a4",
-      "reason": "run through the built program by cmd/main/dev_wbtest.mbt “development templates are versioned locally and refuse incompatible pins”, “cached tools deduplicate and verify as standard users with explicit login handoff” and “a wrong version preserves active tools and rollback reselects the last working set”"
-    },
-    {
-      "suite": "moonbit",
       "file": "service/user.mbt",
       "start": 22,
       "end": 365,
@@ -134,6 +126,14 @@
       "end": 1248,
       "hash": "a3d62e0d002a3aad",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt \"--version names the binary and its stamped version\", \"a command there is not is refused: usage, exit 2\", \"every command in the manual has its path, served, with no list of its own\", \"preflight preview, retry and follow preserve a single intent and job\" and \"operator issue shows its token once and list never…\", network_wbtest.mbt \"refuse unrecognized network inputs with actionable faults\", and each command's *_wbtest.mbt (dev, user, relay-host, service, backup), all of which spawn main.exe and assert the Request each argv dispatches and the Answer and exit it prints"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/dev.mbt",
+      "start": 6,
+      "end": 328,
+      "hash": "f78193832cd6c6a4",
+      "reason": "run through the built program by cmd/main/dev_wbtest.mbt \"development templates are versioned locally and refuse incompatible pins\", \"cached tools deduplicate and verify as standard users with explicit login handoff\", \"a wrong version preserves active tools and rollback reselects the last working set\", \"served development plans bind the owner and stale cache observations\" and \"interrupted development writes resume once under competing confirmations\", which spawn main.exe against stand-in tools and assert the catalog, plans, refusals and installed state"
     }
   ],
   "kept_mutants": [
