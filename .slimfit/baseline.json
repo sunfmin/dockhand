@@ -102,6 +102,14 @@
       "end": 328,
       "hash": "f78193832cd6c6a4",
       "reason": "run through the built program by cmd/main/dev_wbtest.mbt “development templates are versioned locally and refuse incompatible pins”, “cached tools deduplicate and verify as standard users with explicit login handoff” and “a wrong version preserves active tools and rollback reselects the last working set”"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/user.mbt",
+      "start": 22,
+      "end": 365,
+      "hash": "035f0a0fe9c16410",
+      "reason": "run through the built program by cmd/main/user_wbtest.mbt “standard accounts isolate homes port blocks and Rex across suspension”, “interrupted provisioning keeps the allocation and resumes only its own identity”, “served account changes require the reviewing owner and a current reservation” and “killed account confirmation is repaired once under competing retries”"
     }
   ],
   "kept_mutants": [
