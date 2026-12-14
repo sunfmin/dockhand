@@ -138,3 +138,33 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "stray" not in str(effects)
     assert not any(c.startswith("gh release edit") for c in release("publish", dist, fault="upload", **linux))
     print("test_linux_archive_integrity")
+
+    # The formula's desc is moon.mod's description, held to one standard, and
+    # its `# audience: agent` follows the skill. A refused desc builds nothing.
+    good = "Onboards Mac dev hosts and Linux relays, and diagnoses Tailscale and Rex paths"
+    assert f'description = "{good}"' in (root / "moon.mod").read_text()
+    mod = (home / "moon.mod").read_text()
+    def described(desc):
+        (home / "moon.mod").write_text(mod.replace(good, desc))
+    for desc, rule in (("", "is empty"), ("x" * 81, "more than Homebrew's 80"),
+                       ("Dockhand onboards Mac dev hosts", "starts with the tool's name"),
+                       ("The x binary: parses a command", "says how the tool is made"),
+                       ("Onboards Mac dev hosts.", "ends with a period")):
+        described(desc)
+        log.write_text("")
+        proc = sp.run(["packaging/release.sh", "dry"], cwd=home, env=dict(env, FAULT=""),
+                      capture_output=True, text=True, timeout=40)
+        assert proc.returncode and rule in proc.stderr, (desc, proc.stderr)
+        assert not any(c.startswith("moon build") for c in log.read_text().splitlines())
+    described(good)
+    candidate.write_text('#!/bin/sh\necho "dockhand 0.1.1"\n')
+    release("build", out, ok=True, version=tag)
+    formula = (out / "dockhand.rb").read_text()
+    assert f'  desc "{good}"' in formula and "# audience: agent" not in formula
+    (home / "skills/dockhand").mkdir(parents=True)
+    shutil.copy(root / "skills/dockhand/SKILL.md", home / "skills/dockhand/SKILL.md")
+    release("build", out, ok=True, version=tag)
+    formula = (out / "dockhand.rb").read_text()
+    assert formula.count("# audience: agent") == 1, formula
+    assert formula.index("# audience: agent") < formula.index("  desc ")
+    print("test_release_formula_desc")
