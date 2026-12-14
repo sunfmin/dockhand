@@ -1,12 +1,14 @@
+// tide-cli skeleton 25, 4cd81a7cb3b15f9a: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+
 ///|
 /// A store with the tables of jobs, in a directory of its own, which `body`
 /// uses and the test then removes.
 async fn with_jobs(body : async (@db.Store) -> Unit) -> Unit {
-  let root = @tempdir.make("tide-cli-jobs-")
-  defer @fs.remove(root, recursive=true)
-  let store = @db.open("\{root}/jobs.db", migrations=[], tables~)
-  defer store.close()
-  body(store)
+  @scratch.with_dir("jobs", async fn(root) {
+    let store = @db.open("\{root}/jobs.db", migrations=[], tables~)
+    defer store.close()
+    body(store)
+  })
 }
 
 ///|

@@ -82,24 +82,24 @@ fn reviewed(
     Operator(credential~, ..) => caller.who() + "/" + credential
     Anyone => ""
   }
-  let wire = ToJson::to_json(request)
-  if confirm is Some(id) {
-    return @operators.confirmed(
+  match
+    @operators.irreversible(
       store,
-      id~,
       who~,
-      request=wire,
+      request=ToJson::to_json(request),
+      confirm~,
       decide,
       authorized,
-    )
+    ) {
+    Ran(answer) => answer
+    Planned(plan) =>
+      Planned(
+        plan=plan.plan,
+        plan_id=plan.id,
+        plan_expires=plan.expires,
+        confirm="\{line} --confirm \{plan.id}",
+      )
   }
-  let plan = @operators.plan(store, who~, request=wire, decide)
-  Planned(
-    plan=plan.plan,
-    plan_id=plan.id,
-    plan_expires=plan.expires,
-    confirm="\{line} --confirm \{plan.id}",
-  )
 }
 
 ///|
