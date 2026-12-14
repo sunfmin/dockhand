@@ -97,14 +97,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "service/relay_linux.mbt",
-      "start": 3,
-      "end": 314,
-      "hash": "48b69539756b6877",
-      "reason": "run through the built program by tests/relay-linux. setup checks port conflicts, live UDP translation and selective conntrack cleanup. failure_and_recovery checks rollback and sync after interruption. after_boot verifies forwarding and DERP across reboot, then checks that uninstall removes owned tables and systemd units and preserves the foreign table."
-    },
-    {
-      "suite": "moonbit",
       "file": "cmd/main/main.mbt",
       "start": 678,
       "end": 1248,
@@ -134,6 +126,14 @@
       "end": 291,
       "hash": "07f4edf6ef2462a9",
       "reason": "run through the built program by cmd/main/relay_host_wbtest.mbt \"relay host intent resumes across local and authenticated commands\", \"Lighthouse capacity isolates optokens and preserves unknown readings\", \"firewall adds only a reviewed live UDP port and reconciles a lost answer\", \"a failed candidate trial preserves the old relay and requires both payload directions\" and \"interrupted firewall confirmation leaves concurrent reviewers one rule\", which spawn main.exe against the relay-host, lighthouse and trial-ssh stand-ins and assert plans, checks and refusals"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/relay_linux.mbt",
+      "start": 3,
+      "end": 314,
+      "hash": "48b69539756b6877",
+      "reason": "runs only against a real Linux host's nft, conntrack, ss and systemd: run through the built program by tests/relay-linux in the disposable two-namespace VM (setup, failure_and_recovery and after_boot assert atomic deploys, foreign-rule refusal, live forwarding and rollback). Its string helpers (normalized, table, other_dnat) decide only against what real nft prints, so a fast test could assert only a hand-written guess of that format"
     }
   ],
   "kept_mutants": [
