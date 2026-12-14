@@ -118,6 +118,14 @@
       "end": 291,
       "hash": "07f4edf6ef2462a9",
       "reason": "run through the built program by cmd/main/relay_host_wbtest.mbt “relay host intent resumes across local and authenticated commands”, “Ubuntu and AlmaLinux resume personal login without implying UDP”, “firewall adds only a reviewed live UDP port and reconciles a lost answer” and “a failed candidate trial preserves the old relay and requires both payload directions”"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/relay_linux.mbt",
+      "start": 3,
+      "end": 314,
+      "hash": "48b69539756b6877",
+      "reason": "run through the built program by tests/relay-linux. setup checks port conflicts, live UDP translation and selective conntrack cleanup. failure_and_recovery checks rollback and sync after interruption. after_boot verifies forwarding and DERP across reboot, then checks that uninstall removes owned tables and systemd units and preserves the foreign table."
     }
   ],
   "kept_mutants": [
