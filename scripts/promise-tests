@@ -19,8 +19,9 @@ def diagnose(log):
         path = Path(mbt or script)
         if not path.is_absolute() and path.is_file():
             details.append(f"{path}:{row or line}")
-    details.extend(re.findall(r'^(?:AssertionError|ValueError|TypeError|FileNotFoundError|'
-                              r'TimeoutExpired)\b|Error: \[\d+\]|'
+    # Any exception class that ends a traceback, and its errno: never its message.
+    details.extend(re.findall(r'^[\w.]*(?:Error|Exception|Interrupt|Exit|Expired)\b'
+                              r'(?:: \[Errno \d+\])?|Error: \[\d+\]|'
                               r'@process\.run\(\): (?:No such file or directory|Permission denied)',
                               log, re.M))
     if details:

@@ -42,7 +42,8 @@ class ReleasePromises(unittest.TestCase):
         # assertions on either stream. Preserve the child code and both locations.
         result = subprocess.CompletedProcess(
             ["moon"], 27, passed + '[dockhand] test service/proxy_wbtest.mbt:2 ("one") failed: private-sentinel',
-            '  File "/private-sentinel/tests/proxy-lab", line 298\nAssertionError: private-sentinel')
+            '  File "/private-sentinel/tests/proxy-lab", line 298\nAssertionError: private-sentinel\n'
+            '  File "/private-sentinel/tests/proxy-lab", line 300\nOSError: [Errno 24] private-sentinel')
         with patch.dict(os.environ, {"PATH": os.environ["PATH"], "HOME": "/"}, clear=True), \
              patch("subprocess.run", return_value=result), \
              redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err, \
@@ -50,7 +51,9 @@ class ReleasePromises(unittest.TestCase):
             runpy.run_path(str(script))
         self.assertEqual(failure.exception.code, 27)
         self.assertEqual(out.getvalue(), "")
-        for detail in ("service/proxy_wbtest.mbt:2", "tests/proxy-lab:298", "AssertionError", "exited 27"):
+        # Any error class is named, with its errno, never its message.
+        for detail in ("service/proxy_wbtest.mbt:2", "tests/proxy-lab:298", "tests/proxy-lab:300",
+                       "AssertionError", "OSError: [Errno 24]", "exited 27"):
             self.assertIn(detail, err.getvalue())
         self.assertNotIn("private-sentinel", err.getvalue())
 
