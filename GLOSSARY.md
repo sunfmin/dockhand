@@ -54,4 +54,6 @@ Dockhand helps an operator check a development host or relay. It distinguishes w
 
 **Personal proxy** — An account’s loopback HTTP forwarder. The holder chooses its upstream server from a subscription. Each managed listener and its control API require separate credentials.
 
+**Proxy download** — A transfer through the holder’s verified listener. The **personal proxy** supplies curl options and passes any required credentials on standard input. If verification fails or recovery is pending, the installer reports the proxy offline and skips the transfer.
+
 **Tool policy** — The holder’s default for a tool launched by `dockhand proxy exec`. An explicit `dockhand proxy run` requests the **personal proxy** regardless of this default.

@@ -127,8 +127,11 @@ let proxy_boundary : String =
   #|def managed(state):
   #|    require(owns_ports(service_pid(state),port))
   #|
-  #|def curl_auth(password):
-  #|    return ('proxy-user = "'+password+'"\n').encode()
+  #|def curl_proxy(password):
+  #|    args = ['--proxy','http://'+host+':'+str(port)]
+  #|    if password is None:
+  #|        return args,b''
+  #|    return [*args,'--config','-'],('proxy-user = "'+password+'"\n').encode()
   #|
   #|def auth_probe(password):
   #|    conn = http.client.HTTPConnection(host,port,timeout=2)
@@ -147,3 +150,13 @@ let proxy_boundary : String =
   #|    require(re.fullmatch('dockhand:[a-f0-9]{64}',password))
   #|    require(auth_probe(None) == 407 and auth_probe(password) == 200)
   #|    return password
+  #|
+  #|def download_proxy():
+  #|    require(not root.is_symlink() and not private.is_symlink() and not pending.exists())
+  #|    if active.exists() or active.is_symlink():
+  #|        state = load_state()
+  #|        managed(state)
+  #|        return curl_proxy(credential(state))
+  #|    require(not agent.exists() and not job(label) and owner(port))
+  #|    socket.create_connection((host,port),1).close()
+  #|    return curl_proxy(None)
