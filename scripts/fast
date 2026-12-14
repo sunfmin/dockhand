@@ -17,4 +17,14 @@ rm -f .slimfit/out/measurement.json .slimfit/out/timed.json .slimfit/out/moonbit
     scripts/promise-tests --diagnose || :
     exit "$status"
 }
-python3 scripts/check-contracts "$DOCKHAND_CASES"
+# The first python3 on PATH that has tomllib, not whichever the first
+# python3 is: a mise shim has once handed this step the system's 3.9. With
+# none, the first runs it, and check-contracts refuses naming its version.
+python=python3
+IFS=:
+for dir in $PATH; do
+    [ -x "$dir/python3" ] && "$dir/python3" -c 'import tomllib' 2>/dev/null &&
+        { python=$dir/python3; break; }
+done
+unset IFS
+"$python" scripts/check-contracts "$DOCKHAND_CASES"
