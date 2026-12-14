@@ -43,26 +43,9 @@ async fn binary() -> String {
 async fn fixture(
   root : String,
   args : Array[String],
+  tools~ : Bool = true,
 ) -> (Array[String], Map[String, String]) {
-  let env : Map[String, String] = {
-    "HOME": root,
-    "PATH": "\{root}:/usr/bin:/bin",
-  }
-  local_tools(root)
-  managers(root, "Linux")
-  if args.last() == Some("report") {
-    vitals(root)
-  }
-  let fake = @fs.read_text(
-    "\{@env.current_dir().unwrap()}/tests/fake/tailscale",
-  )
-  @fs.write_text(
-    "\{root}/tailscale",
-    fake.replace(
-      old="#!/bin/sh",
-      new="#!/bin/sh\nif [ \"$1\" = --help ]; then exit 0; fi",
-    ),
-  )
+  let env : Map[String, String] = { "HOME": root, "PATH": root }
   let argv = []
   let mut field = false
   for arg in args {
@@ -75,20 +58,48 @@ async fn fixture(
       argv.push(arg)
     }
   }
+  // An authenticated loopback client needs neither optokens nor local
+  // probes. The server has its own home and runs the host tools there.
+  if !tools ||
+    (
+      argv is ["--server", url, ..] &&
+      url.has_prefix("http://127.0.0.1:") &&
+      env.contains("DOCKHAND_OPERATOR_TOKEN")
+    ) {
+    return (argv, env)
+  }
+  env["PATH"] = "\{root}:/usr/bin:/bin"
+  local_tools(root)
+  managers(root, "Linux")
+  if args.last() == Some("report") {
+    vitals(root)
+  }
+  let fake = @fs.read_text("tests/fake/tailscale")
+  @fs.write_text(
+    "\{root}/tailscale",
+    fake.replace(
+      old="#!/bin/sh",
+      new="#!/bin/sh\nif [ \"$1\" = --help ]; then exit 0; fi",
+    ),
+  )
   (argv, env)
 }
 
 ///|
 /// What the real binary answers `args`: its exit code, stdout and stderr.
 /// `exe` is the binary already built, when a test has it.
-async fn run(args : Array[String], exe? : String) -> (Int32, String, String) {
+async fn run(
+  args : Array[String],
+  exe? : String,
+  tools~ : Bool = true,
+) -> (Int32, String, String) {
   let exe = match exe {
     Some(exe) => exe
     None => binary()
   }
   let root = @fs.tmpdir(prefix="dockhand-client-")
   defer @fs.remove(root, recursive=true)
-  let (argv, env) = fixture(root, args)
+  let (argv, env) = fixture(root, args, tools~)
   let ran = @process.run(
     exe,
     argv,
@@ -129,8 +140,7 @@ async test "doctor finds missing dependencies and names fixes without creating a
     assert_true(
       missing[i].finding.contains(name) && missing[i].fix.contains(name),
     )
-    @fs.write_text("\{root}/\{name}", "#!/bin/sh\nexit 0\n")
-    @fs.chmod("\{root}/\{name}", 0o700)
+    @fs.write_text("\{root}/\{name}", "#!/bin/sh\nexit 0\n", permission=0o700)
   }
   assert_true(check().any(f => f.finding.contains("tailscale invalid")))
   assert_false(@fs.exists("\{root}/.local"))
@@ -138,21 +148,24 @@ async test "doctor finds missing dependencies and names fixes without creating a
 
 ///|
 async test "--version names the binary and its stamped version" {
-  let (code, out, err) = run(["--version"])
+  let (code, out, err) = run(["--version"], tools=false)
   assert_eq((code, err), (0, ""))
   assert_true(out.has_prefix("\{@core.binary} 0.1.0"), msg=out)
 }
 
 ///|
+let test_manual : @help.Help[Command] = manual()
+
+///|
 async test "--help answers the manual's index" {
-  let (code, out, err) = run(["--help"])
+  let (code, out, err) = run(["--help"], tools=false)
   assert_eq((code, err), (0, ""))
-  assert_eq(out, manual().index())
+  assert_eq(out, test_manual.index())
 }
 
 ///|
 async test "a command there is not is refused: usage, exit 2" {
-  let (code, out, err) = run(["nosuch"])
+  let (code, out, err) = run(["nosuch"], tools=false)
   assert_eq((code, err), (2, ""))
   let answer : @core.Answer = @json.from_json(@json.parse(out))
   guard answer is Refused(faults~, ..) && faults.length() == 1 else {
@@ -167,7 +180,7 @@ async test "a command there is not is refused: usage, exit 2" {
 
 ///|
 test "the manual is whole" {
-  @help.check(manual())
+  @help.check(test_manual)
 }
 
 ///|
@@ -588,7 +601,7 @@ async test "all served commands authenticate and enforce roles on decoded reques
     @fs.write_text(plan, plan_input)
     let archive = replay + ".backup"
     @fs.write_text(archive, answered([..served.here, "backup"]).stringify())
-    let commands = paths(manual())
+    let commands = paths(test_manual)
     assert_true(commands.length() > 0)
     for (_, path, _) in commands {
       let argv = path
@@ -803,7 +816,7 @@ async test "all served commands authenticate and enforce roles on decoded reques
 async test "every command in the manual has its path, served, with no list of its own" {
   // The commands, as `--help` lists them: one added to the manual is here
   // with no other edit, and so must its path be.
-  let (_, index, _) = run(["--help"])
+  let (_, index, _) = run(["--help"], tools=false)
   let named = index
     .split("\n")
     .filter_map(line => {
@@ -821,7 +834,7 @@ async test "every command in the manual has its path, served, with no list of it
       name != "request"
     })
     .collect()
-  let (code, api, _) = run(["help", "api"])
+  let (code, api, _) = run(["help", "api"], tools=false)
   assert_eq(code, 0)
   assert_false(api.contains("POST /proxy"))
   with_served(served => {
@@ -829,9 +842,10 @@ async test "every command in the manual has its path, served, with no list of it
       "command": "proxy",
     })
     assert_eq((head.code, fault_code(body.json())), (404, "unknown_path"))
+    let commands = paths(test_manual)
     for name in named {
       assert_true(api.contains("- `POST /\{name}"), msg="\{name}: \{api}")
-      for command in paths(manual()) {
+      for command in commands {
         if command.1.has_prefix("/\{name}") {
           let (head, body) = @http.post_json(served.url + command.1, {
             "command": Json::string(name),
@@ -1330,7 +1344,7 @@ async test "versioned files stdin and HTTP reject malformed or unknown inputs be
     )
     assert_eq((head.code, fault_code(body.json())), (400, "unknown_version"))
     assert_eq(answered([..served.here, "job", "list"]), { "jobs": [] })
-    let help = run(["help", "all"], exe~).1
+    let help = run(["help", "all"], exe~, tools=false).1
     for
       placeholder in [
         "Say here", "{const:", "{table:", "to replace", "dockhand tick", "dockhand count",
