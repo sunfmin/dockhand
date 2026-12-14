@@ -36,6 +36,14 @@
       "commits_90d": 36,
       "commits_total": 36,
       "reason": "The binary's thin effect layer, as tide-cli shapes it: one interface (argv) turned into one @core.Request and carried to service.handle, the Answer printed with its exit code. Most of its lines are the manual each command's help answers, read by agents as the only manual; the rest is one match arm per command. Its churn is one arm and one help text per new command. Splitting the manual or the arms across files would add seams without hiding anything; the rules (validation, roles, contracts) already live in core and service."
+    },
+    {
+      "suite": "moonbit",
+      "file": "core/core.mbt",
+      "prod_lines": 752,
+      "commits_90d": 25,
+      "commits_total": 25,
+      "reason": "The protocol's vocabulary in one place: Request, Role, Caller, Refusal, Answer and their exit codes and HTTP statuses, with the rules that decide on them (Request::contract, Caller::refusal, validate, needs_audit) behind a few functions every transport calls. Each feature adds a Request variant and its refusals here, which is its churn. Splitting the types from the rules that read them would make callers know both; core_test.mbt tests it through this interface."
     }
   ],
   "kept_spans": [
