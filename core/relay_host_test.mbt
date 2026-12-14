@@ -11,7 +11,7 @@ test "firewall range, source and snapshot validation fail closed" {
   }
   let req = @core.Request::RelayHost(op)
   assert_eq(@core.request(ToJson::to_json(req)), Ok(req))
-  assert_eq(req.rule(), (Owner, true))
+  assert_contract(req, Owner, audited=true)
   for source in ["", "0.0.0.0/32", "11.0.0.3/24", "1.1.1.1", "10.0.0.1/32"] {
     assert_true(@core.validate(RelayHost({ ..op, source, })) is Some(_))
   }

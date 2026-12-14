@@ -416,9 +416,10 @@ let proxy_actions : String =
   #|    write(folder(state)/'config.yaml',cfg)
   #|
   #|def fetch(password,url,*args):
+  #|    proxy_args,curl_input = curl_proxy(password)
   #|    return capture('curl','-q','-fsSL','--proto','=https','--max-time','6','--max-redirs','4',
-  #|                   '--noproxy','','--proxy','http://'+host+':'+str(port),'--config','-',*args,url,
-  #|                   data=curl_auth(password),timeout=8,codes=(0,28) if '-r' in args else (0,))
+  #|                   '--noproxy','',*proxy_args,*args,url,
+  #|                   data=curl_input,timeout=8,codes=(0,28) if '-r' in args else (0,))
   #|
   #|def check(state):
   #|    def works(fn):
@@ -581,9 +582,10 @@ let proxy_actions : String =
   #|
   #|original_mask = os.umask(0o077)
   #|fix = 'Use your standard Mac account with its assigned home and port block.'
-  #|try:
-  #|    print(json.dumps(command(json.loads(sys.argv[1]))))
-  #|except (Exception,KeyboardInterrupt):
-  #|    print(json.dumps(dict(error='proxy_unavailable',fix=fix)))
-  #|    sys.exit(1)
+  #|if __name__ == '__main__':
+  #|    try:
+  #|        print(json.dumps(command(json.loads(sys.argv[1]))))
+  #|    except (Exception,KeyboardInterrupt):
+  #|        print(json.dumps(dict(error='proxy_unavailable',fix=fix)))
+  #|        sys.exit(1)
   #|

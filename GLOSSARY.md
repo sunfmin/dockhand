@@ -10,6 +10,10 @@ Dockhand helps an operator check a development host or relay. It distinguishes w
 
 **Request** — A command decoded from arguments or versioned JSON. The CLI dispatches the same request locally or to the **serving machine**. Job and change requests can stream events before the final answer, which determines the exit code.
 
+**Command manual** — The command descriptions that parse arguments and define which **requests** the **serving machine** accepts over HTTP. The server and `dockhand help api` use the same list of paths and its streaming subset. Local commands and internal runners stay off that list.
+
+**Request contract** — The least role, audit requirement, preview status and eligibility for a stored job that the **serving machine** derives together from a decoded **request**. A preview keeps the underlying command’s role and audit classification but writes no audit row.
+
 **Preflight** — A recorded check that the **serving machine** can start the programs it needs for network diagnostics and credential access. A repeat request with the same key refers to the same check.
 
 **Node** — A Tailscale identity within one tailnet. Its display name and addresses may change.
@@ -49,5 +53,7 @@ Dockhand helps an operator check a development host or relay. It distinguishes w
 **Renewal handoff** — A reviewed transfer of responsibility for keeping a UDP mapping alive. Import records the observed binding while the previous manager still owns renewal. Release stops Dockhand renewal before the previous manager resumes.
 
 **Personal proxy** — An account’s loopback HTTP forwarder. The holder chooses its upstream server from a subscription. Each managed listener and its control API require separate credentials.
+
+**Proxy download** — A transfer through the holder’s verified listener. The **personal proxy** supplies curl options and passes any required credentials on standard input. If verification fails or recovery is pending, the installer reports the proxy offline and skips the transfer.
 
 **Tool policy** — The holder’s default for a tool launched by `dockhand proxy exec`. An explicit `dockhand proxy run` requests the **personal proxy** regardless of this default.
