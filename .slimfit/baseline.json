@@ -44,6 +44,14 @@
       "commits_90d": 25,
       "commits_total": 25,
       "reason": "The protocol's vocabulary in one place: Request, Role, Caller, Refusal, Answer and their exit codes and HTTP statuses, with the rules that decide on them (Request::contract, Caller::refusal, validate, needs_audit) behind a few functions every transport calls. Each feature adds a Request variant and its refusals here, which is its churn. Splitting the types from the rules that read them would make callers know both; core_test.mbt tests it through this interface."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/proxy.mbt",
+      "prod_lines": 581,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "Already deep: one function, proxy(args), hides the whole personal proxy (holder checks, subscription, mihomo launch and its boundary) as an embedded program executed in place of the binary. Its size is that program; its interface is the argv the proxy CLI takes, tested by cmd/main/dev_wbtest.mbt through the built binary and by tests/proxy-contract against mihomo."
     }
   ],
   "kept_spans": [
