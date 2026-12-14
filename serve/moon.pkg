@@ -13,7 +13,7 @@ import {
 }
 
 import {
-  "dockhand/tempdir",
+  "dockhand/scratch",
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/http",

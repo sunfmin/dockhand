@@ -1,7 +1,10 @@
+// tide-cli skeleton 25, 5caed0199afb4d13: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 // The runtime of the capability `operators`: the credentials of a tool's
 // operators, the audit of every write, and the plans of its irreversible
 // commands, every rule of `tide-cli help operators` but the tool's roles
-// and commands held here.
+// and commands held here. `tide-cli add operators` copies this package into
+// the tool as it is, each file headed as the skeleton's, its import of `db`
+// renamed to the tool's.
 // It rests on `db`, linked from SQLite's C amalgamation: native only.
 supported_targets = "+native"
 
@@ -14,7 +17,6 @@ import {
 }
 
 import {
-  "dockhand/tempdir",
+  "dockhand/scratch",
   "moonbitlang/core/async",
-  "moonbitlang/core/async/fs",
 } for "test"

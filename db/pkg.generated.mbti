@@ -8,8 +8,6 @@ import {
 }
 
 // Values
-pub const RETENTION : Int32 = 2592000
-
 pub async fn open(String, migrations~ : Array[String], tables? : String) -> Store raise StoreError
 
 pub async fn open_current(String, known~ : Int32) -> Store? raise StoreError

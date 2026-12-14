@@ -1,3 +1,5 @@
+// tide-cli skeleton 25, 29773ac92ece9ab8: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+
 ///|
 /// The largest file the tests' server takes, in bytes.
 let max_file : Int64 = 16L
@@ -126,45 +128,45 @@ async test "healthz and readyz answer while it serves; the request id is echoed 
 
 ///|
 async test "a file is sent as a part its field names, and read on the server" {
-  let root = @tempdir.make("serve-test-")
-  defer @fs.remove(root, recursive=true)
-  @fs.write_text("\{root}/photo", "small")
-  with_server(url => {
-    let answer = @serve.call(
-      url,
-      { "command": "echo", "photo": Json::string("\{root}/photo"), "n": 1 },
-      files=["photo"],
-      max_file~,
-    )
-    assert_eq(answer, { "command": "echo", "photo": "small", "n": 1 })
+  @scratch.with_dir("serve-test", async fn(root) {
+    @fs.write_text("\{root}/photo", "small")
+    with_server(url => {
+      let answer = @serve.call(
+        url,
+        { "command": "echo", "photo": Json::string("\{root}/photo"), "n": 1 },
+        files=["photo"],
+        max_file~,
+      )
+      assert_eq(answer, { "command": "echo", "photo": "small", "n": 1 })
+    })
   })
 }
 
 ///|
 async test "a file past the limit is refused too_large: by the client before it is read, by the server once read past" {
-  let root = @tempdir.make("serve-test-")
-  defer @fs.remove(root, recursive=true)
-  @fs.write_text("\{root}/photo", "seventeen bytes!!")
-  with_server(url => {
-    let request : Json = {
-      "command": "echo",
-      "photo": Json::string("\{root}/photo"),
-    }
-    let refused = refusal(() => {
-      @serve.call(url, request, files=["photo"], max_file~) |> ignore
+  @scratch.with_dir("serve-test", async fn(root) {
+    @fs.write_text("\{root}/photo", "seventeen bytes!!")
+    with_server(url => {
+      let request : Json = {
+        "command": "echo",
+        "photo": Json::string("\{root}/photo"),
+      }
+      let refused = refusal(() => {
+        @serve.call(url, request, files=["photo"], max_file~) |> ignore
+      })
+      assert_eq(refused, Some(TooLarge(file="\{root}/photo", limit=max_file)))
+      // Sent anyway, the server refuses it.
+      let form = "--b\r\nContent-Disposition: form-data; name=\"request\"\r\n\r\n{\"command\":\"echo\",\"photo\":\"photo\"}\r\n--b\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"photo\"\r\n\r\nseventeen bytes!!\r\n--b--\r\n"
+      let (head, body) = @http.post_binary(url + "/echo", @utf8.encode(form), headers={
+        "Content-Type": "multipart/form-data; boundary=b",
+      })
+      assert_eq((head.code, body.json()), (413, { "code": "too_large" }))
+      // A body past the file's limit and the room beside it is refused as it
+      // is read.
+      let big = "x".repeat((max_file + @serve.ROOM).to_int() + 1)
+      let (head, _) = @http.post_text(url + "/echo", big)
+      assert_eq(head.code, 413)
     })
-    assert_eq(refused, Some(TooLarge(file="\{root}/photo", limit=max_file)))
-    // Sent anyway, the server refuses it.
-    let form = "--b\r\nContent-Disposition: form-data; name=\"request\"\r\n\r\n{\"command\":\"echo\",\"photo\":\"photo\"}\r\n--b\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"photo\"\r\n\r\nseventeen bytes!!\r\n--b--\r\n"
-    let (head, body) = @http.post_binary(url + "/echo", @utf8.encode(form), headers={
-      "Content-Type": "multipart/form-data; boundary=b",
-    })
-    assert_eq((head.code, body.json()), (413, { "code": "too_large" }))
-    // A body past the file's limit and the room beside it is refused as it
-    // is read.
-    let big = "x".repeat((max_file + @serve.ROOM).to_int() + 1)
-    let (head, _) = @http.post_text(url + "/echo", big)
-    assert_eq(head.code, 413)
   })
 }
 
@@ -461,5 +463,82 @@ async test "a stream's client reads an answer of neither length nor chunks until
     assert_eq(line(out), Some("{\"bytes\":2}"))
     assert_eq(answer.wait(), Some({ "bytes": 2 }))
     server.close()
+  })
+}
+
+///|
+/// What the server answers on `conn` once `text` is sent on it: the
+/// response whole, up to the end of its chunked body.
+async fn exchange(conn : @socket.Tcp, text : String) -> String {
+  conn.write(@utf8.encode(text))
+  let got = StringBuilder()
+  while !got.to_string().has_suffix("0\r\n\r\n") {
+    guard conn.read() is Some(bytes) else { break }
+    got.write_string(@utf8.decode(bytes))
+  }
+  got.to_string()
+}
+
+///|
+async test "cancelled, serve answers readyz not_ready on a connection open and the request in flight, takes no new connection, then ends" {
+  @async.with_task_group(group => {
+    let url = Ref("")
+    let ended = Ref(false)
+    let served = group.spawn(() => {
+      defer {
+        ended.val = true
+      }
+      @serve.serve(
+        "127.0.0.1:0",
+        paths=["/echo"],
+        answer=(request, _) => (200, request),
+        refused~,
+        listening=at => url.val = at,
+        max_file~,
+      )
+    })
+    while url.val == "" {
+      @async.sleep(5)
+    }
+    let address = @socket.Addr::parse(url.val.strip_prefix("http://").unwrap())
+    let idle = @socket.Tcp::connect(address)
+    defer idle.close()
+    let ready = exchange(idle, "GET /readyz HTTP/1.1\r\nHost: x\r\n\r\n")
+    assert_true(ready.has_prefix("HTTP/1.1 200"), msg=ready)
+    // A request in flight: its body only half sent.
+    let body = "{\"command\":\"echo\"}"
+    let flight = @socket.Tcp::connect(address)
+    defer flight.close()
+    flight.write(
+      @utf8.encode(
+        "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: \{body.length()}\r\n\r\n" +
+        body[:5].to_owned(),
+      ),
+    )
+    @async.sleep(100)
+    served.cancel()
+    // It takes no new connection.
+    let mut refused = false
+    for i = 0; i < 200 && !refused; i = i + 1 {
+      refused = try {
+        @socket.Tcp::connect(address).close()
+        false
+      } catch {
+        _ => true
+      }
+      @async.sleep(10)
+    }
+    assert_true(refused, msg="it still takes new connections")
+    let ready = exchange(idle, "GET /readyz HTTP/1.1\r\nHost: x\r\n\r\n")
+    assert_true(ready.has_prefix("HTTP/1.1 503"), msg=ready)
+    assert_true(ready.contains("\"code\":\"not_ready\""), msg=ready)
+    let answered = exchange(flight, body[5:].to_owned())
+    assert_true(answered.has_prefix("HTTP/1.1 200"), msg=answered)
+    assert_true(answered.contains(body), msg=answered)
+    // Then it ends, nothing more sent to it.
+    for i = 0; i < 500 && !ended.val; i = i + 1 {
+      @async.sleep(10)
+    }
+    assert_true(ended.val, msg="it did not end")
   })
 }

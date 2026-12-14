@@ -28,6 +28,30 @@
       "commits_90d": 25,
       "commits_total": 25,
       "reason": "request and the JSON traits share one versioned format for saved jobs, files and HTTP. Checking supplied fields against the encoder rejects unknown keys and lossy values without a second field list. Per-command codecs would scatter that rule and the precedence of untagged answers. Round trips and malformed input tests exercise the public interface."
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "prod_lines": 1306,
+      "commits_90d": 36,
+      "commits_total": 36,
+      "reason": "The binary's thin effect layer, as tide-cli shapes it: one interface (argv) turned into one @core.Request and carried to service.handle, the Answer printed with its exit code. Most of its lines are the manual each command's help answers, read by agents as the only manual; the rest is one match arm per command. Its churn is one arm and one help text per new command. Splitting the manual or the arms across files would add seams without hiding anything; the rules (validation, roles, contracts) already live in core and service."
+    },
+    {
+      "suite": "moonbit",
+      "file": "core/core.mbt",
+      "prod_lines": 752,
+      "commits_90d": 25,
+      "commits_total": 25,
+      "reason": "The protocol's vocabulary in one place: Request, Role, Caller, Refusal, Answer and their exit codes and HTTP statuses, with the rules that decide on them (Request::contract, Caller::refusal, validate, needs_audit) behind a few functions every transport calls. Each feature adds a Request variant and its refusals here, which is its churn. Splitting the types from the rules that read them would make callers know both; core_test.mbt tests it through this interface."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/proxy.mbt",
+      "prod_lines": 581,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "Already deep: one function, proxy(args), hides the whole personal proxy (holder checks, subscription, mihomo launch and its boundary) as an embedded program executed in place of the binary. Its size is that program; its interface is the argv the proxy CLI takes, tested by cmd/main/dev_wbtest.mbt through the built binary and by tests/proxy-contract against mihomo."
     }
   ],
   "kept_spans": [
@@ -97,11 +121,19 @@
     },
     {
       "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "start": 678,
+      "end": 1248,
+      "hash": "a3d62e0d002a3aad",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt \"--version names the binary and its stamped version\", \"a command there is not is refused: usage, exit 2\", \"every command in the manual has its path, served, with no list of its own\", \"preflight preview, retry and follow preserve a single intent and job\" and \"operator issue shows its token once and list never…\", network_wbtest.mbt \"refuse unrecognized network inputs with actionable faults\", and each command's *_wbtest.mbt (dev, user, relay-host, service, backup), all of which spawn main.exe and assert the Request each argv dispatches and the Answer and exit it prints"
+    },
+    {
+      "suite": "moonbit",
       "file": "service/dev.mbt",
       "start": 6,
       "end": 328,
       "hash": "f78193832cd6c6a4",
-      "reason": "run through the built program by cmd/main/dev_wbtest.mbt “development templates are versioned locally and refuse incompatible pins”, “cached tools deduplicate and verify as standard users with explicit login handoff” and “a wrong version preserves active tools and rollback reselects the last working set”"
+      "reason": "run through the built program by cmd/main/dev_wbtest.mbt \"development templates are versioned locally and refuse incompatible pins\", \"cached tools deduplicate and verify as standard users with explicit login handoff\", \"a wrong version preserves active tools and rollback reselects the last working set\", \"served development plans bind the owner and stale cache observations\" and \"interrupted development writes resume once under competing confirmations\", which spawn main.exe against stand-in tools and assert the catalog, plans, refusals and installed state"
     },
     {
       "suite": "moonbit",
@@ -109,7 +141,7 @@
       "start": 22,
       "end": 365,
       "hash": "035f0a0fe9c16410",
-      "reason": "run through the built program by cmd/main/user_wbtest.mbt “standard accounts isolate homes port blocks and Rex across suspension”, “interrupted provisioning keeps the allocation and resumes only its own identity”, “served account changes require the reviewing owner and a current reservation” and “killed account confirmation is repaired once under competing retries”"
+      "reason": "run through the built program by cmd/main/user_wbtest.mbt \"user add dry-run checks both Mac UIDs and rejects incomplete process lists\", \"account creation rejects name UID and port collisions and privilege drift\", \"retirement rechecks the suspended identity work and home and repairs after deletion\", \"interrupted provisioning keeps the allocation and resumes only its own identity\" and \"served account changes require the reviewing owner and a current reservation\", which spawn main.exe against the account stand-in and assert reservations, refusals and repairs"
     },
     {
       "suite": "moonbit",
@@ -117,7 +149,7 @@
       "start": 3,
       "end": 291,
       "hash": "07f4edf6ef2462a9",
-      "reason": "run through the built program by cmd/main/relay_host_wbtest.mbt “relay host intent resumes across local and authenticated commands”, “Ubuntu and AlmaLinux resume personal login without implying UDP”, “firewall adds only a reviewed live UDP port and reconciles a lost answer” and “a failed candidate trial preserves the old relay and requires both payload directions”"
+      "reason": "run through the built program by cmd/main/relay_host_wbtest.mbt \"relay host intent resumes across local and authenticated commands\", \"Lighthouse capacity isolates optokens and preserves unknown readings\", \"firewall adds only a reviewed live UDP port and reconciles a lost answer\", \"a failed candidate trial preserves the old relay and requires both payload directions\" and \"interrupted firewall confirmation leaves concurrent reviewers one rule\", which spawn main.exe against the relay-host, lighthouse and trial-ssh stand-ins and assert plans, checks and refusals"
     },
     {
       "suite": "moonbit",
@@ -125,7 +157,7 @@
       "start": 3,
       "end": 314,
       "hash": "48b69539756b6877",
-      "reason": "run through the built program by tests/relay-linux. setup checks port conflicts, live UDP translation and selective conntrack cleanup. failure_and_recovery checks rollback and sync after interruption. after_boot verifies forwarding and DERP across reboot, then checks that uninstall removes owned tables and systemd units and preserves the foreign table."
+      "reason": "runs only against a real Linux host's nft, conntrack, ss and systemd: run through the built program by tests/relay-linux in the disposable two-namespace VM (setup, failure_and_recovery and after_boot assert atomic deploys, foreign-rule refusal, live forwarding and rollback). Its string helpers (normalized, table, other_dnat) decide only against what real nft prints, so a fast test could assert only a hand-written guess of that format"
     }
   ],
   "kept_mutants": [
@@ -140,6 +172,20 @@
       "mutant": "core/mapping.mbt: replace == with != in transferable [m-a5e6d0a6285cfb6f]",
       "hash": "33e0953dc820be3a",
       "reason": "Negating equality in proof_ensure changes the proof obligation alone. The Boolean returned by transferable is unchanged for every input."
+    }
+  ],
+  "kept_levels": [
+    {
+      "suite": "moonbit",
+      "metric": "uncovered_lines",
+      "level": 3921.0,
+      "reason": "The rise from 195 to ~3950 is the feature landings #7-#22 (per-machine services, backup, network checks, Rex takeover, Linux UDP relay and DERP, relay hosts, standard accounts, dev templates and personal proxy, migration, reports, legacy replacement). Their effect code runs only inside main.exe, which the cmd/main tests spawn, or against a real Linux/Mac host (tests/relay-linux, tests/trial), so coverage cannot see it; the spans are kept one by one with the tests that run them. Since 2026-12-12 the level is flat (4012 to 3921)."
+    },
+    {
+      "suite": "moonbit",
+      "metric": "test_seconds",
+      "level": 91.259,
+      "reason": "The rise from 3s to ~85-130s is the CLI acceptance tests the feature landings #7-#22 brought with them (235 tests, most spawning main.exe against stand-in tools, a real SQLite store and a served loopback HTTP endpoint), which is what proves each command's plans, refusals and recovery. The run's per-test time is an even split (0.639s each), naming no slow test to cut; the last landings fell from 175s to 85s as load-bound flakes were removed."
     }
   ],
   "measured": {
