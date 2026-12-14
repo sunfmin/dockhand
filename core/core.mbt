@@ -248,13 +248,9 @@ pub fn Request::contract(self : Request) -> Contract {
       contract_of(role=Owner, audited=true, preview=dry_run)
     Mac(verb="apply", dry_run~, ..) =>
       contract_of(role=Owner, audited=true, preview=dry_run)
-    Mac(verb="bootstrap" | "profile" | "check", dry_run~, ..) =>
-      contract_of(role=Owner, preview=dry_run)
     Mac(dry_run~, ..) => contract_of(role=Owner, preview=dry_run)
     Mapping(verb="inspect", dry_run~, ..) =>
       contract_of(role=Owner, preview=dry_run)
-    Mapping(verb="import", dry_run=true, ..) =>
-      contract_of(role=Owner, audited=true, preview=true)
     Mapping(dry_run~, ..) =>
       contract_of(role=Owner, audited=true, preview=dry_run)
     Rex(verb="inspect" | "ls", dry_run~, ..) =>
@@ -268,14 +264,14 @@ pub fn Request::contract(self : Request) -> Contract {
       contract_of(role=Owner, audited=true, preview=dry_run)
     Throughput(dry_run~, ..) =>
       contract_of(role=Owner, audited=true, preview=dry_run)
-    Db(_) | Backup(..) | Verify(..) => contract_of(role=Owner)
+    Db(Export) | Backup(..) | Verify(..) => contract_of(role=Owner)
     Restore(dry_run~, ..) =>
       contract_of(role=Owner, audited=true, preview=dry_run)
     Preflight(dry_run~, ..) =>
       contract_of(role=Editor, audited=true, preview=dry_run, job=true)
     Job(Cancel(dry_run~, ..) | Resume(dry_run~, ..)) =>
       contract_of(role=Editor, audited=true, preview=dry_run)
-    Job(_) => contract_of()
+    Job(List | Show(..) | Wait(..) | Follow(..)) => contract_of()
     Operator(Issue(dry_run~, ..) | Revoke(dry_run~, ..)) =>
       contract_of(role=Owner, audited=true, preview=dry_run)
     Operator(List(reveal=false)) => contract_of()

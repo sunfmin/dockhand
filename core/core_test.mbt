@@ -871,7 +871,10 @@ test "a request's contract names its preview and job" {
   assert_false(
     @core.Request::Service(verb="check", id=None, confirm=None, dry_run=false).job(),
   )
-  assert_true(
-    @core.Request::Preflight(key="check", confirm=None, dry_run=false).job(),
+  let preview = @core.Request::Preflight(
+    key="check",
+    confirm=None,
+    dry_run=true,
   )
+  assert_true(preview.preview() && preview.job())
 }
