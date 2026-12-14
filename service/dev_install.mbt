@@ -2,7 +2,7 @@
 /// Run the whole filesystem operation after the UID switch. In particular
 /// the owner process never opens an archive or follows a home symlink.
 let dev_script : String =
-  #|import fcntl, hashlib, json, os, re, shutil, socket, subprocess, sys, tarfile, tempfile
+  #|import fcntl, hashlib, json, os, re, shutil, subprocess, sys, tarfile, tempfile
   #|from pathlib import Path
   #|os.umask(0o077)
   #|os.chdir(os.environ['HOME'])
@@ -14,17 +14,10 @@ let dev_script : String =
   #|packages=json.loads(packages)
   #|port=int(port)
   #|proxy='off'
-  #|curl_input=b''
+  #|proxy_args,curl_input=[],b''
   #|if port:
   #|    try:
-  #|        require(not root.is_symlink() and not private.is_symlink() and not pending.exists())
-  #|        if active.exists() or active.is_symlink():
-  #|            holder=load_state()
-  #|            managed(holder)
-  #|            curl_input=curl_auth(credential(holder))
-  #|        else:
-  #|            require(not agent.exists() and not job(label) and owner(port))
-  #|            socket.create_connection((host,port),1).close()
+  #|        proxy_args,curl_input=download_proxy()
   #|        proxy='listening'
   #|    except Exception:
   #|        proxy='offline'
@@ -93,11 +86,7 @@ let dev_script : String =
   #|                file=Path(tmp)/'download'
   #|                step='proxy_download' if port else 'download'
   #|                args=['curl','-q','-fsS','--max-time','90','--max-filesize',str(p['bytes']),'--proto','=https']
-  #|                if port:
-  #|                    args+=['--proxy','http://127.0.0.1:'+str(port)]
-  #|                    if curl_input:
-  #|                        args+=['--config','-']
-  #|                subprocess.run([*args,'-o',file,p['url']],input=curl_input,check=True,stderr=subprocess.DEVNULL,stdout=subprocess.DEVNULL)
+  #|                subprocess.run([*args,*proxy_args,'-o',file,p['url']],input=curl_input,check=True,stderr=subprocess.DEVNULL,stdout=subprocess.DEVNULL)
   #|                if not valid(file,p):
   #|                    return 'checksum',got,False
   #|                file.replace(cache)

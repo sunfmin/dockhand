@@ -36,7 +36,7 @@ test "listener bounds and public endpoints survive the relay wire format" {
     )
     assert_eq(@core.validate(req) is None, port == 1024 || port == 65535)
     assert_eq(@core.request(ToJson::to_json(req)), Ok(req))
-    assert_true(req.preview())
+    assert_contract(req, Owner, audited=true, preview=true)
   }
 }
 

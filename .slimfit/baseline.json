@@ -1,12 +1,12 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 19195,
-      "test_lines": 9612,
-      "tests": 234,
+      "prod_lines": 19191,
+      "test_lines": 9694,
+      "tests": 235,
       "failures": 0,
       "test_seconds": 3.076,
-      "covered_lines": 2735,
+      "covered_lines": 2761,
       "uncovered_lines": 195
     }
   },
@@ -94,6 +94,38 @@
       "end": 353,
       "hash": "158c32727cddc717",
       "reason": "run through the built program by cmd/main/migrate_wbtest.mbt “migration binds a new identity and accepts only a verified login and private Rex before switching”, “migration refuses links sockets secrets and stale snapshots without exporting” and “a corrupt or conflicting move is refused and an interrupted import resumes without overwrites”"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/dev.mbt",
+      "start": 6,
+      "end": 328,
+      "hash": "f78193832cd6c6a4",
+      "reason": "run through the built program by cmd/main/dev_wbtest.mbt “development templates are versioned locally and refuse incompatible pins”, “cached tools deduplicate and verify as standard users with explicit login handoff” and “a wrong version preserves active tools and rollback reselects the last working set”"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/user.mbt",
+      "start": 22,
+      "end": 365,
+      "hash": "035f0a0fe9c16410",
+      "reason": "run through the built program by cmd/main/user_wbtest.mbt “standard accounts isolate homes port blocks and Rex across suspension”, “interrupted provisioning keeps the allocation and resumes only its own identity”, “served account changes require the reviewing owner and a current reservation” and “killed account confirmation is repaired once under competing retries”"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/relay_host.mbt",
+      "start": 3,
+      "end": 291,
+      "hash": "07f4edf6ef2462a9",
+      "reason": "run through the built program by cmd/main/relay_host_wbtest.mbt “relay host intent resumes across local and authenticated commands”, “Ubuntu and AlmaLinux resume personal login without implying UDP”, “firewall adds only a reviewed live UDP port and reconciles a lost answer” and “a failed candidate trial preserves the old relay and requires both payload directions”"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/relay_linux.mbt",
+      "start": 3,
+      "end": 314,
+      "hash": "48b69539756b6877",
+      "reason": "run through the built program by tests/relay-linux. setup checks port conflicts, live UDP translation and selective conntrack cleanup. failure_and_recovery checks rollback and sync after interruption. after_boot verifies forwarding and DERP across reboot, then checks that uninstall removes owned tables and systemd units and preserves the foreign table."
     }
   ],
   "kept_mutants": [
@@ -112,8 +144,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 3954,
-      "test_seconds": 84.769
+      "uncovered_lines": 3921,
+      "test_seconds": 91.259
     }
   }
 }

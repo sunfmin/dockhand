@@ -21,17 +21,18 @@ sub = {'proxies':[dict(name=name,type='http',server='example.invalid',port=443,
        'rules':['MATCH,DIRECT'],'external-controller':'0.0.0.0:8080'}
 
 
-def client(home):
+def client(home,port=None):
     os.environ['HOME'] = str(home)
-    c = {}
-    exec(source.split('original_mask =')[0],c)
-    c.update(original_mask=os.umask(0o077),fix='',identity=lambda:[600,'guid',1,2])
+    c = dict(__name__='proxy')
+    exec(source,c)
+    if port is not None:
+        c.update(identity=lambda:[600,'guid',1,2],port=port)
     return c
 
 
 if len(sys.argv)>2:
-    c = client(Path(os.environ['HOME']))
-    c.update(port=int(sys.argv[2]),job=lambda name:None if name==c['old'] else
+    c = client(Path(os.environ['HOME']),int(sys.argv[2]))
+    c.update(job=lambda name:None if name==c['old'] else
              ('user/600','path = '+str(c['agent'])+'\npid = 42'),owner=lambda p,*a:42)
     try:
         c['command'](sys.argv[3:])
@@ -41,8 +42,7 @@ if len(sys.argv)>2:
 
 
 def identities(home):
-    c = {}
-    exec(source.split('original_mask =')[0],c)
+    c = client(home)
     users = [SimpleNamespace(pw_name=name,pw_uid=uid,pw_gid=20,pw_dir='/Users/'+name,pw_shell='/bin/zsh')
              for uid,name in ((600,'alice'),(601,'bob'))]
     def directory(*args):
@@ -72,9 +72,9 @@ UserShell: /bin/zsh"""
 
 def exercise(home):
     identities(home)
-    c = client(home)
     a,b = mock['start']()
     port = a.server_port
+    c = client(home,port)
     active,private,agent,original = (c[k] for k in ('active','private','agent','original'))
     label,old = c['label'],c['old']
     jobs, writes, calls, samples = {}, [], [], []
@@ -122,6 +122,8 @@ def exercise(home):
             return ''
         if tool=='curl':
             assert b'proxy-user' in kwargs['data'] and '--noproxy' in args and '--proxy' in args
+            pos = args.index('--proxy')
+            assert args[pos+1:pos+4]==(f'http://127.0.0.1:{port}','--config','-')
             if '-I' in args:
                 if 'target' in failed:
                     raise ValueError()
@@ -148,7 +150,7 @@ def exercise(home):
         assert not jobs
         return True
     real_capture = c['capture']
-    c.update(port=port,capture=capture,vacant=vacant,job=lambda n,*a:jobs.get(n))
+    c.update(capture=capture,vacant=vacant,job=lambda n,*a:jobs.get(n))
     c['urllib'].request.build_opener = lambda *a:SimpleNamespace(open=lambda *a,**kw:reply())
     def reply():
         result = io.BytesIO(json.dumps(sub).encode())
@@ -165,7 +167,7 @@ def exercise(home):
         except (ValueError,OSError,KeyError,StopIteration):
             return
         raise AssertionError(args)
-    def interrupt(*args):
+    def interrupt(*args,while_pending=None):
         # Leave the persisted journal as a killed process would.
         restore = c['restore']
         c['restore'] = lambda:None
@@ -173,6 +175,8 @@ def exercise(home):
         refuses(*args)
         c['restore'] = restore
         assert call('status')['service']=='pending'
+        if while_pending:
+            while_pending()
         call('recover')
     def spawn(verb,tool,*args,code=37):
         result = subprocess.run([sys.executable,'-I','-S',__file__,work,str(port),verb,'--',tool,*args],
@@ -297,7 +301,7 @@ exit 37
     target = dict(HOME=str(home),USER='alice',LOGNAME='alice',SHELL='/bin/zsh',
                   PATH=str(home)+'/bin:/usr/bin:/bin',DEV_PORT_BASE=str(port-98),
                   DEV_PORT_END=str(port+1))
-    def download(mode):
+    def download(mode,blocked=False):
         args = ['installer',mode,str(port),json.dumps([pkg]),json.dumps([pin])]
         # The installer moves into HOME itself.
         with patch.dict(os.environ,target,clear=True), patch.object(sys,'argv',args), \
@@ -306,11 +310,17 @@ exit 37
                 exec(installer,dict(c))
             finally:
                 os.fchdir(lab)
-        assert json.loads(out.getvalue())['rows'][0]['step']=='proxy_download'
+        result = json.loads(out.getvalue())
         assert b.cfg['authentication'][0] not in out.getvalue()
+        if blocked:
+            assert result['proxy']=='offline' and result['rows'][0]['step']=='proxy'
+            assert not (home/'transfers').exists()
+            return
+        assert result['proxy']=='listening' and result['rows'][0]['step']=='proxy_download'
         assert (home/'verified-input').exists(), mode
         (home/'verified-input').unlink()
 
+    interrupt('restart',while_pending=lambda:download('probe',blocked=True))
     trap = 'http://127.0.0.1:1'
     with patch.dict(os.environ,{},clear=True):
         download('probe')

@@ -81,13 +81,6 @@ pub(all) enum JobVerb {
 }
 
 ///|
-/// Whether `request` names work a stored job can run: a dependency preflight,
-/// or a scheduled service check with its object. Declared here, once.
-pub fn Request::job(self : Request) -> Bool {
-  self.contract().job
-}
-
-///|
 /// The verbs of `dockhand operator`.
 #derive(Eq, Debug)
 pub(all) enum OperatorVerb {
@@ -280,12 +273,11 @@ pub fn Request::contract(self : Request) -> Contract {
 }
 
 ///|
-/// The least role that may run `self`, and whether its call is a row of the
-/// audit, answered or refused: a write, or a read that reveals personal
-/// fields. Revealing personal fields takes `Owner`.
-pub fn Request::rule(self : Request) -> (Role, Bool) {
+/// Audit writes and personal disclosures even on refusal. A preview of
+/// such a request retains its classification but never writes a row.
+pub fn Request::needs_audit(self : Request) -> Bool {
   let contract = self.contract()
-  (contract.role, contract.audited)
+  contract.audited && !contract.preview
 }
 
 ///|
@@ -353,7 +345,7 @@ pub fn Caller::who(self : Caller) -> String {
 
 ///|
 /// Why `self` may not run `request`, or `None` when it may: an operator
-/// whose role admits the request's, as `Request::rule` declares it.
+/// whose role admits the request's, as `Request::contract` declares it.
 pub fn Caller::refusal(self : Caller, request : Request) -> Refusal? {
   guard self is Operator(name~, role~, grant~, ..) else {
     return Some(NoCredential)
@@ -362,7 +354,7 @@ pub fn Caller::refusal(self : Caller, request : Request) -> Refusal? {
     (Admin, Inventory(host=Some(host)) | Manage({ host, .. })) =>
       grant.host == host
     (User, Environment(user~)) => name == user
-    _ => role.admits(request.rule().0)
+    _ => role.admits(request.contract().role)
   }
   if allowed {
     None
@@ -788,12 +780,6 @@ pub fn Answer::exit_code(
     TimedOut(..) => ExitCode::new(19)
     _ => ExitCode::new(0)
   }
-}
-
-///|
-/// A preview never appends an audit row or starts a runner.
-pub fn Request::preview(self : Request) -> Bool {
-  self.contract().preview
 }
 
 ///|

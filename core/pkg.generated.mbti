@@ -436,9 +436,7 @@ pub(all) enum Request {
   Operator(OperatorVerb)
 }
 pub fn Request::contract(Self) -> Contract
-pub fn Request::job(Self) -> Bool
-pub fn Request::preview(Self) -> Bool
-pub fn Request::rule(Self) -> (Role, Bool)
+pub fn Request::needs_audit(Self) -> Bool
 pub impl @json.FromJson for Request
 pub impl @json.ToJson for Request
 
