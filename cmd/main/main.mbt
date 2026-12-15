@@ -631,6 +631,7 @@ fn manual() -> Manual {
     .constant("TRANSFER_BYTES", @core.TRANSFER_BYTES)
     .constant("READ_MS", @service.READ_MS)
     .constant("PROBE_MS", @service.PROBE_MS)
+    .constant("SETUP_MS", @service.SETUP_MS)
     .constant("MAX_FILE", @core.MAX_FILE)
     .constant("SCHEMA", @core.migrations.length())
     .constant("BACKUP_VERSION", @core.BACKUP_VERSION)

@@ -206,3 +206,20 @@ async test "Mac setup rejects hostile labels and misplaced review options" {
     )
   }
 }
+
+///|
+/// The setup script runs many programs. One past a single read's bound is a
+/// slow host, and its answer is still whole.
+async test "a slow program leaves the Mac check complete" {
+  let root = @tempdir.make("dockhand-mac-")
+  defer @fs.remove(root, recursive=true)
+  let env = mac_fixture(root)
+  let slow = (@service.READ_MS + 500).to_double() / 1000.0
+  @fs.write_text(
+    root + "/pmset",
+    "#!/bin/sh\n/bin/sleep \{slow}\ncat \"$HOME/power\"\n",
+  )
+  let fresh = invoke(binary(), env, ["mac", "check", "desk"])
+  assert_eq(status_of(fresh, "power"), "pending")
+  assert_eq(status_of(fresh, "login"), "pending")
+}
