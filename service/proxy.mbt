@@ -9,15 +9,6 @@ fn proxy_script() -> String {
 }
 
 ///|
-/// Local only. Keep child options opaque to the operator and HTTP parsers.
-pub fn proxy(args : Array[String]) -> Unit {
-  exec_proxy(
-    @utf8.encode(proxy_script() + "\u0000"),
-    @utf8.encode(ToJson::to_json(args).stringify() + "\u0000"),
-  )
-}
-
-///|
 let proxy_boot : String =
   #|os.umask(0o077)
   #|state = load_state()

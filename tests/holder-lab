@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Run holder actions with an isolated filesystem and injected OS observations."""
+import io, json, os, subprocess, sys
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+home = Path(sys.argv[1]).resolve()
+os.environ.clear()
+os.environ['HOME'] = str(home)
+source = (home/'client').read_text()
+c = dict(__name__='lab')
+exec(source,c)
+c.update(uid=os.getuid(),holder=lambda:'alice')
+run = c['command']
+
+
+def refuse(*args):
+    try:
+        run(list(args))
+    except (ValueError,OSError,subprocess.SubprocessError):
+        return
+    raise AssertionError(args)
+
+
+def here():
+    log = []
+    def call(argv,**kw):
+        assert 'REX_CLIENT' not in kw['env']
+        log.append(argv)
+        return 'client-one\nclient-two\n' if 'ls' in argv else ''
+    c.update(terminal=lambda:True,uid=600,pwd=SimpleNamespace(getpwuid=lambda _:SimpleNamespace(pw_name='alice')))
+    item = home/'page.html'
+    item.write_text('ok')
+    with patch.object(sys,'platform','darwin'), patch('os.geteuid',return_value=600), \
+         patch('os.getgrouplist',return_value=[20]) as groups, patch('os.stat',wraps=os.stat) as st, \
+         patch('subprocess.run',side_effect=call), patch('subprocess.check_output',side_effect=call):
+        real = st._mock_wraps
+        for uid,location in [(601,'other'),(0,'empty'),(None,'unknown'),(600,'local')]:
+            def observe(path,*a,**kw):
+                if path!='/dev/console':
+                    return real(path,*a,**kw)
+                if uid is None:
+                    raise OSError()
+                return SimpleNamespace(st_uid=uid)
+            st.side_effect = observe
+            assert run(['status'])['location']==location
+            if uid!=600:
+                refuse('copy','--local')
+        assert not log and run(['status'])['role']=='standard'
+        groups.return_value = [80]
+        assert run(['status'])['role']=='admin'
+        run(['copy','--local'])
+        run(['open',str(item),'--local'])
+        assert log==[['/usr/bin/pbcopy'],['/usr/bin/open',str(item)]]
+        log.clear()
+        for var,location in [('TMUX','unknown'),('SSH_CONNECTION','ssh'),('REX_BLOCK','rex')]:
+            os.environ[var]='pane'
+            assert run(['status'])['location']==location
+            refuse('copy','--local')
+            refuse('open',str(item),'--local')
+            del os.environ[var]
+        os.environ.update(REX_BLOCK='old',REX_CLIENT='client-one')
+        refuse('open',str(item))
+        assert not log
+        refuse('open',str(item),'--client','two')
+        refuse('open',str(item),'--client','gone')
+        assert all('ls' in a for a in log)
+        for value,want in [(str(item),str(item)),('https://example.org','https://example.org'),
+                           ('http://127.0.0.1:8765/','http://localhost:8765/')]:
+            run(['open',value,'--client','client-two','--block','mine'])
+            assert log[-2][-2:]==['-s','mine']
+            assert log[-1]==['rex','--autostart=false','--client','client-two','open','--',want]
+
+
+globals()[sys.argv[2]]()
+print('passed')

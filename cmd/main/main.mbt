@@ -19,6 +19,7 @@ enum Command {
   Migrate
   User
   Dev
+  Here
   Proxy
   Rex
   Service
@@ -252,6 +253,7 @@ impl @help.Command for Command with fn help(self) {
     Migrate => migrate_help()
     User => user_help()
     Dev => dev_help()
+    Here => here_help()
     Proxy => proxy_help()
     Rex => rex_help()
     Service => service_help()
@@ -593,6 +595,7 @@ fn manual() -> Manual {
       Migrate,
       User,
       Dev,
+      Here,
       Proxy,
       Rex,
       Service,
@@ -647,7 +650,9 @@ fn manual() -> Manual {
       ),
     )
   let routes = help
-    .paths(served=command => !(command is (Serve | Help | Request | Proxy)))
+    .paths(served=command => {
+      !(command is (Serve | Help | Request | Here | Proxy))
+    })
     .filter(path => path.1 != "/job/run" && path.1 != "/service/run")
   let streams = routes
     .filter(path => @help.Command::help(path.0).stream())
@@ -714,8 +719,8 @@ async fn main {
     @output.markdown("\{@core.binary} \{version}")
     return
   }
-  if argv is ["proxy", verb, ..] && !(verb is ("--help" | "-h")) {
-    @service.proxy(argv[1:].to_owned())
+  if argv is ["here" | "proxy", verb, ..] && !(verb is ("--help" | "-h")) {
+    @service.holder(argv[0], argv[1:].to_owned())
     return finish(
       @core.Answer::usage("Check /usr/bin/python3 on the local Mac."),
     )
@@ -805,6 +810,7 @@ async fn main {
         ),
         args,
       )
+    Run(Here, _) => @output.markdown(manual.help.command_help("here"))
     Run(Proxy, _) => @output.markdown(manual.help.command_help("proxy"))
     Run(Dev, args) => {
       fn amount(key : String) {
