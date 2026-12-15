@@ -1,0 +1,16 @@
+{
+  "tree": "2b4cb2da259d0dfddce31fecd824d3ab951f2652+d1fba762150c532c",
+  "picker": "grok:01a278f1-5d87-7a10-b38b-1c15f9b89bf6:grok-4.7-build",
+  "author": "claude-code:54b281a2-1eca-55b4-85eb-5fc69cb91196:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/rex_observe.mbt:119:74: replace true with false in Manager::observe_rex [m-f1f15066b7943e70]",
+        "why": "The new tests drive a present program's late Ok status and a version-read error, so the status probe's absence flag stays unchecked.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 31
+}
