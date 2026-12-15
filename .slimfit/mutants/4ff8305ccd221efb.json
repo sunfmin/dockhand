@@ -1,0 +1,7 @@
+{
+  "tree": "f88f7b67ce092be376963a5d2fb7e29dd2a05bb7+d1fba762150c532c",
+  "picker": "agy:4995c98d-becc-40cb-8881-afeb8aa29bd7:default",
+  "author": "codex:e36ee3c8-21c5-527e-8e8b-9a2f2ae94a15:default",
+  "none": "The only candidate replaces && with || after `is Some(text)` in a guard, leaving `text` unbound on the right-hand side and `fields` unbound after the guard so it cannot build.",
+  "added_lines": 4
+}
