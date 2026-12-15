@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess as sp
 import tempfile
+import time
 
 root = Path(__file__).resolve().parent.parent
 tag, tap_head = "v0.1.1", "b"*40
@@ -83,22 +84,25 @@ with tempfile.TemporaryDirectory() as tmp:
         return [c for c in calls if c.startswith(("git push", "gh workflow", "gh release",
                                                    "gh run cancel"))]
 
-    for fault in ("offline", "build", "dirty", "arch", "origin", "push-url", "tamper"):
+    for fault in ("offline", "build", "dirty", "arch", "origin", "tamper"):
         assert not writes(release("cut", fault=fault))
-    master_at(beside)
-    assert not writes(release("cut"))
-    master_at(head)
-    for version in ("main", "v0.1.2", tag+"\nBAD"):
-        assert not writes(release("cut", version=version))
+    for fault in ("dirty", "origin", "push-url"):
+        assert not writes(release("wait", fault=fault))
+    for command in ("cut", "wait"):
+        master_at(beside)
+        assert not writes(release(command))
+        master_at(head)
+        for version in ("main", "v0.1.2", tag+"\nBAD"):
+            assert not writes(release(command, version=version))
     for fault in ("red", "queued"):
         (home / "exists").touch()
-        effects = writes(release("cut", fault=fault, RELEASE_WAIT_LIMIT="0"))
+        effects = writes(release("wait", fault=fault, RELEASE_WAIT_LIMIT="0"))
         assert effects[-2].startswith(f"gh release delete {tag} -R {repo}")
         assert effects[-1].endswith(f"origin :{ref}") and not live.exists()
         assert any("run cancel" in c for c in effects) == (fault == "queued")
-    effects = writes(release("cut", fault="retry-moved"))
+    effects = writes(release("wait", fault="retry-moved"))
     assert len(effects) == 2 and live.read_text().strip() == "other"
-    assert not writes(release("cut"))
+    assert not writes(release("wait"))
     live.unlink()
 
     # No settings or trial credentials. A failed/expired trial must have no effect either.
@@ -108,9 +112,12 @@ with tempfile.TemporaryDirectory() as tmp:
             settings.mkdir(parents=True, exist_ok=True)
             (settings / "hosts.json").write_text('{"source":"denied"}')
             (settings / "receipt").write_text('{"status":"%s","at":1}' % state)
-        calls = release("cut", ok=True, fault="retry" if state == "expired" else "")
+        # The step does the host's work and no more, the wait none of it.
+        calls = release("cut", ok=True)
+        assert "moon test --target native" in calls and not writes(calls)
+        calls = release("wait", ok=True, fault="retry" if state == "expired" else "")
+        assert not any(c.startswith("moon") for c in calls)
         effects = writes(calls)
-        assert calls.index("moon test --target native") < calls.index(effects[0])
         assert effects[0].endswith(f"origin {head}:{ref}") and live.read_text().strip() == head
         assert len(effects) == (3 if state == "expired" else 2)
         assert all(c.startswith("gh workflow run ") for c in effects[1:])
@@ -130,10 +137,10 @@ with tempfile.TemporaryDirectory() as tmp:
             live.unlink()
     print("test_release_without_trials")
 
-    # master moves on after the tag: the cut dispatches again, and every
+    # master moves on after the tag: the wait dispatches again, and every
     # consumer of the tag still releases it.
     live.unlink()
-    effects = writes(release("cut", ok=True, fault="retry-promoted"))
+    effects = writes(release("wait", ok=True, fault="retry-promoted"))
     assert len(effects) == 3 and live.read_text().strip() == head
     assert git(*origin, "rev-parse", "master") == later
     release("build", out, ok=True, **mac)
@@ -141,8 +148,48 @@ with tempfile.TemporaryDirectory() as tmp:
     assert writes(release("publish", dist, ok=True, **linux))
     live.unlink()
     release("cut", ok=True)
+    release("wait", ok=True)
+    live.unlink()
     master_at(head)
     print("test_release_after_master_moves_on")
+
+    # TERM ends the wait within factorium's 2 s, leaving the tag with a run out
+    # or neither. at: the call it comes in, to every process; None: it comes to
+    # the script alone, asleep between two looks at a queued run.
+    push, cancel = f"git push --quiet --force-with-lease={ref}:", "gh run cancel"
+    def stopped(at, fault, **extra):
+        log.write_text("")
+        for name in ("dispatch", "stopped"):
+            (home / name).unlink(missing_ok=True)
+        (home / "exists").touch()
+        proc = sp.Popen(["packaging/release.sh", "wait", tag], cwd=home, start_new_session=True,
+                        env=dict(env, FAULT=fault, TERM_AT=at or "", **extra), stdout=sp.DEVNULL, stderr=sp.DEVNULL)
+        sent = home / "stopped" if at else None
+        end = time.monotonic() + 20
+        while not (sent.exists() if at else "gh run view" in log.read_text()):
+            assert proc.poll() is None and time.monotonic() < end, log.read_text()
+            time.sleep(0.02)
+        if not at:
+            time.sleep(0.5)
+            proc.terminate()
+        began = time.monotonic()
+        assert proc.wait(20) == 143, log.read_text()
+        assert time.monotonic() - began < 2, (at, log.read_text())
+        left = live.exists()
+        live.unlink(missing_ok=True)
+        return left, writes(log.read_text().splitlines())
+    for at in (None, "gh run view", push, "gh workflow run"):
+        left, effects = stopped(at, "queued")
+        assert left and [e.split(" ")[:2] for e in effects] == [["git", "push"], ["gh", "workflow"]], (at, effects)
+    # Before the tag; a lost run, not yet run again; a run given up.
+    assert stopped("gh run list", "") == (False, [])
+    for at, fault, extra in (("gh api", "lost", {}), (cancel, "queued", dict(RELEASE_WAIT_LIMIT="0"))):
+        left, effects = stopped(at, fault, **extra)
+        assert not left and effects[-1].endswith(f"origin :{ref}"), (at, effects)
+        assert sum(e.startswith("gh workflow run") for e in effects) == 1, effects
+    (home / "exists").unlink()
+    release("wait", ok=True)
+    print("test_release_wait_stopped")
 
     for command, args, context in (("build", [out], mac), ("verify", [], linux),
                                    ("publish", [dist], linux)):
