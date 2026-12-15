@@ -1,0 +1,16 @@
+{
+  "tree": "9f55bfad7a50d86420aada39533b0a9aa0fcea89+bc19b9a7f5474211",
+  "picker": "codex:01a27772-92a4-71b2-9d14-a92031efe6f7:default",
+  "author": "claude-code:77b87b7b-6447-51bc-a7a2-0f9b7dcc1404:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/holder.mbt:5:19: replace name == \"proxy\" with false in holder [m-e00d3b8be873f52b]",
+        "why": "The proxy fixture calls proxy_script directly, so it may miss the CLI wrapper routing proxy commands to the generic holder script.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 779
+}

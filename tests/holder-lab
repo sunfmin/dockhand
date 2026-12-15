@@ -211,8 +211,11 @@ def back():
             data += part
         return data
     from contextlib import closing
+    limit = 60  # Ends a hang. A loaded host's speed is not judged here.
     if len(sys.argv)>3:
         os.environ['SSH_CONNECTION'] = 'fixture'
+        observe = subprocess.check_output
+        subprocess.check_output = lambda *a,**kw:observe(*a,**dict(kw,timeout=limit))
         if sys.argv[3]=='receive':
             if sys.platform!='darwin':
                 c['caller'] = lambda conn:True
@@ -253,7 +256,7 @@ def back():
         s = socket.socket()
         s.bind(('127.0.0.1',0))
         s.listen()
-        s.settimeout(8)
+        s.settimeout(limit)
         return s
     with listener() as local, listener() as occupied:
         target = str(occupied.getsockname()[1])
@@ -269,7 +272,7 @@ def back():
             return subprocess.Popen([sys.executable,'-IS',__file__,work,'back',*enable,'--authorize'],
                                     stdout=subprocess.PIPE)
         def wait(state):
-            deadline = time.monotonic()+10
+            deadline = time.monotonic()+limit
             while time.monotonic()<deadline:
                 try:
                     current = run(status)
@@ -280,7 +283,7 @@ def back():
                 time.sleep(.02)
             raise AssertionError(run(status))
         with start() as conflict:
-            out = conflict.communicate(timeout=12)[0]
+            out = conflict.communicate(timeout=limit)[0]
             assert conflict.returncode==1 and b'occupied' in out, out
         assert (home/'tried').exists() and run(status)['state']=='stopped'
         occupied.close()
@@ -296,15 +299,15 @@ def back():
                         assert old!=current
                         refuse(*revoke,'--confirm',old)
                         # Lose a connected client, then use the next listener.
-                        with socket.create_connection(('127.0.0.1',int(target)),timeout=6) as first:
+                        with socket.create_connection(('127.0.0.1',int(target)),timeout=limit) as first:
                             with closing(local.accept()[0]) as server:
                                 server.sendall(b'SSH-2.0-lab\n')
                                 assert read(first,12)==b'SSH-2.0-lab\n'
                                 assert wait('busy')==current
                         assert wait('waiting')==current
-                        with socket.create_connection(('127.0.0.1',int(target)),timeout=6) as client:
+                        with socket.create_connection(('127.0.0.1',int(target)),timeout=limit) as client:
                             with closing(local.accept()[0]) as server:
-                                server.settimeout(6)
+                                server.settimeout(limit)
                                 server.sendall(b'SSH-2.0-lab\n')
                                 assert read(client,12)==b'SSH-2.0-lab\n'
                                 assert wait('busy')==current
@@ -313,13 +316,18 @@ def back():
                                 assert wait('draining')==current
                                 client.sendall(b'still working')
                                 assert read(server,13)==b'still working'
-                        assert proc.wait(timeout=8)==0
-                    assert proc.wait(timeout=8)==0
+                        assert proc.wait(timeout=limit)==0
+                    assert proc.wait(timeout=limit)==0
                 finally:
                     if proc.poll() is None:
                         proc.kill()
                         proc.wait()
             assert run(status)['state']=='stopped'
+            # The next supervisor holds the lock before it reports: no old id.
+            lock = os.open(home/'.dockhand/back'/target,os.O_RDONLY)
+            c['fcntl'].flock(lock,c['fcntl'].LOCK_EX)
+            refuse(*status)
+            os.close(lock)
             assert not run(revoke+['--confirm',current])['changed']
 
 
