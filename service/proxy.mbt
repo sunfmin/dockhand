@@ -61,7 +61,7 @@ let proxy_actions : String =
   #|            hostname = ws.get('headers',{}).get('Host',node['server'])
   #|            require(all(isinstance(s,str) and s.isprintable() for s in (path,hostname)))
   #|            node['ws-opts'] = dict(path=path,headers={'Host':hostname})
-  #|        for key in ('password','uuid'):
+  #|        for key in ('username','password','uuid'):
   #|            if node.get(key):
   #|                secrets_in_nodes.add(str(node[key]))
   #|        require(node['name'] not in nodes)
@@ -218,7 +218,14 @@ let proxy_actions : String =
   #|        active.unlink(missing_ok=True)
   #|    if 'handback' in plan:
   #|        handback(plan['handback'])
-  #|    finish(after,before)
+  #|    if plan.get('remove'):
+  #|        require(not before and not after['running'] and 'legacy' not in after)
+  #|        require(re.fullmatch('slot-[a-zA-Z0-9_-]+',after['slot']))
+  #|        if os.path.lexists(private/after['slot']):
+  #|            shutil.rmtree(folder(after))
+  #|        pending.unlink()
+  #|    else:
+  #|        finish(after,before)
   #|
   #|def change(before,after,handoff=None):
   #|    global fix
@@ -305,7 +312,7 @@ let proxy_actions : String =
   #|
   #|import signal
   #|policy = private/'policy'
-  #|tools = ('git','brew','npm','uv','codex','claude')
+  #|tools = ('git','brew','npm','uv','pixi','mise','codex','claude')
   #|bypass = 'localhost,127.0.0.1,::1,.local,.ts.net,100.64.0.0/10,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fd7a:115c:a1e0::/48'
   #|
   #|def dispatch(args,state):
@@ -325,7 +332,7 @@ let proxy_actions : String =
   #|            write(policy,prefs)
   #|        return dict(tool=tool,policy=prefs.get(tool),effective=prefs.get(tool,'direct'))
   #|    verb,sep,*cmd = args
-  #|    require(sep=='--' and cmd and cmd[0] in tools)
+  #|    require(sep=='--' and cmd and (cmd[0] in tools or verb=='run' and cmd[:2]==['dockhand','tools']))
   #|    env = {k:v for k,v in os.environ.items() if k.lower() not in (
   #|        'http_proxy','https_proxy','all_proxy','no_proxy','npm_config_proxy',
   #|        'npm_config_https_proxy','npm_config_noproxy','mihomo_subscription')}
@@ -518,6 +525,8 @@ let proxy_actions : String =
   #|    if args == ['takeover','--dry-run']:
   #|        require(not active.exists() and not pending.exists())
   #|        return dict(legacy=inspect_old()['loaded'],confirm='dockhand proxy takeover --confirm',retire=False)
+  #|    if args[:1]==['remove'] and not private.exists() and args[1:] in (['--dry-run'],['--confirm']):
+  #|        return dict(changed=False)
   #|    if args == ['status'] and not private.exists():
   #|        return dict(service='unconfigured')
   #|    private.mkdir(parents=True,exist_ok=True,mode=0o700)
@@ -544,6 +553,17 @@ let proxy_actions : String =
   #|        previous = inspect_old()
   #|        change(None,dict(stage(None),running=True,legacy=previous),previous)
   #|        return dict(service='running',retire=False)
+  #|    if args in (['remove','--dry-run'],['remove','--confirm']):
+  #|        fix = 'Stop the proxy first. For takeover use dockhand proxy rollback. If pending run dockhand proxy recover.'
+  #|        if not state:
+  #|            return dict(changed=False)
+  #|        require(not state['running'] and 'legacy' not in state and not saved.exists())
+  #|        require(not job(label) and not os.path.lexists(agent))
+  #|        folder(state)
+  #|        if args[-1]=='--confirm':
+  #|            write(pending,dict(identity=identity(),before=None,after=state,remove=True))
+  #|            restore()
+  #|        return dict(changed=True,undo=None,irreversible='Removes the stopped proxy slot. Run dockhand proxy setup to create a fresh one.')
   #|    if args == ['rollback'] and state:
   #|        return rollback(state)
   #|    if args[0] in ('policy','run','exec'):
