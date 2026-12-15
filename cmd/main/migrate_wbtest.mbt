@@ -216,7 +216,7 @@ async test "migration refuses links sockets secrets and stale snapshots without 
       assert_eq(next_line(p.stdout), "ready")
       invoke(exe, env, send, code=18) |> ignore
       p.stdin.close()
-      assert_eq(p.wait(), 0)
+      assert_eq(ended(p, "the socket's holder"), 0)
     })
     @fs.remove(file)
     @fs.write_text(file, "old")
@@ -292,7 +292,7 @@ async test "a corrupt or conflicting move is refused and an interrupted import r
           }
         })
         terminate(child.pid)
-        child.wait() |> ignore
+        ended(child, "the import") |> ignore
       })
       @fs.remove(target + "/interrupt")
       assert_eq(@fs.read_text(to + "/a"), "first")

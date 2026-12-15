@@ -129,7 +129,7 @@ async fn boot(
     }
     for process in workers {
       terminate(process.pid)
-      process.wait() |> ignore
+      ended(process, "service run") |> ignore
     }
   })
 }
@@ -432,7 +432,7 @@ async test "a process killed during a transient outage resumes its leased check 
         @async.sleep(20)
       }
       terminate(process.pid)
-      process.wait() |> ignore
+      ended(process, "service run") |> ignore
     })
     let jobs = @jobs.list(store)
     assert_eq(jobs.length(), 3)

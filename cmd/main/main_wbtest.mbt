@@ -296,7 +296,7 @@ async fn streamed(
   let (argv, env) = fixture(root, args)
   let (input, feed) = @process.write_to_process()
   let (out, written) = @process.read_from_process()
-  let ended = Ref(0)
+  let code = Ref(0)
   @async.with_task_group(group => {
     let process = @process.spawn(
       group,
@@ -312,9 +312,9 @@ async fn streamed(
     input.close()
     written.close()
     body(feed, out)
-    ended.val = process.wait()
+    code.val = ended(process, args.join(" "))
   })
-  (ended.val, @fs.read_text("\{root}/err.log"))
+  (code.val, @fs.read_text("\{root}/err.log"))
 }
 
 ///|
@@ -553,7 +553,7 @@ async fn served(
     if process.try_wait() is None {
       terminate(process.pid)
     }
-    process.wait() |> ignore
+    ended(process, "serve") |> ignore
   })
 }
 
@@ -562,6 +562,25 @@ async fn served(
 async fn terminate(pid : Int32) -> Unit {
   @process.run("kill", ["-TERM", pid.to_string()], accepted_exit_code=_ => true)
   |> ignore
+}
+
+///|
+/// How long a child that has been told to end may take, in milliseconds:
+/// the drain `serve` is allowed and 10 s to end in.
+const END : Int32 = @serve.DRAIN + 10000
+
+///|
+/// The exit code of `process`, a child told to end. One still running after
+/// `END` is killed and fails the test, which says it was `name`.
+async fn ended(process : @process.Process, name : String) -> Int32 {
+  if @async.with_timeout_opt(END, () => process.wait()) is Some(code) {
+    return code
+  }
+  @process.run("kill", ["-KILL", process.pid.to_string()], accepted_exit_code=_ => {
+    true
+  })
+  |> ignore
+  fail("\{name} did not end within \{END} ms of being told to")
 }
 
 ///|
@@ -972,6 +991,30 @@ async test "sent SIGTERM, serve answers readyz not_ready and the request in flig
     assert_true(answered.has_prefix("HTTP/1.1 200"), msg=answered)
     assert_true(answered.contains("\"findings\":[]"), msg=answered)
     // Then it ends, with nothing more sent to it.
+    for i = 0; i < 500 && running(served.pid); i = i + 1 {
+      @async.sleep(10)
+    }
+    assert_true(!running(served.pid), msg="it did not end")
+  })
+}
+
+///|
+async test "sent SIGTERM, serve ends though its clients keep their connections open" {
+  with_served(served => {
+    let address = @socket.Addr::parse(
+      served.url.strip_prefix("http://").unwrap(),
+    )
+    // One has been answered, the other has sent nothing.
+    let answered = @socket.Tcp::connect(address)
+    defer answered.close()
+    let response = exchange(
+      answered, "GET /healthz HTTP/1.1\r\nHost: x\r\n\r\n",
+    )
+    assert_true(response.has_prefix("HTTP/1.1 200"), msg=response)
+    let silent = @socket.Tcp::connect(address)
+    defer silent.close()
+    @async.sleep(100)
+    terminate(served.pid)
     for i = 0; i < 500 && running(served.pid); i = i + 1 {
       @async.sleep(10)
     }
@@ -1469,7 +1512,7 @@ async test "a killed runner resumes after its last checkpoint" {
         }
       })
       @process.run("kill", ["-KILL", runner.pid.to_string()]) |> ignore
-      runner.wait() |> ignore
+      ended(runner, "the killed runner") |> ignore
     })
     store.write(dry_run=false, tx => {
       tx.execute("UPDATE jobs SET lease_until=0 WHERE id=?", [Text(id)])

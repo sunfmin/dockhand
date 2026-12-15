@@ -157,8 +157,6 @@ priv struct State {
   mut draining : Bool
   mut live : Int32
   mut made : Int32
-  mut next : Int32
-  open : Map[Int32, @http.ServerConnection]
 }
 
 ///|
@@ -173,8 +171,8 @@ priv struct State {
 /// it answers. Each response carries `X-Request-Id`, and each request is
 /// one JSON line on stderr. `listening` is told the URL once it listens.
 /// Cancelled, it takes no new connection, answers `/readyz` `not_ready`,
-/// and returns once every request it is answering is answered, or `drain`
-/// ms have passed.
+/// and returns once every request it is answering is answered; those left
+/// after `drain` ms, and the connections still open, are cut.
 pub async fn serve(
   listen : String,
   paths~ : Array[String],
@@ -193,7 +191,7 @@ pub async fn serve(
   let server = @http.Server(@socket.Addr::parse(listen), reuse_addr=true) catch {
     error => raise ListenFailed(listen~, why="\{error}")
   }
-  let state = { draining: false, live: 0, made: 0, next: 0, open: {}, }
+  let state = { draining: false, live: 0, made: 0, }
   let respond = Respond::{
     paths,
     answer,
@@ -205,38 +203,39 @@ pub async fn serve(
   listening("http://\{server.local_addr()}") catch {
     error => raise ListenFailed(listen~, why="\{error}")
   }
+  let accepted = @async.Queue(kind=Unbounded)
   @async.with_task_group(group => {
-    let _ : Unit? = @async.handle_cancellation(() => {
+    // Cancelling serve reaches this task alone.
+    group.spawn_bg(() => {
+      defer {
+        state.draining = true
+        server.close()
+        accepted.close()
+      }
       for ;; {
-        let conn = server.accept() catch { _ => break }
-        let key = state.next
-        state.next += 1
-        state.open[key] = conn
-        // Shielded: a request in flight is answered after SIGTERM.
-        group.spawn_bg(allow_failure=true, () => {
-          @async.protect_from_cancel(() => {
-            defer {
-              state.open.remove(key)
-              conn.close()
-            }
+        accepted.put(server.accept())
+      }
+    })
+    // Shielded: a request in flight is answered after SIGTERM. What is left
+    // once drained is cancelled, not only closed: closing a connection does
+    // not wake the task that reads it, which would keep serve from ending.
+    @async.protect_from_cancel(() => {
+      @async.with_task_group(connections => {
+        for ;; {
+          let conn = accepted.get() catch { _ => break }
+          connections.spawn_bg(allow_failure=true, () => {
+            defer conn.close()
             connection(conn, state, respond)
           })
-        })
-      }
+        }
+        let mut waited = 0
+        while state.live > 0 && waited < drain {
+          @async.sleep(10)
+          waited += 10
+        }
+        connections.return_immediately()
+      })
     })
-    state.draining = true
-    server.close()
-    @async.protect_from_cancel(() => {
-      let mut waited = 0
-      while state.live > 0 && waited < drain {
-        @async.sleep(10)
-        waited += 10
-      }
-    })
-    for _, conn in state.open {
-      conn.close()
-    }
-    group.return_immediately()
   }) catch {
     _ => ()
   }
@@ -291,7 +290,6 @@ async fn connection(
       }
       (status, send(conn, status, body, id), whole)
     }
-    state.live -= 1
     let line : Json = {
       "request_id": Json::string(id),
       "client": Json::string(conn.remote_addr().to_string()),
@@ -303,6 +301,8 @@ async fn connection(
     @stdio.stderr.write(@utf8.encode(line.stringify() + "\n")) catch {
       _ => ()
     }
+    // Once its line is written: the drain cuts what is not live.
+    state.live -= 1
     if !sent || !whole || state.draining {
       return
     }

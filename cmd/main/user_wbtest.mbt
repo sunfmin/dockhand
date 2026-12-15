@@ -443,7 +443,7 @@ async test "killed account confirmation is repaired once under competing retries
         }
       })
       terminate(child.pid)
-      child.wait() |> ignore
+      ended(child, "user add") |> ignore
     })
     @fs.remove(root + "/interrupt")
     let next = invoke(exe, env, add)
