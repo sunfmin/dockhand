@@ -1,0 +1,10 @@
+{
+  "tree": "ab4528152270fbb0b68ec7874e7f8facc9a2fcc5+6f631128f6054351",
+  "lines": 64,
+  "serves": "dockhand#22",
+  "considered": "mac_probe and inspect_local were weighed: both drop the exit code, the output and the limit, which other callers want dropped, so run_local was taken out of inspect_local and both use it; mac_error and system_steps are deleted.",
+  "reviewer": "codex:01a27be6-c79d-7020-89af-b93fddbd2a1c:default",
+  "author": "claude-code:71d44597-ea47-5980-a572-d8f74195e15d:opus",
+  "cut": "In service/network.mbt, delete LocalRun and return Result[(Int32?, Bytes, Bytes), String] from run_local, reusing the timeout’s optional exit code and converting each output buffer once. Match the optional code in inspect_local and service/mac.mbt’s setup_pass to preserve exit, timeout, and launch-failure diagnostics.",
+  "answer": "Done as named: LocalRun is gone and both callers match the optional exit code."
+}

@@ -1,7 +1,8 @@
 ///|
-/// Bound one pass of the setup script. It runs dozens of programs in turn, so
-/// a busy host takes it past READ_MS, and a kill there can cut a repair short.
-pub const SETUP_MS : Int32 = 20000
+/// Bound one pass of the setup script, to end only a hang: a kill can cut a
+/// repair short. It runs dozens of programs in turn, a third of a second in
+/// all, and more than 11 s where other work starved them of the CPU.
+pub const SETUP_MS : Int32 = 60000
 
 ///|
 /// The script is also the installed system probe. No login environment,
@@ -23,31 +24,83 @@ async fn mac_probe(
 }
 
 ///|
-fn mac_error() -> @core.Answer {
-  @core.Answer::refuse(
-    JobFailed,
-    "Mac setup did not return a complete observation.",
-    "Run dockhand mac check NAME on macOS. Check PATH and retry any incomplete steps.",
-  )
+/// The end of the last line of `first`, or with nothing there of `second`, in
+/// a bound fit for one message.
+fn last_words(first : Bytes, second : Bytes) -> String {
+  fn last(bytes : Bytes) -> String {
+    let text = @utf8.decode_lossy(bytes).trim().to_owned()
+    let line = text.split("\n").last().unwrap_or("")
+    let chars = line.iter().map(c => if c < ' ' { ' ' } else { c }).to_array()
+    let from = if chars.length() > 200 { chars.length() - 200 } else { 0 }
+    String::from_array(chars[from:])
+  }
+  match (last(first), last(second)) {
+    ("", "") => "none"
+    ("", said) | (said, _) => said
+  }
 }
 
 ///|
-async fn system_steps(
+/// One pass of the setup script: its answer, or the refusal that says how the
+/// pass ended without one.
+async fn setup_pass(
   name : String,
   repairs : Array[String],
-) -> Map[String, Json]? {
-  let args = if repairs.is_empty() {
-    ["--dry-run"]
+  script~ : String = mac_script(name),
+  timeout_ms~ : Int32 = SETUP_MS,
+) -> Result[Map[String, Json], @core.Answer] {
+  let (args, pass) = if repairs.is_empty() {
+    (["--dry-run"], "checking")
   } else {
-    ["--apply", ..repairs]
+    (["--apply", ..repairs], "repairing \{repairs.join(", ")}")
   }
-  guard mac_probe(mac_script(name), args, timeout_ms=SETUP_MS) is Some(text) &&
-    (@json.parse(text) catch { _ => Json::null() }) is Object(fields) &&
-    fields.get("steps") is Some(Array(_)) else {
-    return None
+  let by_hand = "run the script of dockhand mac bootstrap \{name} with /bin/bash and --dry-run"
+  let (ended, fix) = match
+    run_local(
+      "/bin/bash",
+      ["-p", "-c", script, "dockhand", ..args],
+      timeout_ms~,
+    ) {
+    Ok((Some(0), stdout, stderr)) => {
+      let answer = @json.parse(@utf8.decode(stdout)) catch { _ => Json::null() }
+      if answer is Object(fields) && fields.get("steps") is Some(Array(_)) {
+        fields["mac"] = "apply"
+        return Ok(fields)
+      }
+      (
+        "answered what could not be read. Last words: \{last_words(stdout, stderr)}",
+        "To see its whole answer, \{by_hand}. Look for a program on PATH that is not the system's.",
+      )
+    }
+    Ok((Some(code), stdout, stderr)) => {
+      let how = if code < 0 {
+        "was ended by signal \{-code}"
+      } else {
+        "exited with code \{code}"
+      }
+      (
+        "\{how}. Last words: \{last_words(stderr, stdout)}",
+        "Mend what its last words name. To see all it says, \{by_hand}.",
+      )
+    }
+    Ok((None, stdout, stderr)) =>
+      (
+        "ran past its limit of \{timeout_ms} ms and was stopped. Last words: \{last_words(stdout, stderr)}",
+        "The step after the last one named was still running. Check this Mac's load and that step's program.",
+      )
+    Err(reason) =>
+      (
+        "could not run /bin/bash: \{reason}",
+        "Check that this account may run /bin/bash and start more processes.",
+      )
   }
-  fields["mac"] = "apply"
-  Some(fields)
+  Err(
+    @core.Answer::refuse(
+      JobFailed,
+      "Mac setup, \{pass}, \{ended}",
+      "\{fix} Then run dockhand mac check \{name} and review any repair again. Completed steps stay in place.",
+    ),
+  )
 }
 
 ///|
@@ -78,10 +131,11 @@ async fn mac(
       "mobileconfig": Json::string(profile(path, requirement)),
     })
   }
-  guard system_steps(name, []) is Some(fields) &&
-    fields.get("steps") is Some(Array(steps)) else {
-    return mac_error()
+  let fields = match setup_pass(name, []) {
+    Ok(fields) => fields
+    Err(refusal) => return refusal
   }
+  guard! fields.get("steps") is Some(Array(steps))
   if verb == "check" {
     return mac_check(name, steps)
   }
@@ -124,7 +178,10 @@ async fn mac(
   if repairs.is_empty() || !(answer is Report(..)) {
     return answer
   }
-  guard system_steps(name, repairs) is Some(after) else { return mac_error() }
+  let after = match setup_pass(name, repairs) {
+    Ok(after) => after
+    Err(refusal) => return refusal
+  }
   let result = Json::object(after)
   store.write(dry_run=false, tx => {
     record(tx, caller, request, result)
