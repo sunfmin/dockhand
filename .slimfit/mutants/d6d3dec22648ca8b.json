@@ -1,0 +1,7 @@
+{
+  "tree": "e4880cdfaef8b4364eccbd89be8c3fe1844fa75f+d60b94192bc73e2a",
+  "picker": "grok:01a27ad2-5a35-79a3-8af1-2a3136df318c:grok-4.7-build",
+  "author": "claude-code:679a5ff7-b539-5cb3-8f2b-290a8ec53d4d:opus",
+  "none": "The one pick, allow_failure=true on the connection tasks in serve, survived and its code was deleted: the compiler now holds that a connection never raises (noraise), so the flag did nothing.",
+  "added_lines": 28
+}
