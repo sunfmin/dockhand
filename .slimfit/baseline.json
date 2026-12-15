@@ -118,6 +118,14 @@
       "end": 314,
       "hash": "48b69539756b6877",
       "reason": "runs only against a real Linux host's nft, conntrack, ss and systemd: run through the built program by tests/relay-linux in the disposable two-namespace VM (setup, failure_and_recovery and after_boot assert atomic deploys, foreign-rule refusal, live forwarding and rollback). Its string helpers (normalized, table, other_dnat) decide only against what real nft prints, so a fast test could assert only a hand-written guess of that format"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/mapping.mbt",
+      "start": 14,
+      "end": 272,
+      "hash": "3feeab5ad0627095",
+      "reason": "run through the built program by cmd/main/mapping_wbtest.mbt \"only reviewed handoff enables lease maintenance\", \"two schedulers follow managed UDP listeners and verify finite router leases\" (which runs tests/mapping-contract) and \"served mapping handoff binds the credential and revision\", which spawn main.exe and assert inspect, import, handoff, release, revision checks and background lease maintenance"
     }
   ],
   "kept_mutants": [
