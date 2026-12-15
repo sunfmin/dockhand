@@ -61,7 +61,7 @@ async fn setup_pass(
       ["-p", "-c", script, "dockhand", ..args],
       timeout_ms~,
     ) {
-    Exited(0, stdout, stderr) => {
+    Ok((Some(0), stdout, stderr)) => {
       let answer = @json.parse(@utf8.decode(stdout)) catch { _ => Json::null() }
       if answer is Object(fields) && fields.get("steps") is Some(Array(_)) {
         fields["mac"] = "apply"
@@ -72,7 +72,7 @@ async fn setup_pass(
         "To see its whole answer, \{by_hand}. Look for a program on PATH that is not the system's.",
       )
     }
-    Exited(code, stdout, stderr) => {
+    Ok((Some(code), stdout, stderr)) => {
       let how = if code < 0 {
         "was ended by signal \{-code}"
       } else {
@@ -83,12 +83,12 @@ async fn setup_pass(
         "Mend what its last words name. To see all it says, \{by_hand}.",
       )
     }
-    PastLimit(stdout, stderr) =>
+    Ok((None, stdout, stderr)) =>
       (
         "ran past its limit of \{timeout_ms} ms and was stopped. Last words: \{last_words(stdout, stderr)}",
         "The step after the last one named was still running. Check this Mac's load and that step's program.",
       )
-    NotRun(reason) =>
+    Err(reason) =>
       (
         "could not run /bin/bash: \{reason}",
         "Check that this account may run /bin/bash and start more processes.",

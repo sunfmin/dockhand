@@ -39,20 +39,14 @@ async fn spawn_probe(
 }
 
 ///|
-/// How a local program ended, before a caller reads anything into it. Bytes
-/// are what it had printed by then, stdout first.
-priv enum LocalRun {
-  Exited(Int32, Bytes, Bytes)
-  PastLimit(Bytes, Bytes)
-  NotRun(String)
-}
-
-///|
+/// One local program's exit code, or none when it was stopped at its limit,
+/// with the stdout and stderr it had printed by then. An error says why it
+/// could not run.
 async fn run_local(
   program : String,
   args : Array[String],
   timeout_ms~ : Int32,
-) -> LocalRun {
+) -> Result[(Int32?, Bytes, Bytes), String] {
   let stdout = @buffer.Buffer()
   let stderr = @buffer.Buffer()
   async fn drain(pipe : @process.ReadFromProcess, into : @buffer.Buffer) {
@@ -71,18 +65,15 @@ async fn run_local(
     })
     code
   }) catch {
-    @os_error.OsError(AccessDenied, ..) => return NotRun("denied")
+    @os_error.OsError(AccessDenied, ..) => return Err("denied")
     err => {
       if @async.is_being_cancelled() {
         raise err
       }
-      return NotRun("unavailable")
+      return Err("unavailable")
     }
   }
-  match code {
-    Some(code) => Exited(code, stdout.to_bytes(), stderr.to_bytes())
-    None => PastLimit(stdout.to_bytes(), stderr.to_bytes())
-  }
+  Ok((code, stdout.to_bytes(), stderr.to_bytes()))
 }
 
 ///|
@@ -100,9 +91,9 @@ async fn inspect_local(
   }
   let (code, stdout, stderr) = match
     run_local(program, args, timeout_ms=timeout_ms.unwrap_or(deadline)) {
-    Exited(code, stdout, stderr) => (code, stdout, stderr)
-    PastLimit(_, _) => return Err("timeout")
-    NotRun(reason) => return Err(reason)
+    Ok((Some(code), stdout, stderr)) => (code, stdout, stderr)
+    Ok((None, _, _)) => return Err("timeout")
+    Err(reason) => return Err(reason)
   }
   if code != 0 {
     if args is ["ping", ..] {
