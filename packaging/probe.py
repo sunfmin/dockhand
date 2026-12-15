@@ -23,7 +23,8 @@ def check(ok):
 def probe():
     check(os.getuid() != 0 and os.uname().sysname == "Darwin")
     version, digest = sys.argv[1:]
-    with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
+    # Short, for the socket path under it; named as scratch/scratch.mbt names one.
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix=f"dockhand-probe.{os.getpid()}.") as tmp:
         home = Path(tmp)
         binary = home / "dockhand"
         binary.write_bytes(sys.stdin.buffer.read())
