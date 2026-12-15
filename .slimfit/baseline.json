@@ -60,6 +60,14 @@
       "commits_90d": 7,
       "commits_total": 7,
       "reason": "Already deep: one function, proxy(args), hides the whole personal proxy (holder checks, subscription, mihomo launch and its boundary) as an embedded program executed in place of the binary. Its size is that program; its interface is the argv the proxy CLI takes, tested by cmd/main/dev_wbtest.mbt through the built binary and by tests/proxy-contract against mihomo."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/user.mbt",
+      "prod_lines": 349,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "Already deep: package-private Reservation, reservation(), users_lock() and account() hide the whole Mac account lifecycle (UID/port allocation, cross-feature locking, Rex/work probing, reviewed plan confirmation, home inode staging, apply, verification and audit) behind one transactional seam reused by user, dev, migrate and report_store. Pure rules stay in core/user.mbt and the host script in service/user_script.mbt; its 6 commits are distinct account/migration/security features, and cmd/main/user_wbtest.mbt tests strictly through the CLI/HTTP interface."
     }
   ],
   "kept_spans": [
