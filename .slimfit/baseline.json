@@ -1,12 +1,12 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 19884,
-      "test_lines": 9898,
-      "tests": 247,
+      "prod_lines": 20609,
+      "test_lines": 9977,
+      "tests": 253,
       "failures": 0,
       "test_seconds": 3.076,
-      "covered_lines": 3028,
+      "covered_lines": 3042,
       "uncovered_lines": 195
     }
   },
@@ -97,14 +97,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "cmd/main/main.mbt",
-      "start": 678,
-      "end": 1248,
-      "hash": "a3d62e0d002a3aad",
-      "reason": "run through the built program by cmd/main/main_wbtest.mbt \"--version names the binary and its stamped version\", \"a command there is not is refused: usage, exit 2\", \"every command in the manual has its path, served, with no list of its own\", \"preflight preview, retry and follow preserve a single intent and job\" and \"operator issue shows its token once and list never…\", network_wbtest.mbt \"refuse unrecognized network inputs with actionable faults\", and each command's *_wbtest.mbt (dev, user, relay-host, service, backup), all of which spawn main.exe and assert the Request each argv dispatches and the Answer and exit it prints"
-    },
-    {
-      "suite": "moonbit",
       "file": "service/dev.mbt",
       "start": 6,
       "end": 328,
@@ -166,8 +158,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 3957,
-      "test_seconds": 85.561
+      "uncovered_lines": 3965,
+      "test_seconds": 122.935
     }
   }
 }
