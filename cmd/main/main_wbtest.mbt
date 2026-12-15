@@ -830,6 +830,7 @@ async test "every command in the manual has its path, served, with no list of it
       name != "serve" &&
       name != "help" &&
       name != "here" &&
+      name != "tools" &&
       name != "proxy" &&
       name != "request"
     })
@@ -857,7 +858,7 @@ async test "every command in the manual has its path, served, with no list of it
     )
   }
   with_served(served => {
-    for path in ["/here", "/proxy", "/job/run", "/service/run"] {
+    for path in ["/here", "/tools", "/proxy", "/job/run", "/service/run"] {
       assert_false(listed.contains(path))
       let (head, body) = @http.post_json(served.url + path, {
         "command": "proxy",

@@ -5,10 +5,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-home = Path(sys.argv[1]).resolve()
+work = Path(sys.argv[1]).resolve()
+home = work/"home"
+home.mkdir()
 os.environ.clear()
 os.environ['HOME'] = str(home)
-source = (home/'client').read_text()
+source = (work/'client').read_text()
 c = dict(__name__='lab')
 exec(source,c)
 c.update(uid=os.getuid(),holder=lambda:'alice')
@@ -71,6 +73,130 @@ def here():
             run(['open',value,'--client','client-two','--block','mine'])
             assert log[-2][-2:]==['-s','mine']
             assert log[-1]==['rex','--autostart=false','--client','client-two','open','--',want]
+
+
+
+def tools():
+    import hashlib, tarfile
+    cache = home/'.dockhand/cache'
+    c['role'] = lambda:'standard'
+    execute = c['execute']
+    if sys.platform=='darwin':
+        execute(c['clean'],'/usr/bin/touch',home/'ok')
+        try:
+            execute(c['clean'],'/usr/bin/touch',work/'outside')
+        except subprocess.CalledProcessError:
+            pass
+        assert (home/'ok').exists() and not (work/'outside').exists()
+    assert str(home/'homebrew/bin') in run(['path'])['path']
+    bodies = {}
+    def binary(version):
+        body = b'#!/bin/sh\necho '+version.encode()+b'\n'
+        sha = hashlib.sha256(body).hexdigest()
+        bodies[version] = body
+        return ['install','binary','sample@'+version,'--sha256',sha,'--bytes',str(len(body)),
+                '--url','https://example.org/'+version]
+    one,two = binary('1.0'),binary('2.0')
+    calls = []
+    bad = True
+    def call(env,tool,*args,**kw):
+        assert 'sudo' not in str(tool) and Path(env['HOME']).is_relative_to(home)
+        if tool=='/usr/bin/curl':
+            calls.append(args[-1])
+            assert Path(args[-2]).is_relative_to(cache)
+            Path(args[-2]).write_bytes(b'wrong' if bad else bodies[args[-1].split('/')[-1]])
+            return ''
+        return Path(tool).read_text()
+    c['execute'] = call
+    assert run(one)['download_bytes']==len(bodies['1.0']) and not cache.parent.exists()
+    cache.mkdir(parents=True)
+    (cache/(one[4]+'.bin')).write_bytes(bodies['1.0'])
+    link = home/'.local/bin/sample'
+    assert run(one+['--apply'])['cached'] and link.read_bytes()==bodies['1.0']
+    assert not run(one+['--apply'])['changed']
+    refuse(*two,'--download','1','--apply')
+    assert not calls
+    upgrade = two+['--download','99','--apply']
+    refuse(*upgrade)
+    assert link.read_bytes()==bodies['1.0']
+    bad = False
+    assert run(upgrade)['changed'] and link.read_bytes()==bodies['2.0']
+    run(one+['--apply'])
+    assert len(calls)==2 and link.read_bytes()==bodies['1.0']
+    run(['unlink','sample','--apply'])
+    link.symlink_to(work/'untouched')
+    refuse(*one,'--apply')
+    assert not (work/'untouched').exists()
+    source = home/'source'
+    source.write_text('#!/bin/sh\necho Homebrew 5.0\n')
+    source.chmod(0o700)
+    archive = home/'package'
+    with tarfile.open(archive,'w:gz') as tar:
+        tar.add(source,'bin/brew')
+    sha = hashlib.sha256(archive.read_bytes()).hexdigest()
+    archive.rename(cache/(sha+'.tar.gz'))
+    assert run(['install','archive','brew@5.0','--sha256',sha,'--bytes',
+                str((cache/(sha+'.tar.gz')).stat().st_size),'--apply'])['cached']
+    installed = {}
+    bottle,app = False,False
+    def brew(env,tool,*args):
+        assert tool==home/'homebrew/bin/brew' and env['HOMEBREW_API_DOMAIN']=='https://mirror.example.org/api'
+        if args[0]=='--prefix':
+            return str(home/'homebrew')
+        if args[0]=='list':
+            return '\n'.join(k+' '+v for k,v in installed.items())
+        if args[0]=='deps':
+            return 'dep'
+        if args[0]=='ruby':
+            return 'arm64'
+        if args[0]=='info':
+            if '--cask' in args:
+                return json.dumps(dict(casks=[dict(token='demo',version='1.1',sha256='a'*64,
+                        artifacts=[{'app':['Demo.app']} if app else {'pkg':['danger.pkg']}])]))
+            def row(name,cellar):
+                return dict(name=name,revision=0,versions=dict(stable='1.1'),
+                            bottle=dict(stable=dict(files=dict(arm64=dict(cellar=cellar)))))
+            return json.dumps(dict(formulae=[row('sample',':any'),row('dep',':any' if bottle else '/opt/homebrew')]))
+        if args[-1]=='sample':
+            assert '--force-bottle' in args and args[0]=='upgrade'
+        else:
+            assert '--appdir='+str(home/'Applications') in args and '--require-sha' in args
+        installed[args[-1]] = '1.1'
+        return ''
+    c['execute'] = brew
+    flags = ['--manager-downloads','--mirror','https://mirror.example.org','--apply']
+    formula = ['install','formula','sample@1.1']
+    assert run(formula)['changed'] is None
+    refuse(*formula,'--apply')
+    refuse(*formula,*flags)
+    assert 'pixi' in c['fix'] and not installed
+    bottle = True
+    installed['sample'] = '1.0'
+    assert run(formula+flags)['changed'] and not run(formula+flags)['changed']
+    cask = ['install','cask','demo@1.1',*flags]
+    refuse(*cask)
+    assert 'demo' not in installed
+    app = True
+    assert run(cask)['changed']
+    for method,token in [('pixi','global'),('uv','tool'),('mise','use'),('npm','--ignore-scripts')]:
+        tool = link.parent/method
+        tool.write_text('manager')
+        tool.chmod(0o700)
+        def manager(env,cmd,*args):
+            assert cmd==str(tool) and env['PATH'].startswith(str(link.parent))
+            folder = Path(env['HOME'])
+            assert folder.is_relative_to(home/'.dockhand/personal')
+            if args[0]=='which':
+                return str(folder/'real')
+            assert token in args and '1.2' in str(args)
+            dst = folder/'real' if method=='mise' else folder/'bin'/('tool-'+method)
+            dst.parent.mkdir(exist_ok=True)
+            dst.write_text('ok')
+            dst.chmod(0o700)
+            return ''
+        c['execute'] = manager
+        args = ['install',method,'sample@1.2','--manager-downloads','--expose','tool-'+method,'--apply']
+        assert run(args)['changed'] and not run(args)['changed']
 
 
 globals()[sys.argv[2]]()

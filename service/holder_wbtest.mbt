@@ -20,3 +20,8 @@ async fn holder_lab(name : String) -> Unit {
 async test "display follows the verified console or the explicit live Rex app" {
   holder_lab("here")
 }
+
+///|
+async test "personal installs respect the home, pin, cache, budget and bottle boundary" {
+  holder_lab("tools")
+}
