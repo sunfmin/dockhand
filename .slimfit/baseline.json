@@ -134,6 +134,14 @@
       "end": 240,
       "hash": "8fd95db0c1547161",
       "reason": "run through the built program by cmd/main/service_wbtest.mbt \"both user managers require approval and verify lifecycle changes\", \"only an idle upgrade with rollback may replace a pinned service\", \"served service plans reject another credential and stale approval\", \"an interrupted upgrade reserves the queue until the owner retries\" and \"concurrent boots isolate a third failure and reverify only an approved recovery\", which spawn main.exe and assert status, install, stop, start, uninstall, upgrade rollback, foreign unit refusal and stale plan rejection"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/rex_observe.mbt",
+      "start": 11,
+      "end": 278,
+      "hash": "42e540ac7d106c31",
+      "reason": "run through the built program by cmd/main/rex_wbtest.mbt \"Rex inspection binds the socket and ignores an unrelated namesake\", \"Rex protects live work and binds a forced restart to one reviewed instance\", \"a slow program leaves a confirmed Rex install whole\", \"Rex hands login to the owner and repairs disabled networking\", \"Rex adopts only a matching desktop agent and keeps its original plist\", \"Rex uses the serving account's systemd user manager on Linux\" and \"Rex verifies the staged copy before publishing and the rollback pin before stopping\", which spawn main.exe and assert socket verification, owner discovery on macOS and Linux, network/pairing states, live work inspection, READ_MS probe timeouts, failure diagnostics and log level extraction"
     }
   ],
   "kept_mutants": [
