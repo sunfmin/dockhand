@@ -1,0 +1,19 @@
+{
+  "tip": "6f023f624177c3392d1fa6dfc606ab3b0657f84a",
+  "from": "72f404a5c3a24b379c0ca56ff89b69a12b219399",
+  "pool": 2,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/rex_pin.mbt:116:66: replace == with != in Manager::stage_rex [m-cf6e94e5ae8ffc00]",
+        "outcome": "killed",
+        "at": "116:66"
+      },
+      {
+        "name": "service/rex_pin.mbt:116:33: replace + with - in Manager::stage_rex [m-24eb82690a4c1308]",
+        "outcome": "unviable",
+        "at": "116:33"
+      }
+    ]
+  }
+}
