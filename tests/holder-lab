@@ -211,7 +211,7 @@ def back():
             data += part
         return data
     from contextlib import closing
-    limit = 60  # Ends a hang. A loaded host's speed is not judged here.
+    limit = 180  # Ends a hang. A loaded host's speed is not judged here.
     if len(sys.argv)>3:
         os.environ['SSH_CONNECTION'] = 'fixture'
         observe = subprocess.check_output
