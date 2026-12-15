@@ -12,6 +12,8 @@ pub const PROBE_MS : Int32 = 2000
 
 pub const READ_MS : Int32 = 5000
 
+pub const SETUP_MS : Int32 = 20000
+
 pub async fn call(String, @core.Request) -> @core.Answer
 
 pub async fn call_stream(String, @core.Request) -> @core.Answer

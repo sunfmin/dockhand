@@ -1,4 +1,9 @@
 ///|
+/// Bound one pass of the setup script. It runs dozens of programs in turn, so
+/// a busy host takes it past READ_MS, and a kill there can cut a repair short.
+pub const SETUP_MS : Int32 = 20000
+
+///|
 /// The script is also the installed system probe. No login environment,
 /// stdin, diagnostic output or credentials cross the child boundary.
 async fn mac_probe(
@@ -36,7 +41,7 @@ async fn system_steps(
   } else {
     ["--apply", ..repairs]
   }
-  guard mac_probe(mac_script(name), args) is Some(text) &&
+  guard mac_probe(mac_script(name), args, timeout_ms=SETUP_MS) is Some(text) &&
     (@json.parse(text) catch { _ => Json::null() }) is Object(fields) &&
     fields.get("steps") is Some(Array(_)) else {
     return None
