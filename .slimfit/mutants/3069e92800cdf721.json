@@ -1,0 +1,7 @@
+{
+  "tree": "6f023f624177c3392d1fa6dfc606ab3b0657f84a+d1fba762150c532c",
+  "picker": "grok:01a27a83-0556-7282-9398-52adc88a9a75:grok-4.7-build",
+  "author": "claude-code:030f865f-644a-58ae-8943-380e70593098:opus",
+  "none": "The version guard's == is already required by a successful install and the codesign refusal, and replacing the entry path's + with - does not build.",
+  "added_lines": 5
+}
