@@ -109,11 +109,14 @@ async fn Manager::stage_rex(
       defer @fs.remove(tmp, recursive=true)
       let copy = tmp + "/Server.rex"
       guard command("/bin/cp", ["-RP", rex_bundle(build.path), copy]).exit_code ==
-        0 &&
-        self.check_rex(copy + REX_ENTRY, build.hash).version == build.version else {
+        0 else {
         fail("staged bundle")
       }
       @fs.chmod(copy, 0o700)
+      guard self.check_rex(copy + REX_ENTRY, build.hash).version ==
+        build.version else {
+        fail("staged bundle")
+      }
       @fs.rename(copy, dest, replace=false)
     }
   } else if !@fs.exists(path) {

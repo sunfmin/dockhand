@@ -84,13 +84,20 @@ exit 1
                     assert r.returncode == (18 if args else 0), r.stdout
                     return json.loads(r.stdout)
                 plan = install()["plan_id"]
-                info = source / "Contents/Info.plist"
-                sealed = info.read_bytes()
-                info.write_bytes(sealed + b" ")
+                # macOS attaches com.apple.macl to a signed bundle after it runs,
+                # blocking in-place writes to its Info.plist; tamper a fresh copy.
+                tampered = home / "Tampered.rex"
+                shutil.copytree(program.parents[2], tampered, symlinks=True)
+                info = tampered / "Contents/Info.plist"
+                info.write_bytes(info.read_bytes() + b" ")
+                link.unlink()
+                link.symlink_to(tampered / entry)
                 refused = install("--confirm", plan)
                 assert "codesign" in refused["error"] and tmp not in str(refused)
                 assert not (home / "unit").exists()
-                info.write_bytes(sealed)
+                link.unlink()
+                link.symlink_to(source / entry)
+                shutil.rmtree(tampered)
                 result = install("--confirm", install()["plan_id"])
                 assert "rolled_back" in result["error"]
                 program = Path(plistlib.loads((home / "unit").read_bytes())["ProgramArguments"][0])
