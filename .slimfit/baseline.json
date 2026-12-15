@@ -76,6 +76,14 @@
       "commits_90d": 11,
       "commits_total": 11,
       "reason": "Already deep: two package-private entry points (inspect_local and collect_host) hide the whole sanitized local-probe boundary (minimal env, spawn-mutex FD isolation, per-tool deadlines, bounded error classification and parallel Linux/macOS host observation) reused across doctor, patrol, report, mac, gateway, rex_observe and throughput. Pure parsing and diagnosis stay in network/ and discovery/; its 11 commits were hardening fixes and new probes on that shared seam, and cmd/main/network_wbtest.mbt and report_wbtest.mbt test it through the CLI interface."
+    },
+    {
+      "suite": "moonbit",
+      "file": "core/migrations.mbt",
+      "prod_lines": 133,
+      "commits_90d": 14,
+      "commits_total": 14,
+      "reason": "Already deep and minimal: exports a single append-only constant, migrations : Array[String], whose index defines SQLite user_version (tide-cli help database). Its 14 commits correspond one-to-one with appending the 14 released schema steps; splitting an ordered migration log would only obscure version numbering, and every feature's upgrade test in cmd/main/*_wbtest.mbt exercises opening older slices through @db.open."
     }
   ],
   "kept_spans": [
