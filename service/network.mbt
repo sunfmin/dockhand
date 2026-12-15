@@ -39,6 +39,53 @@ async fn spawn_probe(
 }
 
 ///|
+/// How a local program ended, before a caller reads anything into it. Bytes
+/// are what it had printed by then, stdout first.
+priv enum LocalRun {
+  Exited(Int32, Bytes, Bytes)
+  PastLimit(Bytes, Bytes)
+  NotRun(String)
+}
+
+///|
+async fn run_local(
+  program : String,
+  args : Array[String],
+  timeout_ms~ : Int32,
+) -> LocalRun {
+  let stdout = @buffer.Buffer()
+  let stderr = @buffer.Buffer()
+  async fn drain(pipe : @process.ReadFromProcess, into : @buffer.Buffer) {
+    defer pipe.close()
+    while pipe.read() is Some(bytes) {
+      into.write_bytesview(bytes)
+    }
+  }
+  let code = @async.with_timeout_opt(timeout_ms, () => {
+    let mut code = 0
+    @async.with_task_group(group => {
+      let child = spawn_probe(group, program, args)
+      group.spawn_bg(() => drain(child.stdout, stdout))
+      group.spawn_bg(() => drain(child.stderr, stderr))
+      code = child.wait()
+    })
+    code
+  }) catch {
+    @os_error.OsError(AccessDenied, ..) => return NotRun("denied")
+    err => {
+      if @async.is_being_cancelled() {
+        raise err
+      }
+      return NotRun("unavailable")
+    }
+  }
+  match code {
+    Some(code) => Exited(code, stdout.to_bytes(), stderr.to_bytes())
+    None => PastLimit(stdout.to_bytes(), stderr.to_bytes())
+  }
+}
+
+///|
 async fn inspect_local(
   program : String,
   args : Array[String],
@@ -51,33 +98,12 @@ async fn inspect_local(
   } else {
     PROBE_MS
   }
-  let result = @async.with_timeout_opt(timeout_ms.unwrap_or(deadline), () => {
-    let mut stdout = b""
-    let mut stderr = b""
-    let mut code = 0
-    @async.with_task_group(group => {
-      let child = spawn_probe(group, program, args)
-      group.spawn_bg(() => {
-        defer child.stdout.close()
-        stdout = child.stdout.read_all()
-      })
-      group.spawn_bg(() => {
-        defer child.stderr.close()
-        stderr = child.stderr.read_all()
-      })
-      code = child.wait()
-    })
-    (code, stdout, stderr)
-  }) catch {
-    @os_error.OsError(AccessDenied, ..) => return Err("denied")
-    err => {
-      if @async.is_being_cancelled() {
-        raise err
-      }
-      return Err("unavailable")
-    }
+  let (code, stdout, stderr) = match
+    run_local(program, args, timeout_ms=timeout_ms.unwrap_or(deadline)) {
+    Exited(code, stdout, stderr) => (code, stdout, stderr)
+    PastLimit(_, _) => return Err("timeout")
+    NotRun(reason) => return Err(reason)
   }
-  guard result is Some((code, stdout, stderr)) else { return Err("timeout") }
   if code != 0 {
     if args is ["ping", ..] {
       let text = @utf8.decode(stdout) catch { _ => "" }
