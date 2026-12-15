@@ -1,0 +1,13 @@
+{
+  "tip": "f88f7b67ce092be376963a5d2fb7e29dd2a05bb7",
+  "from": "46026d0708e17774c32f2c08059478e1b36d2502",
+  "pool": 1,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/mac.mbt:44:78: replace && with || in system_steps [m-4f97d5f730904f3d]",
+        "outcome": "unviable"
+      }
+    ]
+  }
+}
