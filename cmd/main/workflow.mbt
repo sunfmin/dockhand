@@ -19,6 +19,8 @@ fn onboard_topic() -> @help.Topic {
       #|
       #|Preview reviewed writes with --dry-run. With approval omit it, review the current plan and its undo or irreversible effects, then use its confirm line once on the issuing host, store and credential. After interruption or plan_changed inspect live state and pending work before replanning.
       #|
+      #|On shared Macs check dockhand here status as the holder. Use here --help for Rex display, tools --help for private installs, proxy --help for personal routing and back --help for authorized return SSH. Run dockhand legacy for the separate verification and rollback checklist.
+      #|
       #|## Mac desktop
       #|
       #|Set desk to the approved DNS label. An operator with Dockhand elsewhere can generate the preinstall script. Follow dockhand mac --help for Hexnode. Continue on the target Mac.

@@ -16,6 +16,6 @@ In the isolated account fixture, failing the Node transfer left the verified jq 
 
 ## Personal tools
 
-A holder has no authority over catalog pins. Share the archive reader and verified cache, with a separate link per personal executable and independent manager homes. Require an explicit manager transfer allowance because a manager resolves its own dependencies and the archive byte budget cannot bound those transfers. Retain the previous folder for reactivation. Homebrew has a shared prefix within the account, so its in-place package upgrades require a holder backup. Apply the same write sandbox to administrator and standard logins.
+Share the archive reader and verified cache. Separate holder pins from catalog pins with individual links and manager homes. Require explicit approval for manager traffic beyond the archive budget. Retain folders for rollback. Back up the shared private Homebrew prefix before upgrades. Sandbox writes for both standard and admin logins.
 
 In the disposable home, a corrupt response followed by a valid retry took two transfers. A cached rollback added none. An incompatible dependency prevented the formula upgrade. Replay with `. scripts/moon-path && moon test --target native service/holder_wbtest.mbt`. Verify private prefix relocation, mirrors and app upgrades independently on a disposable Mac.

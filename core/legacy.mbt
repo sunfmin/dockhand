@@ -147,9 +147,19 @@ pub fn replacements(version : String) -> Json {
     "restore old map before draining",
   )
   item(
-    "mac-host/scripts/homebrew.sh", "packages, mirrors and upgrades", "dev define",
-    "reviewed versions and sources", "compare installed pins", "no brew, cask or mirror migration",
-    "keep user prefix",
+    "mac-host/scripts/where-is-the-user.sh", "console, clipboard and Rex display",
+    "here status", "acting holder, foreground console or verified Rex app ID", "test another console, a disconnect and a localhost page on the intended client",
+    "requires holder confirmation of the device and rendering", "close the view and stop the preview server, use reply text",
+  )
+  item(
+    "mac-host/scripts/homebrew.sh", "private packages, mirrors, PATH and upgrades",
+    "tools path", "approved pins and private prefix backup", "check executable path, cached retry, bottle refusal and app launch",
+    "manager traffic unmetered and Mac packages need independent checks", "reapply prior pins and restore the prefix and apps while idle",
+  )
+  item(
+    "mac-host/scripts/ssh-back.sh", "authorized return SSH", "back status", "two authorized Mac accounts and private loopback sshd",
+    "verify identity, reconnect and revoke while busy", "foreground single session, existing keys and listener required",
+    "back revoke then drain, retain prior configuration",
   )
   item(
     "mac-host/scripts/mihomo.sh", "personal proxy", "proxy legacy", "holder reviews proxy takeover --dry-run and approved mihomo pin",
@@ -168,8 +178,6 @@ pub fn replacements(version : String) -> Json {
     (source, duty) in [
       ("ssh/root/35-orca-server.sh", "Orca"),
       ("mac-host/scripts/orca-server.sh", "Orca"),
-      ("mac-host/scripts/ssh-back.sh", "reverse SSH"),
-      ("mac-host/scripts/where-is-the-user.sh", "console detection"),
     ] {
     item(
       source, duty, "", "separate owner", "confirm unaffected", "outside scope",

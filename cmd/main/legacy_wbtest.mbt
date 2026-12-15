@@ -30,14 +30,21 @@ async test "legacy inventory never approves retirement or initializes a store" {
       for key in ["requires", "verify", "gap", "rollback", "duty"] {
         assert_true(field(row, key) != "")
       }
-      if source.contains("orca-server") ||
-        source.contains("ssh-back") ||
-        source.contains("where-is") {
+      if source.contains("orca-server") {
         assert_eq(field(row, "acceptance"), "excluded")
         assert_eq(field(row, "command"), "")
       } else {
         assert_eq(field(row, "acceptance"), "pending")
-        let words = field(row, "command").split(" ").collect()
+        let command = field(row, "command")
+        match source {
+          "mac-host/scripts/where-is-the-user.sh" =>
+            assert_eq(command, "here status")
+          "mac-host/scripts/homebrew.sh" => assert_eq(command, "tools path")
+          "mac-host/scripts/mihomo.sh" => assert_eq(command, "proxy legacy")
+          "mac-host/scripts/ssh-back.sh" => assert_eq(command, "back status")
+          _ => ()
+        }
+        let words = command.split(" ").collect()
         let help = test_manual.help.command_help(words[0].to_owned())
         if words.length() > 1 {
           assert_true(help.contains(words[1]), msg=source)
