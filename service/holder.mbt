@@ -18,6 +18,7 @@ fn holder_script(name : String) -> String {
   let action = match name {
     "here" => here_action
     "tools" => [package_files, tools_action, brew_action].join("\n")
+    "back" => back_action
     _ => ""
   }
   [holder_boundary, action, holder_main].join("\n")

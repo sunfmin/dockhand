@@ -21,6 +21,7 @@ enum Command {
   Dev
   Here
   Tools
+  Back
   Proxy
   Rex
   Service
@@ -256,6 +257,7 @@ impl @help.Command for Command with fn help(self) {
     Dev => dev_help()
     Here => here_help()
     Tools => tools_help()
+    Back => back_help()
     Proxy => proxy_help()
     Rex => rex_help()
     Service => service_help()
@@ -599,6 +601,7 @@ fn manual() -> Manual {
       Dev,
       Here,
       Tools,
+      Back,
       Proxy,
       Rex,
       Service,
@@ -654,7 +657,7 @@ fn manual() -> Manual {
     )
   let routes = help
     .paths(served=command => {
-      !(command is (Serve | Help | Request | Here | Tools | Proxy))
+      !(command is (Serve | Help | Request | Here | Tools | Back | Proxy))
     })
     .filter(path => path.1 != "/job/run" && path.1 != "/service/run")
   let streams = routes
@@ -722,7 +725,7 @@ async fn main {
     @output.markdown("\{@core.binary} \{version}")
     return
   }
-  if argv is ["here" | "tools" | "proxy", verb, ..] &&
+  if argv is ["here" | "tools" | "back" | "proxy", verb, ..] &&
     !(verb is ("--help" | "-h")) {
     @service.holder(argv[0], argv[1:].to_owned())
     return finish(
@@ -816,6 +819,7 @@ async fn main {
       )
     Run(Here, _) => @output.markdown(manual.help.command_help("here"))
     Run(Tools, _) => @output.markdown(manual.help.command_help("tools"))
+    Run(Back, _) => @output.markdown(manual.help.command_help("back"))
     Run(Proxy, _) => @output.markdown(manual.help.command_help("proxy"))
     Run(Dev, args) => {
       fn amount(key : String) {

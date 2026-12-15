@@ -25,3 +25,8 @@ async test "display follows the verified console or the explicit live Rex app" {
 async test "personal installs respect the home, pin, cache, budget and bottle boundary" {
   holder_lab("tools")
 }
+
+///|
+async test "return SSH verifies the peer, retries loss and drains connections before revocation" {
+  holder_lab("back")
+}

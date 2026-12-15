@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 work = Path(sys.argv[1]).resolve()
 home = work/"home"
-home.mkdir()
+home.mkdir(exist_ok=True)
 os.environ.clear()
 os.environ['HOME'] = str(home)
 source = (work/'client').read_text()
@@ -197,6 +197,129 @@ def tools():
         c['execute'] = manager
         args = ['install',method,'sample@1.2','--manager-downloads','--expose','tool-'+method,'--apply']
         assert run(args)['changed'] and not run(args)['changed']
+
+
+
+def back():
+    import socket, time
+    def read(conn,size):
+        data = b''
+        while len(data)<size:
+            part = conn.recv(size-len(data))
+            assert part
+            data += part
+        return data
+    from contextlib import closing
+    if len(sys.argv)>3:
+        os.environ['SSH_CONNECTION'] = 'fixture'
+        if sys.argv[3]=='receive':
+            if sys.platform!='darwin':
+                c['caller'] = lambda conn:True
+            run(['receive',sys.argv[4],'--authorize'])
+        # Run the two real command loops across pipes, without ssh or sshd.
+        def transport(peer,port):
+            if not (home/'tried').exists():
+                (home/'tried').touch()
+                cmd = [sys.executable,'-c','pass']
+            else:
+                cmd = [sys.executable,'-IS',__file__,work,'back','receive',str(port)]
+            return subprocess.Popen(cmd,stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+        c.update(transport=transport,local_owner=lambda _:'fixture',time=SimpleNamespace(
+            monotonic=time.monotonic,sleep=lambda _:time.sleep(.025)))
+        try:
+            run(sys.argv[3:])
+        except ValueError:
+            print(c['fix'])
+            sys.exit(1)
+        sys.exit(0)
+
+    with patch('subprocess.Popen') as popen:
+        c['transport']('me@studio',30096)
+        argv = popen.call_args.args[0]
+        assert argv[-6:]==['me@studio','dockhand','back','receive','30096','--authorize']
+        assert 'StrictHostKeyChecking=yes' in argv and 'ClearAllForwardings=yes' in argv
+        assert '-F' in argv and 'BatchMode=yes' in argv and popen.call_args.kwargs['start_new_session']
+    with patch('subprocess.check_output',return_value='p42\ncsshd\nu999999\nn127.0.0.1:2222\n'):
+        try:
+            c['local_owner'](2222)
+            raise AssertionError()
+        except ValueError:
+            pass
+        conn = SimpleNamespace(getpeername=lambda:('',54321),getsockname=lambda:('',30096))
+        with patch('subprocess.check_output',return_value='p42\nu999999\nn127.0.0.1:54321->127.0.0.1:30096'):
+            assert not c['caller'](conn)
+    def listener():
+        s = socket.socket()
+        s.bind(('127.0.0.1',0))
+        s.listen()
+        s.settimeout(8)
+        return s
+    with listener() as local, listener() as occupied:
+        target = str(occupied.getsockname()[1])
+        dest = str(local.getsockname()[1])
+        enable = ['enable','me@studio',target,dest]
+        status = ['status',target]
+        revoke = ['revoke',target]
+        refuse(*enable)
+        refuse('enable','-bad',target,dest,'--authorize')
+        assert run(enable+['--dry-run'])['changed'] and not (home/'.dockhand').exists()
+        assert run(status)['state']=='stopped'
+        def start():
+            return subprocess.Popen([sys.executable,'-IS',__file__,work,'back',*enable,'--authorize'],
+                                    stdout=subprocess.PIPE)
+        def wait(state):
+            deadline = time.monotonic()+10
+            while time.monotonic()<deadline:
+                try:
+                    current = run(status)
+                    if current['state']==state:
+                        return current['id']
+                except ValueError:
+                    pass
+                time.sleep(.02)
+            raise AssertionError(run(status))
+        with start() as conflict:
+            out = conflict.communicate(timeout=12)[0]
+            assert conflict.returncode==1 and b'occupied' in out, out
+        assert (home/'tried').exists() and run(status)['state']=='stopped'
+        occupied.close()
+        for interrupted in (True,False):
+            with start() as proc:
+                try:
+                    current = wait('waiting')
+                    refuse(*enable,'--authorize')
+                    if interrupted:
+                        old = current
+                        proc.terminate()
+                    else:
+                        assert old!=current
+                        refuse(*revoke,'--confirm',old)
+                        # Lose a connected client, then use the next listener.
+                        with socket.create_connection(('127.0.0.1',int(target)),timeout=6) as first:
+                            with closing(local.accept()[0]) as server:
+                                server.sendall(b'SSH-2.0-lab\n')
+                                assert read(first,12)==b'SSH-2.0-lab\n'
+                                assert wait('busy')==current
+                        assert wait('waiting')==current
+                        with socket.create_connection(('127.0.0.1',int(target)),timeout=6) as client:
+                            with closing(local.accept()[0]) as server:
+                                server.settimeout(6)
+                                server.sendall(b'SSH-2.0-lab\n')
+                                assert read(client,12)==b'SSH-2.0-lab\n'
+                                assert wait('busy')==current
+                                assert run(revoke)['confirm'].endswith(current)
+                                assert run(revoke+['--confirm',current])['changed']
+                                assert wait('draining')==current
+                                client.sendall(b'still working')
+                                assert read(server,13)==b'still working'
+                        assert proc.wait(timeout=8)==0
+                    assert proc.wait(timeout=8)==0
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+                        proc.wait()
+            assert run(status)['state']=='stopped'
+            assert not run(revoke+['--confirm',current])['changed']
 
 
 globals()[sys.argv[2]]()
