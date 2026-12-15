@@ -120,7 +120,8 @@ def tools():
     refuse(*upgrade)
     assert link.read_bytes()==bodies['1.0']
     bad = False
-    assert run(upgrade)['changed'] and link.read_bytes()==bodies['2.0']
+    upgraded = run(upgrade)
+    assert upgraded['changed'] and upgraded['download_bytes']==len(bodies['2.0']) and link.read_bytes()==bodies['2.0']
     run(one+['--apply'])
     assert len(calls)==2 and link.read_bytes()==bodies['1.0']
     run(['unlink','sample','--apply'])

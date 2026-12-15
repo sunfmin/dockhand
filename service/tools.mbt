@@ -28,17 +28,15 @@ let tools_action : String =
   #|            new.replace(link)
   #|    return old!=str(dest)
   #|
-  #|def execute(env,*args,data=b''):
+  #|def execute(env,*args):
   #|    # Package hooks inherit this write boundary even from an admin login.
   #|    profile = '''(version 1)(allow default)
   #|      (deny file-write* (require-all (require-not (subpath (param "HOME"))) (require-not (literal "/dev/null"))))
   #|      (deny process-exec (literal "/usr/bin/sudo") (literal "/usr/bin/su"))'''
   #|    return subprocess.check_output(['/usr/bin/sandbox-exec','-D','HOME='+str(home),'-p',profile,*args],
-  #|        cwd=env['HOME'],env=env,input=data,stderr=subprocess.DEVNULL).decode()
+  #|        cwd=env['HOME'],env=env,stdin=subprocess.DEVNULL,stderr=subprocess.DEVNULL).decode()
   #|
   #|def fetch(p,file,env,budget):
-  #|    if valid(file,p):
-  #|        return
   #|    require(p['url'] and budget>=p['bytes'],'Supply the verified cache or approve --download BYTES and a public --url.')
   #|    file.parent.mkdir(exist_ok=True)
   #|    with tempfile.TemporaryDirectory(dir=file.parent) as tmp:
@@ -55,17 +53,18 @@ let tools_action : String =
   #|    size = int(opts.get('--bytes','0'))
   #|    url = opts.get('--url','')
   #|    budget = int(opts.get('--download','0'))
-  #|    require(re.fullmatch('[a-f0-9]{64}',sha) and 0<size<=1000000000 and budget>=0 and
+  #|    require(0<size<=1000000000 and budget>=0 and
   #|            (not url or re.fullmatch(r'https://[a-zA-Z0-9.-]+/[a-zA-Z0-9_./-]+',url)))
   #|    p = dict(sha256=sha,bytes=size,url=url)
   #|    cache = root/'cache'/(sha+('.tar.gz' if archive else '.bin'))
   #|    safe(cache.parent)
   #|    cached = valid(cache,p)
-  #|    result = dict(cached=cached,download_bytes=0 if cached else size)
+  #|    result = dict(cached=cached,download_bytes=0 if cached or exe.exists() else size)
   #|    if apply and not exe.exists():
   #|        require(not exe.parent.parent.exists(),'Check a damaged installation before retrying.')
   #|        fix = 'Check transfer, checksum and private cache. Retry the reviewed pin.'
-  #|        fetch(p,cache,env,budget)
+  #|        if not cached:
+  #|            fetch(p,cache,env,budget)
   #|        with tempfile.TemporaryDirectory(dir=base) as tmp:
   #|            stage = Path(tmp)/'stage'
   #|            if archive:
@@ -82,7 +81,6 @@ let tools_action : String =
   #|    if exe.exists():
   #|        require(exe.resolve()==exe and exe.is_file() and
   #|                hashlib.sha256(exe.read_bytes()).hexdigest()==(exe.parent.parent/'.verified').read_text())
-  #|        result['download_bytes'] = 0
   #|    return result
   #|
   #|def manager(method,name,version,folder,expose,env):
@@ -148,12 +146,12 @@ let tools_action : String =
   #|    plan.update(link=str(link),previous=prior,changed=prior!=str(dest))
   #|    if pinned:
   #|        plan.update(package(method,name,version,exe,opts,apply,env))
-  #|    elif apply and not (folder/'.ready').is_file():
+  #|    if apply and not pinned and not (folder/'.ready').is_file():
   #|        manager(method,name,version,folder,expose,env)
-  #|        require(exe.is_file() and os.access(exe,os.X_OK) and exe.resolve().is_relative_to(folder))
-  #|        (folder/'.ready').touch()
   #|    if apply:
   #|        require(exe.is_file() and os.access(exe,os.X_OK) and exe.resolve().is_relative_to(folder))
+  #|        if not pinned and not (folder/'.ready').exists():
+  #|            (folder/'.ready').touch()
   #|        plan['changed'] = activate(link,dest)
   #|    return plan
   #|

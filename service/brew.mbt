@@ -25,10 +25,8 @@ let brew_action : String =
   #|        return execute(env,tool,*args).strip()
   #|    require(Path(call('--prefix')).resolve()==brew.resolve())
   #|    flag = '--'+kind
-  #|    def installed():
-  #|        return call('list',flag,'--versions').splitlines()
   #|    def versions():
-  #|        return [v for line in installed() if line.split()[:1]==[name] for v in line.split()[1:]]
+  #|        return [v for line in call('list',flag,'--versions').splitlines() if line.split()[:1]==[name] for v in line.split()[1:]]
   #|    before = versions()
   #|    if version in before:
   #|        return dict(plan,changed=False)

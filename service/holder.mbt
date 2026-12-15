@@ -18,7 +18,7 @@ fn holder_script(name : String) -> String {
   let action = match name {
     "here" => here_action
     "tools" => [package_files, tools_action, brew_action].join("\n")
-    "back" => back_action
+    "back" => holder_write + "\n" + back_action
     _ => ""
   }
   [holder_boundary, action, holder_main].join("\n")
@@ -67,3 +67,13 @@ let holder_main : String =
   #|    except (Exception,KeyboardInterrupt):
   #|        print(json.dumps(dict(error='holder_unavailable',fix=fix)))
   #|        sys.exit(1)
+
+///|
+let holder_write : String =
+  #|def write(path,data):
+  #|    with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as f:
+  #|        f.write(data if isinstance(data,bytes) else json.dumps(data,ensure_ascii=False).encode())
+  #|        f.flush()
+  #|        os.fsync(f.fileno())
+  #|    os.replace(f.name,path)
+  #|

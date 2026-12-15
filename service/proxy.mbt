@@ -5,7 +5,7 @@ extern "C" fn exec_proxy(script : Bytes, args : Bytes) -> Unit = "dockhand_proxy
 ///|
 fn proxy_script() -> String {
   let boot = Json::string(proxy_boundary + "\n" + proxy_boot).stringify()
-  [proxy_boundary, "boot = " + boot, proxy_actions].join("\n")
+  [proxy_boundary, "boot = " + boot, holder_write, proxy_actions].join("\n")
 }
 
 ///|
@@ -139,13 +139,6 @@ let proxy_actions : String =
   #|    except BaseException:
   #|        shutil.rmtree(d)
   #|        raise
-  #|
-  #|def write(path,data):
-  #|    with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as f:
-  #|        f.write(data if isinstance(data,bytes) else json.dumps(data,ensure_ascii=False).encode())
-  #|        f.flush()
-  #|        os.fsync(f.fileno())
-  #|    os.replace(f.name,path)
   #|
   #|def launch(state):
   #|    d = folder(state)

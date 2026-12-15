@@ -133,13 +133,6 @@ let back_action : String =
   #|                    break
   #|                time.sleep(1)
   #|
-  #|def record(path,value):
-  #|    with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as f:
-  #|        f.write(json.dumps(value).encode())
-  #|        f.flush()
-  #|        os.fsync(f.fileno())
-  #|    os.replace(f.name,path)
-  #|
   #|def number(text):
   #|    require(re.fullmatch('[1-9][0-9]{3,4}',text) and 1024<=int(text)<=65535)
   #|    return int(text)
@@ -194,7 +187,7 @@ let back_action : String =
   #|                current.update(state='draining')
   #|            if verb=='revoke' and len(flags)==2:
   #|                require(flags[1]==current['id'],'Connection changed. Check dockhand back status '+value+' again.')
-  #|                record(request,current['id'])
+  #|                write(request,current['id'])
   #|                current.update(changed=current['state']!='draining',state='draining')
   #|            elif verb=='revoke':
   #|                current.update(confirm='dockhand back revoke '+value+' --confirm '+current['id'])
@@ -213,7 +206,7 @@ let back_action : String =
   #|        def stop():
   #|            return stopping or request.is_file() and not request.is_symlink() and json.loads(request.read_bytes())==token
   #|        def report(phase):
-  #|            record(state,dict(plan,id=token,state=phase))
+  #|            write(state,dict(plan,id=token,state=phase))
   #|        report('starting')
   #|        supervise(peer,port,local,report,stop)
   #|        return dict(state='stopped',changed=True)
