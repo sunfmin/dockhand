@@ -68,6 +68,14 @@
       "commits_90d": 6,
       "commits_total": 6,
       "reason": "Already deep: package-private Reservation, reservation(), users_lock() and account() hide the whole Mac account lifecycle (UID/port allocation, cross-feature locking, Rex/work probing, reviewed plan confirmation, home inode staging, apply, verification and audit) behind one transactional seam reused by user, dev, migrate and report_store. Pure rules stay in core/user.mbt and the host script in service/user_script.mbt; its 6 commits are distinct account/migration/security features, and cmd/main/user_wbtest.mbt tests strictly through the CLI/HTTP interface."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/network.mbt",
+      "prod_lines": 185,
+      "commits_90d": 11,
+      "commits_total": 11,
+      "reason": "Already deep: two package-private entry points (inspect_local and collect_host) hide the whole sanitized local-probe boundary (minimal env, spawn-mutex FD isolation, per-tool deadlines, bounded error classification and parallel Linux/macOS host observation) reused across doctor, patrol, report, mac, gateway, rex_observe and throughput. Pure parsing and diagnosis stay in network/ and discovery/; its 11 commits were hardening fixes and new probes on that shared seam, and cmd/main/network_wbtest.mbt and report_wbtest.mbt test it through the CLI interface."
     }
   ],
   "kept_spans": [
