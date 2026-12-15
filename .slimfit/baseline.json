@@ -142,6 +142,14 @@
       "end": 278,
       "hash": "42e540ac7d106c31",
       "reason": "run through the built program by cmd/main/rex_wbtest.mbt \"Rex inspection binds the socket and ignores an unrelated namesake\", \"Rex protects live work and binds a forced restart to one reviewed instance\", \"a slow program leaves a confirmed Rex install whole\", \"Rex hands login to the owner and repairs disabled networking\", \"Rex adopts only a matching desktop agent and keeps its original plist\", \"Rex uses the serving account's systemd user manager on Linux\" and \"Rex verifies the staged copy before publishing and the rollback pin before stopping\", which spawn main.exe and assert socket verification, owner discovery on macOS and Linux, network/pairing states, live work inspection, READ_MS probe timeouts, failure diagnostics and log level extraction"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/resources.mbt",
+      "start": 9,
+      "end": 233,
+      "hash": "afe6cf2e39f30885",
+      "reason": "run through the built program by cmd/main/report_wbtest.mbt \"report keeps a timed reason for missing collectors without creating a store\", \"report projects Mac samples and Rex activity without raw process or network fields\", \"Linux report preserves network and recovery when an account read or process probe fails\" and \"served report limits UID details to the owner and requires authentication\", which spawn main.exe and assert macOS hostvitals and sysctl/ps fallbacks, Linux /proc and df probes, TCC permissions, Rex summaries, version parsing and bounded gap reasons"
     }
   ],
   "kept_mutants": [
