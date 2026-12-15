@@ -1,24 +1,24 @@
 {
-  "by": "truefit 0.1.48",
+  "by": "truefit 0.1.52",
   "cases": {
     "no-autostart": "agree",
     "private-start": "agree",
     "regression-signed-pin": "agree",
     "restore": "agree"
   },
-  "date": "2026-12-12",
-  "digest": "e2da1b36250adc50066f9c4b717e993e10647dc30011b5295e12d01110c957a3",
+  "date": "2026-12-15",
+  "digest": "5e7130de94f7efc46a1a110c694689305dc7e96c9370cb3f8a1ad4c63e930996",
   "inputs": {
-    "service/mac.mbt": "2cf1eee89063128f5b95cde637b6890ad3667e84bda98e2b7bbbf2fd474916d1",
+    "service/mac.mbt": "8df0de1f4b72bf9ae2b812b5ebb19a37c04ba669d5521205af06be65b1b6f273",
     "service/manager.mbt": "263890a67fa1a95b55d16d715b5b521907496f5e7e7ab6856280207457883ac5",
-    "service/rex.mbt": "f17f6029124bb015c34052817b290947720fa139f095e8d24f7ddb1d6712d830",
+    "service/rex.mbt": "bbc78f7b86e3527f98905cb42a4c1597ba3d03bbd2e471ac0bdd299b385fdc24",
     "service/rex_manager.mbt": "95ec9f0268f9b6a3bdf45f822564e811551be6ad63a99696c6ccbc66def6d345",
-    "service/rex_observe.mbt": "caa7f2f969731758c9403e2f96d48a6a84d993b8e9006128dcf645d1810c8313",
-    "service/rex_pin.mbt": "4b0f38ec3fbad32a8b1753b4e60d3e4b57833f8ae5604e0cd8b0ecdfed4a049a",
+    "service/rex_observe.mbt": "0891b3baaac1c6f6c877a2f88a23d634f2d2e486067c63d94f1c5f572dd5e797",
+    "service/rex_pin.mbt": "c839bc00dc7dcf6d6b8873dfd0f59393bf1bb13a79ba3b720fdbafc05f7dfb04",
     "service/user_script.mbt": "c9a74563bccbb26133942390b33e28e250e130c8ca7caf72566ee0d02dfd965e",
     "tests/contract_result.py": "eb0cc672e49760ea2cd80defd3e3bd0510c00029c69fd3ee0a26d9e6b1fb2757",
     "tests/fake/rex": "ba058b6dd8c0b7070a7d327815be2aca321d0d98f89ae2f7bb4c90427b8acf52",
-    "tests/rex-contract": "c62135cbd702a62be79b5b4dfec5b9e0653f2d517c52483ea8f7a6e491c9362e",
+    "tests/rex-contract": "4d19ef0eb9e6951f522c37191602e922aecec9490b518fc56f70a163f8c4b1cd",
     "truefit.toml [[standin]]": "43658bfd5164bfe3bf03887ee3765caeb266dc022cbe77a20147ef0045fd7989"
   },
   "target": null,

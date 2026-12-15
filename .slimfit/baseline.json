@@ -2,11 +2,11 @@
   "suites": {
     "moonbit": {
       "prod_lines": 20631,
-      "test_lines": 10022,
-      "tests": 255,
+      "test_lines": 10267,
+      "tests": 259,
       "failures": 0,
       "test_seconds": 3.076,
-      "covered_lines": 3043,
+      "covered_lines": 3102,
       "uncovered_lines": 195
     }
   },
@@ -60,6 +60,30 @@
       "commits_90d": 7,
       "commits_total": 7,
       "reason": "Already deep: one function, proxy(args), hides the whole personal proxy (holder checks, subscription, mihomo launch and its boundary) as an embedded program executed in place of the binary. Its size is that program; its interface is the argv the proxy CLI takes, tested by cmd/main/dev_wbtest.mbt through the built binary and by tests/proxy-contract against mihomo."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/user.mbt",
+      "prod_lines": 349,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "Already deep: package-private Reservation, reservation(), users_lock() and account() hide the whole Mac account lifecycle (UID/port allocation, cross-feature locking, Rex/work probing, reviewed plan confirmation, home inode staging, apply, verification and audit) behind one transactional seam reused by user, dev, migrate and report_store. Pure rules stay in core/user.mbt and the host script in service/user_script.mbt; its 6 commits are distinct account/migration/security features, and cmd/main/user_wbtest.mbt tests strictly through the CLI/HTTP interface."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/network.mbt",
+      "prod_lines": 185,
+      "commits_90d": 11,
+      "commits_total": 11,
+      "reason": "Already deep: two package-private entry points (inspect_local and collect_host) hide the whole sanitized local-probe boundary (minimal env, spawn-mutex FD isolation, per-tool deadlines, bounded error classification and parallel Linux/macOS host observation) reused across doctor, patrol, report, mac, gateway, rex_observe and throughput. Pure parsing and diagnosis stay in network/ and discovery/; its 11 commits were hardening fixes and new probes on that shared seam, and cmd/main/network_wbtest.mbt and report_wbtest.mbt test it through the CLI interface."
+    },
+    {
+      "suite": "moonbit",
+      "file": "core/migrations.mbt",
+      "prod_lines": 133,
+      "commits_90d": 14,
+      "commits_total": 14,
+      "reason": "Already deep and minimal: exports a single append-only constant, migrations : Array[String], whose index defines SQLite user_version (tide-cli help database). Its 14 commits correspond one-to-one with appending the 14 released schema steps; splitting an ordered migration log would only obscure version numbering, and every feature's upgrade test in cmd/main/*_wbtest.mbt exercises opening older slices through @db.open."
     }
   ],
   "kept_spans": [
@@ -118,6 +142,38 @@
       "end": 314,
       "hash": "48b69539756b6877",
       "reason": "runs only against a real Linux host's nft, conntrack, ss and systemd: run through the built program by tests/relay-linux in the disposable two-namespace VM (setup, failure_and_recovery and after_boot assert atomic deploys, foreign-rule refusal, live forwarding and rollback). Its string helpers (normalized, table, other_dnat) decide only against what real nft prints, so a fast test could assert only a hand-written guess of that format"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/mapping.mbt",
+      "start": 14,
+      "end": 272,
+      "hash": "3feeab5ad0627095",
+      "reason": "run through the built program by cmd/main/mapping_wbtest.mbt \"only reviewed handoff enables lease maintenance\", \"two schedulers follow managed UDP listeners and verify finite router leases\" (which runs tests/mapping-contract) and \"served mapping handoff binds the credential and revision\", which spawn main.exe and assert inspect, import, handoff, release, revision checks and background lease maintenance"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/lifecycle.mbt",
+      "start": 12,
+      "end": 240,
+      "hash": "8fd95db0c1547161",
+      "reason": "run through the built program by cmd/main/service_wbtest.mbt \"both user managers require approval and verify lifecycle changes\", \"only an idle upgrade with rollback may replace a pinned service\", \"served service plans reject another credential and stale approval\", \"an interrupted upgrade reserves the queue until the owner retries\" and \"concurrent boots isolate a third failure and reverify only an approved recovery\", which spawn main.exe and assert status, install, stop, start, uninstall, upgrade rollback, foreign unit refusal and stale plan rejection"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/rex_observe.mbt",
+      "start": 11,
+      "end": 278,
+      "hash": "42e540ac7d106c31",
+      "reason": "run through the built program by cmd/main/rex_wbtest.mbt \"Rex inspection binds the socket and ignores an unrelated namesake\", \"Rex protects live work and binds a forced restart to one reviewed instance\", \"a slow program leaves a confirmed Rex install whole\", \"Rex hands login to the owner and repairs disabled networking\", \"Rex adopts only a matching desktop agent and keeps its original plist\", \"Rex uses the serving account's systemd user manager on Linux\" and \"Rex verifies the staged copy before publishing and the rollback pin before stopping\", which spawn main.exe and assert socket verification, owner discovery on macOS and Linux, network/pairing states, live work inspection, READ_MS probe timeouts, failure diagnostics and log level extraction"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/resources.mbt",
+      "start": 9,
+      "end": 233,
+      "hash": "afe6cf2e39f30885",
+      "reason": "run through the built program by cmd/main/report_wbtest.mbt \"report keeps a timed reason for missing collectors without creating a store\", \"report projects Mac samples and Rex activity without raw process or network fields\", \"Linux report preserves network and recovery when an account read or process probe fails\" and \"served report limits UID details to the owner and requires authentication\", which spawn main.exe and assert macOS hostvitals and sysctl/ps fallbacks, Linux /proc and df probes, TCC permissions, Rex summaries, version parsing and bounded gap reasons"
     }
   ],
   "kept_mutants": [
@@ -150,8 +206,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 3973,
-      "test_seconds": 129.797
+      "uncovered_lines": 3914,
+      "test_seconds": 93.724
     }
   }
 }
