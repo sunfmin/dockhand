@@ -348,7 +348,7 @@ async test "an interrupted transfer keeps the key and excludes a competing confi
         msg.contains("budget"),
       )
       terminate(process.pid)
-      process.wait() |> ignore
+      ended(process, "the transfer") |> ignore
     })
     assert_true(
       invoke(exe, env, go) is { "changed": False, "state": "reserved", .. },

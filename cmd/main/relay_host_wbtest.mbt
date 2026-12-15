@@ -422,7 +422,7 @@ async test "interrupted firewall confirmation leaves concurrent reviewers one ru
       assert_true(@fs.exists(interrupted_home))
       group.spawn_bg(() => invoke(exe, env, second, code=32) |> ignore)
       @process.run("kill", ["-KILL", runner.pid.to_string()]) |> ignore
-      runner.wait() |> ignore
+      ended(runner, "the killed runner") |> ignore
       @fs.remove(root + "/pause")
     })
     assert_true(

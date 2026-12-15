@@ -400,7 +400,7 @@ async test "interrupted development writes resume once under competing confirmat
         }
       })
       terminate(child.pid)
-      child.wait() |> ignore
+      ended(child, "dev apply") |> ignore
     })
     let pending = invoke(exe, env, ["dev", "inspect", "sample"])
     assert_true(

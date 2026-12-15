@@ -75,7 +75,7 @@ async test "Hexnode bootstrap resumes without taking over remote access" {
       @async.sleep(10)
     }
     terminate(child.pid)
-    child.wait() |> ignore
+    ended(child, "the setup script") |> ignore
   })
   @fs.remove(root + "/interrupt")
   assert_false(@fs.exists(root + "/HostName"))
