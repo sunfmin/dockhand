@@ -1,5 +1,6 @@
 #!/bin/sh
 # Record writes in the scratch HOME. Keep the live refs separate from HEAD.
+# Whether master holds HEAD is the real git's answer, from the scratch origin.
 set -eu
 tool=${0##*/}
 echo "$tool $*" >>"$HOME/calls"
@@ -25,7 +26,7 @@ git)
         case "$4" in
         refs/heads/master)
             oid=$HEAD
-            if [ "$FAULT" = master ]; then oid=other; fi
+            if [ -d "$HOME/origin" ]; then oid=$("$REAL_GIT" -C "$HOME/origin" rev-parse master); fi
             printf '%s\t%s\n' "$oid" "$4" ;;
         refs/tags/*)
             if [ -f "$HOME/tag" ]; then
@@ -35,6 +36,7 @@ git)
             fi ;;
         *) exit 2 ;;
         esac ;;
+    fetch|merge-base) exec "$REAL_GIT" -C "$HOME/clone" "$@" ;;
     push)
         case "$*" in
         "push --quiet --force-with-lease=refs/tags/$TAG: origin $HEAD:refs/tags/$TAG")
@@ -67,12 +69,15 @@ gh)
         echo $((count+1)) >"$HOME/dispatch" ;;
     "run view")
         case "$FAULT:$count" in
-        retry:1|retry-moved:1|red:*) echo 'completed failure' ;;
+        retry:1|retry-moved:1|retry-promoted:1|red:*) echo 'completed failure' ;;
         queued:*) echo 'queued null' ;;
         *) echo 'completed success' ;;
         esac ;;
     "api repos/sunfmin/homebrew-tap/actions/runs/"*/jobs)
         if [ "$FAULT" = retry-moved ]; then echo other >"$HOME/tag"; fi
+        if [ "$FAULT" = retry-promoted ]; then
+            "$REAL_GIT" -C "$HOME/origin" update-ref refs/heads/master refs/heads/later
+        fi
         if [ "$FAULT" = red ]; then echo "123 1 2"; else echo "123 0 0"; fi ;;
     "api repos/sunfmin/homebrew-tap/check-runs/123/annotations"|"run cancel") ;;
     "release view") test -e "$HOME/exists" ;;

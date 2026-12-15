@@ -30,7 +30,7 @@
 #                             arch check, no formula. What
 #                             .github/workflows/release.yml runs on each
 #                             runner
-#   release.sh cut <vX.Y.Z>   test the promoted tip, build, push its tag, run the tap's
+#   release.sh cut <vX.Y.Z>   test the promoted commit, build, push its tag, run the tap's
 #                             release.yml on it and wait for that run, bounded
 #                             (RELEASE_WAIT_LIMIT seconds from its start,
 #                             default 2400); a failing `gh run list` / `gh run
@@ -107,13 +107,20 @@ live_ref() {
     [ "$(git ls-remote --refs origin "$1")" = "$(printf '%s\t%s' "$head" "$1")" ]
 }
 
+# promoted: the checkout is clean, at $head, and origin's master holds $head,
+# as its tip or an ancestor of it: master may move on while a release waits for
+# its runner. The tip is fetched, since it may be newer than this checkout, into
+# FETCH_HEAD alone (--refmap=): the cut's worktree shares its refs with others.
 promoted() {
     [ "$NAME" = dockhand ] || refuse "wrong package"
     check_origin "$(git remote get-url --all origin)"
     changes=$(git status --porcelain)
     [ -z "$changes" ] || refuse "dirty Dockhand checkout"
     [ "$(git rev-parse HEAD)" = "$head" ] || refuse "checkout changed during build"
-    live_ref refs/heads/master || refuse "expected Dockhand master at $head"
+    git fetch --quiet --no-tags --refmap= origin refs/heads/master ||
+        refuse "cannot read Dockhand master"
+    git merge-base --is-ancestor "$head" FETCH_HEAD ||
+        refuse "$head is not on Dockhand master"
 }
 
 # The tap runs on its own main and checks out Dockhand in a second tree.
