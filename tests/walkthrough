@@ -17,7 +17,8 @@ mac_install, linux_install = re.findall(r"```sh\n(.*?)```", install_text, re.S)
 
 
 def shell(env, script, ok=True, **kwargs):
-    # The limit ends a hang. A loaded host's speed is not judged here.
+    # The limit ends a hang. A loaded host's speed is not judged here. It is
+    # past two passes of SETUP_MS, so mac apply names its own hang first.
     p = subprocess.run(["/bin/sh", "-ec", script], cwd=env["HOME"], env=env,
                        text=True, capture_output=True, timeout=180, **kwargs)
     assert (p.returncode == 0) == ok, (script, p.returncode, p.stdout, p.stderr)

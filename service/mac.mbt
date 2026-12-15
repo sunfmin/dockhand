@@ -1,7 +1,8 @@
 ///|
-/// Bound one pass of the setup script. It runs dozens of programs in turn, so
-/// a busy host takes it past READ_MS, and a kill there can cut a repair short.
-pub const SETUP_MS : Int32 = 20000
+/// Bound one pass of the setup script, to end only a hang: a kill can cut a
+/// repair short. It runs dozens of programs in turn, a third of a second in
+/// all, and more than 11 s where other work starved them of the CPU.
+pub const SETUP_MS : Int32 = 60000
 
 ///|
 /// The script is also the installed system probe. No login environment,

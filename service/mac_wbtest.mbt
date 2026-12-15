@@ -14,15 +14,23 @@ async fn setup_refusal(
 
 ///|
 async test "a Mac setup past its limit says which pass, how long and how far it came" {
-  let (message, fix) = setup_refusal(
-    "echo noise >&2; printf '{\"steps\":[{\"step\":\"power\"}'; exec /bin/sleep 20",
-    repairs=["power", "boot"],
-    timeout_ms=1000,
-  )
-  assert_eq(
-    message, "Mac setup, repairing power, boot, ran past its limit of 1000 ms and was stopped. Last words: {\"steps\":[{\"step\":\"power\"}",
-  )
-  assert_true(fix.contains("load") && fix.contains("dockhand mac check desk"))
+  // Its words wait on bash to start: a starved host is given longer.
+  for limit = 300; ; limit = limit * 4 {
+    let (message, fix) = setup_refusal(
+      "printf '{\"steps\":[{\"step\":\"power\"}'; echo noise >&2; exec /bin/sleep 60",
+      repairs=["power", "boot"],
+      timeout_ms=limit,
+    )
+    if message.has_suffix("Last words: none") && limit < 10000 {
+      continue
+    }
+    assert_eq(
+      message,
+      "Mac setup, repairing power, boot, ran past its limit of \{limit} ms and was stopped. Last words: {\"steps\":[{\"step\":\"power\"}",
+    )
+    assert_true(fix.contains("load") && fix.contains("dockhand mac check desk"))
+    break
+  }
 }
 
 ///|
