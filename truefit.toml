@@ -631,9 +631,9 @@ check = ["contract account", "test activation requires trusted shared Rex before
 
 [[promise]]
 name = "release-tag-proof"
-says = "Only the promoted Dockhand commit can supply the live release tag to either workflow."
+says = "Only a promoted Dockhand commit can supply the live release tag to either workflow."
 source = "docs/adr/0023-release-acceptance.md:5"
-check = ["test test_release_source_and_version", "test test_release_without_trials"]
+check = ["test test_release_source_and_version", "test test_release_without_trials", "test test_release_after_master_moves_on"]
 
 [[promise]]
 name = "linux-build-digests"

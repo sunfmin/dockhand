@@ -8,7 +8,8 @@ import subprocess as sp
 import tempfile
 
 root = Path(__file__).resolve().parent.parent
-tag, head, tap_head = "v0.1.1", "a"*40, "b"*40
+tag, tap_head = "v0.1.1", "b"*40
+real_git = shutil.which("git")
 repo, tap = "sunfmin/dockhand", "sunfmin/homebrew-tap"
 ref = "refs/tags/" + tag
 with tempfile.TemporaryDirectory() as tmp:
@@ -25,8 +26,29 @@ with tempfile.TemporaryDirectory() as tmp:
     candidate.write_text('#!/bin/sh\necho "dockhand 0.1.1"\n')
     candidate.chmod(0o755)
     log, live = home / "calls", home / "tag"
+
+    # A real origin: head, a later promotion on top of it, and a commit beside it.
+    def git(*args):
+        return sp.run([real_git, "-c", "user.name=test", "-c", "user.email=test@localhost", *args],
+                      cwd=home, env=dict(HOME=str(home), PATH=os.environ["PATH"]), check=True,
+                      stdin=sp.DEVNULL, capture_output=True, text=True).stdout.strip()
+    git("init", "-q", "--bare", "-b", "master", "origin")
+    origin = ("-C", "origin")
+    tree = git(*origin, "mktree")
+    def commit(name, *parents):
+        oid = git(*origin, "commit-tree", tree, "-m", name, *(x for p in parents for x in ("-p", p)))
+        git(*origin, "update-ref", "refs/heads/"+name, oid)
+        return oid
+    def master_at(oid):
+        git(*origin, "update-ref", "refs/heads/master", oid)
+    base = commit("base")
+    head = commit("head", base)
+    master_at(head)
+    git("clone", "-q", "origin", "clone")
+    later, beside = commit("later", head), commit("beside", base)
+
     env = dict(HOME=str(home), TMPDIR=str(home), PATH=f"{tools}:{os.environ['PATH']}",
-               HEAD=head, TAP_HEAD=tap_head,
+               HEAD=head, TAP_HEAD=tap_head, REAL_GIT=real_git,
                TIDE_CLI_MOON_HOME=str(tools.parent), TIDE_CLI_MOON="moon fixture",
                TIDE_CLI_MOONC="moonc fixture",
                FACTORIUM_VERSION=tag, TAG=tag)
@@ -61,8 +83,11 @@ with tempfile.TemporaryDirectory() as tmp:
         return [c for c in calls if c.startswith(("git push", "gh workflow", "gh release",
                                                    "gh run cancel"))]
 
-    for fault in ("offline", "build", "dirty", "arch", "origin", "push-url", "master", "tamper"):
+    for fault in ("offline", "build", "dirty", "arch", "origin", "push-url", "tamper"):
         assert not writes(release("cut", fault=fault))
+    master_at(beside)
+    assert not writes(release("cut"))
+    master_at(head)
     for version in ("main", "v0.1.2", tag+"\nBAD"):
         assert not writes(release("cut", version=version))
     for fault in ("red", "queued"):
@@ -105,10 +130,27 @@ with tempfile.TemporaryDirectory() as tmp:
             live.unlink()
     print("test_release_without_trials")
 
+    # master moves on after the tag: the cut dispatches again, and every
+    # consumer of the tag still releases it.
+    live.unlink()
+    effects = writes(release("cut", ok=True, fault="retry-promoted"))
+    assert len(effects) == 3 and live.read_text().strip() == head
+    assert git(*origin, "rev-parse", "master") == later
+    release("build", out, ok=True, **mac)
+    release("verify", ok=True, **linux)
+    assert writes(release("publish", dist, ok=True, **linux))
+    live.unlink()
+    release("cut", ok=True)
+    master_at(head)
+    print("test_release_after_master_moves_on")
+
     for command, args, context in (("build", [out], mac), ("verify", [], linux),
                                    ("publish", [dist], linux)):
-        for fault in ("origin", "local-tag", "moved", "master", "dirty"):
+        for fault in ("origin", "local-tag", "moved", "dirty"):
             assert not writes(release(command, *args, fault=fault, **context))
+        master_at(beside)
+        assert not writes(release(command, *args, **context))
+        master_at(head)
         for key in ("GITHUB_REPOSITORY", "GITHUB_EVENT_NAME", "GITHUB_RUN_ATTEMPT",
                     "GITHUB_WORKFLOW_REF", "GITHUB_REF", "GITHUB_WORKFLOW_SHA", "GITHUB_SHA"):
             assert not writes(release(command, *args, **{**context, key: "wrong"}))
