@@ -124,6 +124,36 @@ async test "Rex protects live work and binds a forced restart to one reviewed in
 }
 
 ///|
+/// Past a quick probe's bound a program is slow, not broken. The first
+/// status and the staged copy's version each answer late once.
+async test "a slow program leaves a confirmed Rex install whole" {
+  rex_fixture((exe, root, env) => {
+    let slow = (@service.PROBE_MS + 500).to_double() / 1000.0
+    let path = root + "/rex"
+    @fs.write_text(
+      path,
+      @fs.read_text(path).replace(
+        old="build=1.0",
+        new=(
+          $|build=1.0
+          $|case "$0 $*" in *.rex.*" version --json") late=staged ;; *" server status --json") late=status ;; *) late= ;; esac
+          $|if [ -n "$late" ] && [ -f "$HOME/late-$late" ]; then rm "$HOME/late-$late"; /bin/sleep \{slow}; fi
+        ),
+      ),
+    )
+    let plan = invoke(exe, env, ["rex", "install"])
+    for name in ["staged", "status"] {
+      @fs.write_text(root + "/late-" + name, "")
+    }
+    let args = ["rex", "install", "--confirm", field(plan, "plan_id")]
+    assert_eq(field(invoke(exe, env, args), "result"), "verified")
+    for name in ["staged", "status"] {
+      assert_false(@fs.exists(root + "/late-" + name))
+    }
+  })
+}
+
+///|
 async test "Rex hands login to the owner and repairs disabled networking" {
   rex_fixture((exe, root, env) => {
     apply_rex(exe, env, ["install"]) |> ignore
@@ -440,7 +470,11 @@ async test "Rex verifies the staged copy before publishing and the rollback pin 
       ),
     )
     @fs.write_text(root + "/rex", candidate)
-    apply_rex(exe, env, ["upgrade"], code=18) |> ignore
+    let unread = apply_rex(exe, env, ["upgrade"], code=18)
+    assert_true(
+      field(unread, "error").contains(": rex version --json: unavailable"),
+      msg=unread.stringify(),
+    )
     assert_eq(@fs.readdir(root + bin, include_hidden=true), [previous])
     @fs.write_text(root + "/damage", "")
     let refused = apply_rex(exe, env, ["upgrade"], code=18)

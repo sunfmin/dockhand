@@ -1334,7 +1334,7 @@ fn rex_help() -> @help.CommandHelp {
       #|
       #|Success adds result, after, sessions_restored and tasks_resumed. Verified means a new process passed identity, session and network checks. Login_required leaves a new node for the owner to authorize. A recovered session ID cannot establish that a task continued. Tasks_resumed stays null. Check the work itself before resubmitting.
       #|
-      #|A stopped server's snapshot is copied beside it under dockhand-PLAN_ID. Protect these private backups like Rex data. On job_failed inspect again. Rolled_back means the previous service was retained or restored. Incomplete leaves pending intent, for example when a competing client acquired the socket. Resolve the conflict and review repair. No rollback can recreate a running process.
+      #|A stopped server's snapshot is copied beside it under dockhand-PLAN_ID. Protect these private backups like Rex data. Allow {const:READ_MS} ms per program. On job_failed the error names the step. Inspect again. Rolled_back means the previous service was retained or restored. Incomplete leaves pending intent, for example when a competing client acquired the socket. Resolve the conflict and review repair. No rollback can recreate a running process.
     ),
     args=[
       @help.Arg::positional(
