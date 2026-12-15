@@ -1,0 +1,9 @@
+{
+  "tree": "6af969d4390ed400b8a929553e0f677822a33bf2+d1fba762150c532c",
+  "lines": 722,
+  "serves": "Mac account location and Rex display, private tools, personal proxy and authorized return SSH",
+  "considered": "Kept holder actions out of operator HTTP. Reused the exec boundary, archive checks, atomic records, existing proxy recovery, and the same bridge at both SSH endpoints.",
+  "reviewer": "agy:0fdde01a-9921-45c4-8f62-a92d31d4d650:default",
+  "author": "codex:c1a156ce-463a-5fd0-9efc-79773308a213:default",
+  "as_is": "Adds three distinct local holder commands (here, tools with Homebrew and managers, back return SSH), their help/legacy entries, and proxy remove, while already reusing exec_proxy via a single service.holder wrapper, sharing package_files with dev_install, sharing holder_write with proxy, reusing bridge across both back endpoints, and reusing proxy restore() for removal with no dead code or substantive duplication left to cut."
+}

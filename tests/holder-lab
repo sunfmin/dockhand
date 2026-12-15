@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+"""Run holder actions with an isolated filesystem and injected OS observations."""
+import io, json, os, subprocess, sys
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+work = Path(sys.argv[1]).resolve()
+home = work/"home"
+home.mkdir(exist_ok=True)
+os.environ.clear()
+os.environ['HOME'] = str(home)
+source = (work/'client').read_text()
+c = dict(__name__='lab')
+exec(source,c)
+c.update(uid=os.getuid(),holder=lambda:'alice')
+run = c['command']
+
+
+def refuse(*args):
+    try:
+        run(list(args))
+    except (ValueError,OSError,subprocess.SubprocessError):
+        return
+    raise AssertionError(args)
+
+
+def here():
+    log = []
+    def call(argv,**kw):
+        assert 'REX_CLIENT' not in kw['env']
+        log.append(argv)
+        return 'client-one\nclient-two\n' if 'ls' in argv else ''
+    c.update(terminal=lambda:True,uid=600,pwd=SimpleNamespace(getpwuid=lambda _:SimpleNamespace(pw_name='alice')))
+    item = home/'page.html'
+    item.write_text('ok')
+    with patch.object(sys,'platform','darwin'), patch('os.geteuid',return_value=600), \
+         patch('os.getgrouplist',return_value=[20]) as groups, patch('os.stat',wraps=os.stat) as st, \
+         patch('subprocess.run',side_effect=call), patch('subprocess.check_output',side_effect=call):
+        real = st._mock_wraps
+        for uid,location in [(601,'other'),(0,'empty'),(None,'unknown'),(600,'local')]:
+            def observe(path,*a,**kw):
+                if path!='/dev/console':
+                    return real(path,*a,**kw)
+                if uid is None:
+                    raise OSError()
+                return SimpleNamespace(st_uid=uid)
+            st.side_effect = observe
+            assert run(['status'])['location']==location
+            if uid!=600:
+                refuse('copy','--local')
+        assert not log and run(['status'])['role']=='standard'
+        groups.return_value = [80]
+        assert run(['status'])['role']=='admin'
+        run(['copy','--local'])
+        run(['open',str(item),'--local'])
+        assert log==[['/usr/bin/pbcopy'],['/usr/bin/open',str(item)]]
+        log.clear()
+        for var,location in [('TMUX','unknown'),('SSH_CONNECTION','ssh'),('REX_BLOCK','rex')]:
+            os.environ[var]='pane'
+            assert run(['status'])['location']==location
+            refuse('copy','--local')
+            refuse('open',str(item),'--local')
+            del os.environ[var]
+        os.environ.update(REX_BLOCK='old',REX_CLIENT='client-one')
+        refuse('open',str(item))
+        assert not log
+        refuse('open',str(item),'--client','two')
+        refuse('open',str(item),'--client','gone')
+        assert all('ls' in a for a in log)
+        for value,want in [(str(item),str(item)),('https://example.org','https://example.org'),
+                           ('http://127.0.0.1:8765/','http://localhost:8765/')]:
+            run(['open',value,'--client','client-two','--block','mine'])
+            assert log[-2][-2:]==['-s','mine']
+            assert log[-1]==['rex','--autostart=false','--client','client-two','open','--',want]
+
+
+
+def tools():
+    import hashlib, tarfile
+    cache = home/'.dockhand/cache'
+    c['role'] = lambda:'standard'
+    execute = c['execute']
+    if sys.platform=='darwin':
+        execute(c['clean'],'/usr/bin/touch',home/'ok')
+        try:
+            execute(c['clean'],'/usr/bin/touch',work/'outside')
+        except subprocess.CalledProcessError:
+            pass
+        assert (home/'ok').exists() and not (work/'outside').exists()
+    assert str(home/'homebrew/bin') in run(['path'])['path']
+    bodies = {}
+    def binary(version):
+        body = b'#!/bin/sh\necho '+version.encode()+b'\n'
+        sha = hashlib.sha256(body).hexdigest()
+        bodies[version] = body
+        return ['install','binary','sample@'+version,'--sha256',sha,'--bytes',str(len(body)),
+                '--url','https://example.org/'+version]
+    one,two = binary('1.0'),binary('2.0')
+    calls = []
+    bad = True
+    def call(env,tool,*args,**kw):
+        assert 'sudo' not in str(tool) and Path(env['HOME']).is_relative_to(home)
+        if tool=='/usr/bin/curl':
+            calls.append(args[-1])
+            assert Path(args[-2]).is_relative_to(cache)
+            Path(args[-2]).write_bytes(b'wrong' if bad else bodies[args[-1].split('/')[-1]])
+            return ''
+        return Path(tool).read_text()
+    c['execute'] = call
+    assert run(one)['download_bytes']==len(bodies['1.0']) and not cache.parent.exists()
+    cache.mkdir(parents=True)
+    (cache/(one[4]+'.bin')).write_bytes(bodies['1.0'])
+    link = home/'.local/bin/sample'
+    assert run(one+['--apply'])['cached'] and link.read_bytes()==bodies['1.0']
+    assert not run(one+['--apply'])['changed']
+    refuse(*two,'--download','1','--apply')
+    assert not calls
+    upgrade = two+['--download','99','--apply']
+    refuse(*upgrade)
+    assert link.read_bytes()==bodies['1.0']
+    bad = False
+    upgraded = run(upgrade)
+    assert upgraded['changed'] and upgraded['download_bytes']==len(bodies['2.0']) and link.read_bytes()==bodies['2.0']
+    run(one+['--apply'])
+    assert len(calls)==2 and link.read_bytes()==bodies['1.0']
+    run(['unlink','sample','--apply'])
+    link.symlink_to(work/'untouched')
+    refuse(*one,'--apply')
+    assert not (work/'untouched').exists()
+    source = home/'source'
+    source.write_text('#!/bin/sh\necho Homebrew 5.0\n')
+    source.chmod(0o700)
+    archive = home/'package'
+    with tarfile.open(archive,'w:gz') as tar:
+        tar.add(source,'bin/brew')
+    sha = hashlib.sha256(archive.read_bytes()).hexdigest()
+    archive.rename(cache/(sha+'.tar.gz'))
+    assert run(['install','archive','brew@5.0','--sha256',sha,'--bytes',
+                str((cache/(sha+'.tar.gz')).stat().st_size),'--apply'])['cached']
+    installed = {}
+    bottle,app = False,False
+    def brew(env,tool,*args):
+        assert tool==home/'homebrew/bin/brew' and env['HOMEBREW_API_DOMAIN']=='https://mirror.example.org/api'
+        if args[0]=='--prefix':
+            return str(home/'homebrew')
+        if args[0]=='list':
+            return '\n'.join(k+' '+v for k,v in installed.items())
+        if args[0]=='deps':
+            return 'dep'
+        if args[0]=='ruby':
+            return 'arm64'
+        if args[0]=='info':
+            if '--cask' in args:
+                return json.dumps(dict(casks=[dict(token='demo',version='1.1',sha256='a'*64,
+                        artifacts=[{'app':['Demo.app']} if app else {'pkg':['danger.pkg']}])]))
+            def row(name,cellar):
+                return dict(name=name,revision=0,versions=dict(stable='1.1'),
+                            bottle=dict(stable=dict(files=dict(arm64=dict(cellar=cellar)))))
+            return json.dumps(dict(formulae=[row('sample',':any'),row('dep',':any' if bottle else '/opt/homebrew')]))
+        if args[-1]=='sample':
+            assert '--force-bottle' in args and args[0]=='upgrade'
+        else:
+            assert '--appdir='+str(home/'Applications') in args and '--require-sha' in args
+        installed[args[-1]] = '1.1'
+        return ''
+    c['execute'] = brew
+    flags = ['--manager-downloads','--mirror','https://mirror.example.org','--apply']
+    formula = ['install','formula','sample@1.1']
+    assert run(formula)['changed'] is None
+    refuse(*formula,'--apply')
+    refuse(*formula,*flags)
+    assert 'pixi' in c['fix'] and not installed
+    bottle = True
+    installed['sample'] = '1.0'
+    assert run(formula+flags)['changed'] and not run(formula+flags)['changed']
+    cask = ['install','cask','demo@1.1',*flags]
+    refuse(*cask)
+    assert 'demo' not in installed
+    app = True
+    assert run(cask)['changed']
+    for method,token in [('pixi','global'),('uv','tool'),('mise','use'),('npm','--ignore-scripts')]:
+        tool = link.parent/method
+        tool.write_text('manager')
+        tool.chmod(0o700)
+        def manager(env,cmd,*args):
+            assert cmd==str(tool) and env['PATH'].startswith(str(link.parent))
+            folder = Path(env['HOME'])
+            assert folder.is_relative_to(home/'.dockhand/personal')
+            if args[0]=='which':
+                return str(folder/'real')
+            assert token in args and '1.2' in str(args)
+            dst = folder/'real' if method=='mise' else folder/'bin'/('tool-'+method)
+            dst.parent.mkdir(exist_ok=True)
+            dst.write_text('ok')
+            dst.chmod(0o700)
+            return ''
+        c['execute'] = manager
+        args = ['install',method,'sample@1.2','--manager-downloads','--expose','tool-'+method,'--apply']
+        assert run(args)['changed'] and not run(args)['changed']
+
+
+
+def back():
+    import socket, time
+    def read(conn,size):
+        data = b''
+        while len(data)<size:
+            part = conn.recv(size-len(data))
+            assert part
+            data += part
+        return data
+    from contextlib import closing
+    if len(sys.argv)>3:
+        os.environ['SSH_CONNECTION'] = 'fixture'
+        if sys.argv[3]=='receive':
+            if sys.platform!='darwin':
+                c['caller'] = lambda conn:True
+            run(['receive',sys.argv[4],'--authorize'])
+        # Run the two real command loops across pipes, without ssh or sshd.
+        def transport(peer,port):
+            if not (home/'tried').exists():
+                (home/'tried').touch()
+                cmd = [sys.executable,'-c','pass']
+            else:
+                cmd = [sys.executable,'-IS',__file__,work,'back','receive',str(port)]
+            return subprocess.Popen(cmd,stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+        c.update(transport=transport,local_owner=lambda _:'fixture',time=SimpleNamespace(
+            monotonic=time.monotonic,sleep=lambda _:time.sleep(.025)))
+        try:
+            run(sys.argv[3:])
+        except ValueError:
+            print(c['fix'])
+            sys.exit(1)
+        sys.exit(0)
+
+    with patch('subprocess.Popen') as popen:
+        c['transport']('me@studio',30096)
+        argv = popen.call_args.args[0]
+        assert argv[-6:]==['me@studio','dockhand','back','receive','30096','--authorize']
+        assert 'StrictHostKeyChecking=yes' in argv and 'ClearAllForwardings=yes' in argv
+        assert '-F' in argv and 'BatchMode=yes' in argv and popen.call_args.kwargs['start_new_session']
+    with patch('subprocess.check_output',return_value='p42\ncsshd\nu999999\nn127.0.0.1:2222\n'):
+        try:
+            c['local_owner'](2222)
+            raise AssertionError()
+        except ValueError:
+            pass
+        conn = SimpleNamespace(getpeername=lambda:('',54321),getsockname=lambda:('',30096))
+        with patch('subprocess.check_output',return_value='p42\nu999999\nn127.0.0.1:54321->127.0.0.1:30096'):
+            assert not c['caller'](conn)
+    def listener():
+        s = socket.socket()
+        s.bind(('127.0.0.1',0))
+        s.listen()
+        s.settimeout(8)
+        return s
+    with listener() as local, listener() as occupied:
+        target = str(occupied.getsockname()[1])
+        dest = str(local.getsockname()[1])
+        enable = ['enable','me@studio',target,dest]
+        status = ['status',target]
+        revoke = ['revoke',target]
+        refuse(*enable)
+        refuse('enable','-bad',target,dest,'--authorize')
+        assert run(enable+['--dry-run'])['changed'] and not (home/'.dockhand').exists()
+        assert run(status)['state']=='stopped'
+        def start():
+            return subprocess.Popen([sys.executable,'-IS',__file__,work,'back',*enable,'--authorize'],
+                                    stdout=subprocess.PIPE)
+        def wait(state):
+            deadline = time.monotonic()+10
+            while time.monotonic()<deadline:
+                try:
+                    current = run(status)
+                    if current['state']==state:
+                        return current['id']
+                except ValueError:
+                    pass
+                time.sleep(.02)
+            raise AssertionError(run(status))
+        with start() as conflict:
+            out = conflict.communicate(timeout=12)[0]
+            assert conflict.returncode==1 and b'occupied' in out, out
+        assert (home/'tried').exists() and run(status)['state']=='stopped'
+        occupied.close()
+        for interrupted in (True,False):
+            with start() as proc:
+                try:
+                    current = wait('waiting')
+                    refuse(*enable,'--authorize')
+                    if interrupted:
+                        old = current
+                        proc.terminate()
+                    else:
+                        assert old!=current
+                        refuse(*revoke,'--confirm',old)
+                        # Lose a connected client, then use the next listener.
+                        with socket.create_connection(('127.0.0.1',int(target)),timeout=6) as first:
+                            with closing(local.accept()[0]) as server:
+                                server.sendall(b'SSH-2.0-lab\n')
+                                assert read(first,12)==b'SSH-2.0-lab\n'
+                                assert wait('busy')==current
+                        assert wait('waiting')==current
+                        with socket.create_connection(('127.0.0.1',int(target)),timeout=6) as client:
+                            with closing(local.accept()[0]) as server:
+                                server.settimeout(6)
+                                server.sendall(b'SSH-2.0-lab\n')
+                                assert read(client,12)==b'SSH-2.0-lab\n'
+                                assert wait('busy')==current
+                                assert run(revoke)['confirm'].endswith(current)
+                                assert run(revoke+['--confirm',current])['changed']
+                                assert wait('draining')==current
+                                client.sendall(b'still working')
+                                assert read(server,13)==b'still working'
+                        assert proc.wait(timeout=8)==0
+                    assert proc.wait(timeout=8)==0
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+                        proc.wait()
+            assert run(status)['state']=='stopped'
+            assert not run(revoke+['--confirm',current])['changed']
+
+
+globals()[sys.argv[2]]()
+print('passed')

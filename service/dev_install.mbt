@@ -1,7 +1,38 @@
 ///|
+fn dev_script() -> String {
+  [package_files, dev_install].join("\n")
+}
+
+///|
+/// The account owner and holder verify the same cache and archive format.
+let package_files : String =
+  #|def valid(file,p):
+  #|    if file.is_symlink() or not file.is_file() or file.stat().st_size!=p['bytes']:
+  #|        return False
+  #|    digest=hashlib.sha256()
+  #|    with file.open('rb') as f:
+  #|        for block in iter(lambda:f.read(1048576),b''):
+  #|            digest.update(block)
+  #|    return digest.hexdigest()==p['sha256']
+  #|def unpack(file,folder):
+  #|    with tarfile.open(file,'r:gz') as tar:
+  #|        remaining=4000000000
+  #|        for item in tar:
+  #|            if item.isdir():
+  #|                continue
+  #|            remaining-=item.size
+  #|            if not item.isfile() or item.name.startswith('/') or '..' in Path(item.name).parts or remaining<0:
+  #|                raise ValueError()
+  #|            dest=folder/item.name
+  #|            dest.parent.mkdir(parents=True,exist_ok=True)
+  #|            with tar.extractfile(item) as src, dest.open('xb') as out:
+  #|                shutil.copyfileobj(src,out)
+  #|            dest.chmod(0o700 if item.mode & 0o111 else 0o600)
+
+///|
 /// Run the whole filesystem operation after the UID switch. In particular
 /// the owner process never opens an archive or follows a home symlink.
-let dev_script : String =
+let dev_install : String =
   #|import fcntl, hashlib, json, os, re, shutil, subprocess, sys, tarfile, tempfile
   #|from pathlib import Path
   #|os.umask(0o077)
@@ -37,28 +68,6 @@ let dev_script : String =
   #|    text=run(exe,flag) or ''
   #|    m=re.search(r'(?<![0-9.])[0-9]+(?:\.[0-9]+)+(?![a-zA-Z0-9.-])',text)
   #|    return m.group() if m else 'unknown'
-  #|def valid(file,p):
-  #|    if file.is_symlink() or not file.is_file() or file.stat().st_size!=p['bytes']:
-  #|        return False
-  #|    digest=hashlib.sha256()
-  #|    with file.open('rb') as f:
-  #|        for block in iter(lambda:f.read(1048576),b''):
-  #|            digest.update(block)
-  #|    return digest.hexdigest()==p['sha256']
-  #|def unpack(file,folder):
-  #|    with tarfile.open(file,'r:gz') as tar:
-  #|        remaining=4000000000
-  #|        for item in tar:
-  #|            if item.isdir():
-  #|                continue
-  #|            remaining-=item.size
-  #|            if not item.isfile() or item.name.startswith('/') or '..' in Path(item.name).parts or remaining<0:
-  #|                raise ValueError()
-  #|            dest=folder/item.name
-  #|            dest.parent.mkdir(parents=True,exist_ok=True)
-  #|            with tar.extractfile(item) as src, dest.open('xb') as out:
-  #|                shutil.copyfileobj(src,out)
-  #|            dest.chmod(0o700 if item.mode & 0o111 else 0o600)
   #|def install(p,exe,want):
   #|    folder=exe.parent.parent
   #|    cache=root/'cache'/(p['sha256']+'.tar.gz')
@@ -170,7 +179,7 @@ async fn Reservation::dev_run(
 ) -> @core.Observation? {
   let port = if proxy { r.base + 98 } else { 0 }
   let result = r.system(name, "dev", extra=[
-    proxy_boundary + "\n" + dev_script,
+    proxy_boundary + "\n" + dev_script(),
     if approved is None {
       "probe"
     } else {

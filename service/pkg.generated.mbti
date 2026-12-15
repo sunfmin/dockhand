@@ -18,7 +18,7 @@ pub async fn call_stream(String, @core.Request) -> @core.Answer
 
 pub async fn handle(version? : String, @core.Request, caller~ : @core.Caller, db~ : String, events? : @stream.Events) -> @core.Answer
 
-pub fn proxy(Array[String]) -> Unit
+pub fn holder(String, Array[String]) -> Unit
 
 pub async fn read_input(String, timed? : Bool) -> Result[@json.Json, @core.Answer]
 

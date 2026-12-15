@@ -13,3 +13,9 @@ The holder manages startup through dockhand proxy or retains their own listener.
 Record desired pins by reference before changing files. Stage regular files in the private home and check versions using the executable. Switch the current link only after all pins verify. Retain installed versions for rollback. A null result after a confirmed write means to inspect live state and review the selection again. The revision and the observations bind that review. Report login separately from installation.
 
 In the isolated account fixture, failing the Node transfer left the verified jq usable for retry even after removing the archive cache. An archive reporting 1.80 for a 1.8 pin passed a prefix comparison but failed exact version comparison, leaving the previous selection active. Recheck both with `. scripts/moon-path && moon test --target native cmd/main/dev_wbtest.mbt`. The fixture uses tiny local archives, a fake directory service, a loopback stand-in and a transfer recorder.
+
+## Personal tools
+
+Share the archive reader and verified cache. Separate holder pins from catalog pins with individual links and manager homes. Require explicit approval for manager traffic beyond the archive budget. Retain folders for rollback. Back up the shared private Homebrew prefix before upgrades. Sandbox writes for both standard and admin logins.
+
+In the disposable home, a corrupt response followed by a valid retry took two transfers. A cached rollback added none. An incompatible dependency prevented the formula upgrade. Replay with `. scripts/moon-path && moon test --target native service/holder_wbtest.mbt`. Verify private prefix relocation, mirrors and app upgrades independently on a disposable Mac.

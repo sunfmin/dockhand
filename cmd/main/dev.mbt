@@ -4,7 +4,7 @@ fn dev_help() -> @help.CommandHelp {
     "dev",
     group="Run by the operator",
     text=(
-      #|Compose versioned tools on the local or serving Mac. Owner only, synchronous. Start with dockhand dev catalog.
+      #|Compose versioned tools on the local or serving Mac. Owner only, synchronous. Start with dockhand dev catalog. For self-service installs, private Homebrew and PATH see dockhand tools --help.
       #|
       #|Use the protected root store from dockhand user --help and an active standard account. Requires Python 3.9 or later and curl on the system path. Catalog returns templates mapped to tool pins, packages mapped to approved archives and cursor. The six initial selections have no trusted downloads until you register sources.
       #|

@@ -1,0 +1,32 @@
+///|
+async fn holder_lab(name : String) -> Unit {
+  let root = @tempdir.make("holder-")
+  defer @fs.remove(root, recursive=true)
+  @fs.write_text(root + "/client", holder_script(name))
+  test_path_lock.acquire()
+  defer test_path_lock.release()
+  let result = @process.run(
+    "python3",
+    ["-I", "-S", "tests/holder-lab", root, name],
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  assert_eq(result.exit_code, 0, msg=result.stderr_text())
+  assert_eq(result.stdout_text().trim().to_owned(), "passed")
+}
+
+///|
+async test "display follows the verified console or the explicit live Rex app" {
+  holder_lab("here")
+}
+
+///|
+async test "personal installs respect the home, pin, cache, budget and bottle boundary" {
+  holder_lab("tools")
+}
+
+///|
+async test "return SSH verifies the peer, retries loss and drains connections before revocation" {
+  holder_lab("back")
+}

@@ -19,6 +19,9 @@ enum Command {
   Migrate
   User
   Dev
+  Here
+  Tools
+  Back
   Proxy
   Rex
   Service
@@ -56,7 +59,7 @@ impl @help.Command for Command with fn help(self) {
           #|
           #|Use Dockhand independently first. For rebuild follow dockhand help onboard. For takeover run doctor, ls, report and inspect before reviewing enroll for the complete local duties. Back up existing enrollment and verify it before changes. For UDP takeover follow dockhand mapping --help. As the personal proxy holder run dockhand proxy legacy and follow dockhand proxy --help. Use the enrollment revision-checked undo or review restore. Recreate relay entries on separate ports, verify both directions before publishing and keep the previous route. Follow dockhand help operations for relay rollback and employee moves.
           #|
-          #|Keep the legacy rows as evidence for the separate owners of mac-studio-setup and mac-host. Prefix command with dockhand and consult its command help for arguments. Record each deployed script revision or digest, observed binary versions, acceptance time, redacted result and recovery evidence privately per duty and machine. Null legacy_version requires independent verification. Empty commands are excluded. Leave Orca, unrelated launch jobs and personal tools alone.
+          #|Keep the legacy rows as evidence for the separate owners of mac-studio-setup and mac-host. Prefix command with dockhand and consult its command help for arguments. Record each deployed script revision or digest, observed binary versions, acceptance time, redacted result and recovery evidence privately per duty and machine. Null legacy_version requires independent verification. Empty commands are excluded. Orca Server stays excluded. Leave existing services, keys and unrelated jobs alone. For each Mac holder start with dockhand here status, tools path, proxy legacy and back status PORT in that login. Verify each duty independently.
           #|
           #|Rehearse switches in isolation. Preserve each original job and configuration. Stop on any gap. Defer migration acceptance until coverage is complete. Require successful real-machine verification and rollback evidence for each affected item before separate retirement review. Exit zero supplies a checklist. No result authorizes retirement.
         ),
@@ -252,6 +255,9 @@ impl @help.Command for Command with fn help(self) {
     Migrate => migrate_help()
     User => user_help()
     Dev => dev_help()
+    Here => here_help()
+    Tools => tools_help()
+    Back => back_help()
     Proxy => proxy_help()
     Rex => rex_help()
     Service => service_help()
@@ -551,6 +557,8 @@ fn manual() -> Manual {
     text=(
       #|Dockhand checks a Mac development host or Linux relay for network diagnostics. Run dockhand doctor first and dockhand <command> --help before using a command. Use dockhand help onboard for installation and acceptance, dockhand help operations for cross-machine diagnosis and handoff, and dockhand help all for the manual.
       #|
+      #|On a shared Mac run dockhand here status before display or installation. Holder commands here, tools, proxy and back run locally under your login, outside the operator store and HTTP API. Put the command first. Use --help for its own approval and recovery steps. Failures give error and fix with exit 1. The internal back receive command carries binary data over SSH.
+      #|
       #|Each machine owns its SQLite store under $XDG_DATA_HOME/dockhand/dockhand.db (default ~/.local/share/dockhand/dockhand.db). Opening it migrates it. A write uses a transaction. A dry run rolls back. Follow a db export cursor with changes --since.
       #|
       #|Local commands have owner access. For loopback HTTP, issue an operator credential locally, save it in the dockhand optokens profile as DOCKHAND_OPERATOR_TOKEN and start dockhand serve. Pass its printed URL with --server. The client reads the field from the injected environment or optokens get. For Tailscale see dockhand serve --help. Admin and user grants are scoped separately from diagnostic roles.
@@ -593,6 +601,9 @@ fn manual() -> Manual {
       Migrate,
       User,
       Dev,
+      Here,
+      Tools,
+      Back,
       Proxy,
       Rex,
       Service,
@@ -647,7 +658,9 @@ fn manual() -> Manual {
       ),
     )
   let routes = help
-    .paths(served=command => !(command is (Serve | Help | Request | Proxy)))
+    .paths(served=command => {
+      !(command is (Serve | Help | Request | Here | Tools | Back | Proxy))
+    })
     .filter(path => path.1 != "/job/run" && path.1 != "/service/run")
   let streams = routes
     .filter(path => @help.Command::help(path.0).stream())
@@ -714,8 +727,9 @@ async fn main {
     @output.markdown("\{@core.binary} \{version}")
     return
   }
-  if argv is ["proxy", verb, ..] && !(verb is ("--help" | "-h")) {
-    @service.proxy(argv[1:].to_owned())
+  if argv is ["here" | "tools" | "back" | "proxy", verb, ..] &&
+    !(verb is ("--help" | "-h")) {
+    @service.holder(argv[0], argv[1:].to_owned())
     return finish(
       @core.Answer::usage("Check /usr/bin/python3 on the local Mac."),
     )
@@ -805,6 +819,9 @@ async fn main {
         ),
         args,
       )
+    Run(Here, _) => @output.markdown(manual.help.command_help("here"))
+    Run(Tools, _) => @output.markdown(manual.help.command_help("tools"))
+    Run(Back, _) => @output.markdown(manual.help.command_help("back"))
     Run(Proxy, _) => @output.markdown(manual.help.command_help("proxy"))
     Run(Dev, args) => {
       fn amount(key : String) {

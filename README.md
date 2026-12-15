@@ -10,7 +10,7 @@ On macOS arm64, install the signed and notarized build from the [Homebrew tap](h
 brew install sunfmin/tap/dockhand
 ```
 
-On Linux, download `SHA256SUMS` and the matching archive from the [same GitHub release](https://github.com/sunfmin/dockhand/releases). Choose `linux-x86_64` for x86_64 or `linux-arm64` for aarch64. In a fresh directory with those two files, set the version without the leading `v` and the architecture to match the archive.
+On Linux, download `SHA256SUMS` and the matching archive from the [GitHub release](https://github.com/sunfmin/dockhand/releases). Choose `linux-x86_64` for x86_64 or `linux-arm64` for aarch64. In a fresh directory with those two files, set the version without the leading `v` and the architecture to match the archive.
 
 ```sh
 version=0.1.0
@@ -35,7 +35,7 @@ Use MoonBit’s default channel. Run `. scripts/moon-path && moon build --target
 
 ## Local scheduler
 
-The optional scheduler needs a launchd GUI session or systemd user manager. For unattended Linux boots the manager must start at boot. See `dockhand service --help`.
+Use a launchd GUI session or systemd user manager. For unattended Linux start it at boot. See `dockhand service --help`.
 
 ## Mac setup
 
@@ -43,7 +43,7 @@ See `dockhand mac --help` for Hexnode bootstrap and permission checks. Use an ap
 
 ## Rex
 
-See `dockhand rex --help`. Install Rex, `ps` and `lsof` on PATH. Use the account's GUI session or systemd user manager. The holder logs in and pairs.
+See `dockhand rex --help`. Put Rex, `ps` and `lsof` on PATH in the session. The holder logs in and pairs.
 
 ## Linux relay
 
@@ -55,8 +55,8 @@ Read `dockhand relay --help` before handing off any listener. Install Dockhand a
 
 Start with `dockhand mapping --help`. The optional lease scheduler needs Python 3.9 or later with its standard library, `lsof`, and `route` on macOS or `ip` on Linux. The acting account must be able to inspect the daemon's IPv4 sockets. Run `dockhand legacy` before takeover. Follow `dockhand mapping --help` to rehearse import, handoff and recovery. Preserve previous jobs until each replacement passes real-machine acceptance.
 
-## Standard Mac accounts
+## Shared Macs
 
-Use `dockhand user --help` from a protected root installation with trusted system tools, externally authenticated SSH and Rex available to standard users. Removal requires suspension and retains the private home.
+Run `dockhand here status`. See `here --help` for Rex display, `tools --help` for private installs with sandbox-exec, `proxy --help` for personal routing and `back --help` for authorized return SSH between Macs with a private listener. Use system Python 3.9+.
 
-See `dockhand dev --help` for approved tools, `dockhand proxy --help` for personal routing and `dockhand migrate --help` for moves. Use Python 3.9+, curl and optokens.
+Use `dockhand user --help` from a protected root installation with trusted system tools, external SSH and shared Rex. Removal requires suspension and retains the home. See `dockhand dev --help` for approved tools and `dockhand migrate --help` for moves.

@@ -230,6 +230,10 @@ def exercise(home):
     sub['proxies'][0]['name'] = sentinel
     refuses('update')
     sub['proxies'][0]['name'] = 'US'
+    sub['proxies'][0]['username'] = 'JP 01'
+    refuses('update')
+    del sub['proxies'][0]['username']
+    refuses('remove','--confirm')
     assert len(writes)==n
     refuses('select','unknown')
     assert call('select','--region','jp')['node']=='JP 01'
@@ -274,6 +278,9 @@ exit 37
 ''')
         path.chmod(0o700)
         spawn('run',tool,'proxy','a b;*')
+    (home/'bin/dockhand').symlink_to(home/'bin/git')
+    spawn('run','dockhand','tools','a b;*')
+    spawn('run','dockhand','user','a b;*',code=1)
     call('policy','set','codex','proxy')
     assert call('policy','show','codex')['effective']=='proxy'
     spawn('exec','codex','signal','a b;*',code=-signal.SIGTERM)
@@ -334,7 +341,14 @@ exit 37
     assert sentinel not in str(calls) and cfg['secret'] not in str(calls)
     assert cfg['authentication'][0] not in str(calls)
     # Existing manager has its own home data and exactly the documented plist.
-    active.unlink()
+    slot = c['folder'](c['load_state']())
+    assert call('remove','--dry-run')['changed'] and active.exists() and slot.exists()
+    with patch.object(c['shutil'],'rmtree',side_effect=OSError()):
+        refuses('remove','--confirm')
+    assert call('status')['service']=='pending'
+    call('recover')
+    assert not slot.exists() and not active.exists()
+    assert not call('remove','--confirm')['changed']
     directory = home/'mihomo'
     directory.mkdir()
     legacy = directory/'config.yaml'
@@ -353,6 +367,8 @@ exit 37
     assert old in jobs and original.read_bytes()==original_bytes
     call('takeover','--confirm')
     assert list(jobs)==[label] and not original.exists()
+    call('stop')
+    refuses('remove','--confirm')
     call('rollback')
     assert list(jobs)==[old] and original.read_bytes()==original_bytes and legacy.read_text()==sentinel
     assert not active.exists() and not agent.exists()
