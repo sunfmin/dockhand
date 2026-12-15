@@ -24,11 +24,25 @@ fn safe_rex_field(value : String) -> String raise {
 }
 
 ///|
+/// A read that decides a change runs once, so a late answer on a busy host
+/// would refuse the change or roll it back. Allow it more than a quick probe.
+async fn rex_probe(
+  program : String,
+  args : Array[String],
+  distinguish_absence? : Bool,
+) -> Result[String, String] {
+  inspect_local(program, args, distinguish_absence?, timeout_ms=READ_MS)
+}
+
+///|
 async fn rex_read(program : String, args : Array[String]) -> String {
-  guard inspect_local(program, args) is Ok(text) else {
-    fail("missing evidence")
+  match rex_probe(program, args) {
+    Ok(text) => text
+    Err(reason) => {
+      let name = program.split("/").last().unwrap_or("")
+      fail("\{name} \{args.join(" ")}: \{reason}")
+    }
   }
-  text
 }
 
 ///|
@@ -102,8 +116,7 @@ async fn Manager::observe_rex(
 ) -> @core.RexView {
   let status = match initial {
     Some(result) => result
-    None =>
-      inspect_local(self.rex_cli, rex_status_args, distinguish_absence=true)
+    None => rex_probe(self.rex_cli, rex_status_args, distinguish_absence=true)
   }
   let (_, process) = @network.rex_status(status)
   let pid = process.unwrap_or(0)
@@ -149,7 +162,7 @@ async fn Manager::observe_rex(
   }
   let name = "n" + path.to_owned()
   let bound = (!self.mac || path == self.rex_socket()[:]) &&
-    inspect_local("lsof", [
+    rex_probe("lsof", [
       "-nP",
       "-a",
       "-u",

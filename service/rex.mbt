@@ -39,12 +39,24 @@ fn rex_failed(reason : String) -> @core.Answer {
 }
 
 ///|
+/// Name the step that failed. Every `fail` on the Rex path gives fixed words
+/// and a program's own arguments. Another error can hold a private path.
+fn rex_cause(error : Error) -> String {
+  match error {
+    BadSignature => "codesign refused"
+    Failure(text) =>
+      text.split("FAILED: ").last().map(s => s.to_owned()).unwrap_or("")
+    _ => "file or program unavailable"
+  }
+}
+
+///|
 fn rex_build_error(error : Error, role : String) -> @core.Answer {
   rex_failed(
     if error is BadSignature {
       "Rex \{role} failed codesign --verify --strict. Check the signed Info.plist, resources, native architecture and Rex Server team AG92C3PT77."
     } else {
-      "Rex \{role} unavailable or changed. Check the digest and restore the matching build on PATH. On macOS keep the complete signed bundle."
+      "Rex \{role} unavailable or changed (\{rex_cause(error)}). Check the digest and restore the matching build on PATH. On macOS keep the complete signed bundle."
     },
   )
 }
@@ -273,6 +285,7 @@ async fn rex(
   let mut stopped = false
   let mut backup = ""
   let mut after = v
+  let mut cause = ""
   let outcome = try {
     m.stage_rex(build, ticket)
     if old.pin != "" && hash != old.pin {
@@ -300,7 +313,8 @@ async fn rex(
       "verified"
     }
   } catch {
-    _ =>
+    error => {
+      cause = rex_cause(error)
       try {
         if stopped {
           m.rollback_rex(v, old.pin, backup, ticket)
@@ -311,6 +325,7 @@ async fn rex(
       } catch {
         _ => "incomplete"
       }
+    }
   }
   let success = outcome is ("verified" | "login_required")
   let evidence : Json = {
@@ -337,10 +352,10 @@ async fn rex(
   if !success {
     if staging && m.mac {
       return rex_failed(
-        "Rex pin verification failed (\{outcome}). Check codesign --verify --strict, bundle resources and SHA-256 before retrying.",
+        "Rex pin verification failed (\{outcome}): \{cause}. Check codesign --verify --strict, bundle resources and SHA-256 before retrying.",
       )
     }
-    return rex_failed("Rex transition failed (\{outcome}).")
+    return rex_failed("Rex transition failed (\{outcome}): \{cause}.")
   }
   fields["result"] = Json::string(outcome)
   fields["after"] = ToJson::to_json(after)
