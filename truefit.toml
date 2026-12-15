@@ -638,13 +638,13 @@ check = ["test test_release_source_and_version", "test test_release_without_tria
 [[promise]]
 name = "release-wait-stopped"
 says = "A wait ended by TERM never leaves its tag without a run to publish it."
-source = "docs/adr/0023-release-acceptance.md:5"
+source = "docs/adr/0023-release-acceptance.md:7"
 check = ["test test_release_wait_stopped"]
 
 [[promise]]
 name = "linux-build-digests"
 says = "Linux publishes only archives matching the digests from the two smoke-tested builds."
-source = "docs/adr/0023-release-acceptance.md:5"
+source = "docs/adr/0023-release-acceptance.md:7"
 check = ["test test_linux_archive_integrity"]
 
 [[standin]]
@@ -669,19 +669,19 @@ fault = "remote-exit"
 [[promise]]
 name = "trial-readback"
 says = "Never count a missing or invalid device response as a pass."
-source = "docs/adr/0023-release-acceptance.md:19"
+source = "docs/adr/0023-release-acceptance.md:21"
 check = ["contract trial-ssh", "test test_trial_missing_and_invalid_replies", "test test_trial_readbacks_and_recovery"]
 
 [[promise]]
 name = "trial-personal-pairing"
 says = "Never automate personal pairing."
-source = "docs/adr/0023-release-acceptance.md:13"
+source = "docs/adr/0023-release-acceptance.md:15"
 check = ["test test_unpaired_server_stops_trial", "test Rex hands login to the owner and repairs disabled networking"]
 
 [[promise]]
 name = "trial-retirement"
 says = "Retire only the new trial identities and discard their isolated state."
-source = "docs/adr/0023-release-acceptance.md:15"
+source = "docs/adr/0023-release-acceptance.md:17"
 check = ["test test_trial_retirement_refuses_foreign_identity", "test test_cleanup_discards_only_the_reserved_workspace"]
 
 [[promise]]
