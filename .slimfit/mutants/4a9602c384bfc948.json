@@ -1,0 +1,16 @@
+{
+  "tree": "9f55bfad7a50d86420aada39533b0a9aa0fcea89+d1fba762150c532c",
+  "picker": "agy:50ebe93d-37b8-4583-bd40-71e4275b7103:default",
+  "author": "codex:8f40a314-a8b6-590d-96c4-f2af0b30b94e:default",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/holder.mbt:5:19: replace name == \"proxy\" with false in holder [m-e00d3b8be873f52b]",
+        "why": "cmd/main/holder_wbtest.mbt only invokes here, tools, and back through service.holder while service/proxy_wbtest.mbt calls proxy_script() directly, so misrouting proxy to holder_script may survive.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 776
+}
