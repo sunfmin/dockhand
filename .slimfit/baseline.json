@@ -126,6 +126,14 @@
       "end": 272,
       "hash": "3feeab5ad0627095",
       "reason": "run through the built program by cmd/main/mapping_wbtest.mbt \"only reviewed handoff enables lease maintenance\", \"two schedulers follow managed UDP listeners and verify finite router leases\" (which runs tests/mapping-contract) and \"served mapping handoff binds the credential and revision\", which spawn main.exe and assert inspect, import, handoff, release, revision checks and background lease maintenance"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/lifecycle.mbt",
+      "start": 12,
+      "end": 240,
+      "hash": "8fd95db0c1547161",
+      "reason": "run through the built program by cmd/main/service_wbtest.mbt \"both user managers require approval and verify lifecycle changes\", \"only an idle upgrade with rollback may replace a pinned service\", \"served service plans reject another credential and stale approval\", \"an interrupted upgrade reserves the queue until the owner retries\" and \"concurrent boots isolate a third failure and reverify only an approved recovery\", which spawn main.exe and assert status, install, stop, start, uninstall, upgrade rollback, foreign unit refusal and stale plan rejection"
     }
   ],
   "kept_mutants": [
