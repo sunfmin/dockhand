@@ -320,6 +320,11 @@ def back():
                         proc.kill()
                         proc.wait()
             assert run(status)['state']=='stopped'
+            # The next supervisor holds the lock before it reports: no old id.
+            lock = os.open(home/'.dockhand/back'/target,os.O_RDONLY)
+            c['fcntl'].flock(lock,c['fcntl'].LOCK_EX)
+            refuse(*status)
+            os.close(lock)
             assert not run(revoke+['--confirm',current])['changed']
 
 

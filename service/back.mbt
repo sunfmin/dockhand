@@ -208,7 +208,10 @@ let back_action : String =
   #|        def report(phase):
   #|            write(state,dict(plan,id=token,state=phase))
   #|        report('starting')
-  #|        supervise(peer,port,local,report,stop)
+  #|        try:
+  #|            supervise(peer,port,local,report,stop)
+  #|        finally:
+  #|            state.unlink()
   #|        return dict(state='stopped',changed=True)
   #|    finally:
   #|        if lock is not None:
