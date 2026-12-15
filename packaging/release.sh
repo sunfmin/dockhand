@@ -5,9 +5,10 @@
 # the cut's tag runs .github/workflows/release.yml. Each architecture
 # builds on its own runner with `release.sh binary`. The publish job
 # uploads both archives and SHA256SUMS to this repo's GitHub release.
-# factorium.toml's cut step runs `packaging/release.sh cut
-# $FACTORIUM_VERSION` in a worktree at the base's tip, then factorium tags
-# what it left at HEAD (the tag the cut pushed, there already) and `brew
+# factorium.toml's `[cut]` runs `packaging/release.sh cut $FACTORIUM_VERSION`,
+# the host's work, in a worktree at the base's tip, then `release.sh wait
+# $FACTORIUM_VERSION` there, off factorium's heavy queue; then factorium tags
+# what they left at HEAD (the tag the wait pushed, there already) and `brew
 # upgrade`s the formula.
 #
 #   release.sh build <vX.Y.Z[-pre]> <outdir>
@@ -30,17 +31,21 @@
 #                             arch check, no formula. What
 #                             .github/workflows/release.yml runs on each
 #                             runner
-#   release.sh cut <vX.Y.Z>   test the promoted commit, build, push its tag, run the tap's
-#                             release.yml on it and wait for that run, bounded
-#                             (RELEASE_WAIT_LIMIT seconds from its start,
-#                             default 2400); a failing `gh run list` / `gh run
-#                             view` is asked again until then, and a run
-#                             GitHub never gave a runner is dispatched again.
-#                             Prints a red run's annotations. A cut that fails
-#                             cancels the run it last dispatched, then deletes
-#                             the GitHub release the tag it pushed made and
-#                             takes away that tag; a green one leaves the
-#                             tag, the one push that runs release.yml.
+#   release.sh cut <vX.Y.Z>   test the promoted commit and build it at its
+#                             version; changes nothing outside this host
+#   release.sh wait <vX.Y.Z>  push the tag of the commit cut passed, run the
+#                             tap's release.yml on it and wait for that run,
+#                             bounded (RELEASE_WAIT_LIMIT seconds from its own
+#                             start, default 2400); a failing `gh run list` /
+#                             `gh run view` is asked again until then, and a
+#                             run GitHub never gave a runner is dispatched
+#                             again. Prints a red run's annotations. One that
+#                             fails cancels the run it last dispatched, then
+#                             deletes the GitHub release the tag it pushed made
+#                             and takes away that tag; a green one leaves the
+#                             tag, the one push that runs release.yml. One
+#                             ended by TERM leaves the tag and its run both, or
+#                             neither (stopped, below)
 #   release.sh verify <vX.Y.Z>  verify the Linux tag push and checkout
 #   release.sh publish <vX.Y.Z> <dir>
 #                             <dir>'s archives and their SHA256SUMS, written
@@ -80,7 +85,7 @@ export GH_HOST=github.com
 STAMP=cmd/main/version.mbt
 
 usage() {
-    echo "usage: release.sh build <vX.Y.Z[-pre]> <outdir> | binary <vX.Y.Z[-pre]> <outdir> | cut <vX.Y.Z> | verify <vX.Y.Z> | publish <vX.Y.Z> <dir> | moon | dry [<outdir>]" >&2
+    echo "usage: release.sh build <vX.Y.Z[-pre]> <outdir> | binary <vX.Y.Z[-pre]> <outdir> | cut <vX.Y.Z> | wait <vX.Y.Z> | verify <vX.Y.Z> | publish <vX.Y.Z> <dir> | moon | dry [<outdir>]" >&2
     exit 2
 }
 
@@ -287,20 +292,21 @@ publish() {
     gh release edit "$1" --verify-tag --draft=false >/dev/null
 }
 
-# finish: what the cut leaves when it ends. A run it dispatched and did not
+# finish: what the wait leaves when it ends. A run it dispatched and did not
 # see finish is cancelled first, looked for once more when it was not seen
-# yet, so it does not go on to fail on a tag taken away; then a tag this cut
-# pushed is taken away, unless the cut is green (pushed cleared): that tag is
+# yet, so it does not go on to fail on a tag taken away; then a tag it
+# pushed is taken away, unless it is green (pushed cleared): that tag is
 # the version's, which factorium tags on the same commit, and its one push
 # runs release.yml. The release that push made is deleted before its tag:
 # GitHub turns a release whose tag is gone into a draft, which the tap's
 # mirror, seeing no draft, waits on when the next cut pushes the tag again.
-tmp=
 pending=
 pushed=
 finish() {
-    rm -rf "$tmp"
+    let_go
     if [ -n "$pending" ]; then
+        # From here a TERM takes the tag away too: this run is given up.
+        pending=
         [ -n "$run" ] || run=$(new_run) || run=
         echo "release: cancelling run ${run:-of $NAME $tag: none found in $TAP}" >&2
         [ -z "$run" ] || gh run cancel "$run" -R "$TAP" >&2 || true
@@ -312,20 +318,61 @@ finish() {
         gh release delete "$tag" -R "$SLUG" --yes >&2 ||
             echo "release: $SLUG's release $tag is left: delete it before the next cut" >&2
     fi
+    untag
+}
+
+# untag: takes away the tag this wait pushed, where it is still on $pushed.
+untag() {
     git push --quiet --force-with-lease="refs/tags/$tag:$pushed" origin ":refs/tags/$tag"
 }
 
-# push_tag <tag>: origin has <tag> on HEAD. factorium's own tag step after
-# the cut accepts the tag on that same commit; a cut that fails takes it away
-# again (finish).
-push_tag() {
+# stopped: the wait is ended by TERM, with 2 s to exit, so it makes one call at
+# most. With a run out it leaves the tag and the run: the version is made
+# without it, and factorium waits for it. With none (the last one lost, or
+# given up by finish) nothing would publish the tag, so it takes it away, and
+# the version is cut again.
+stopped() {
+    trap '' TERM
+    trap - EXIT
+    if [ -n "$pending" ]; then
+        echo "release: stopped: $tag and its run ${run:-in $TAP} are left to finish" >&2
+    elif [ -n "$pushed" ]; then
+        echo "release: stopped with no run of $NAME $tag: taking away its tag" >&2
+        untag
+    fi
+    exit 143
+}
+
+# hold, let_go: between them a TERM waits, and is acted on at let_go. A command
+# there runs `unstopped`, as TERM reaches every process of the wait: one cut
+# short would leave unknown whether GitHub has the tag or the run.
+held=
+hold() {
+    trap 'held=yes' TERM
+}
+let_go() {
+    trap stopped TERM
+    [ -z "$held" ] || stopped
+}
+unstopped() {
+    (
+        trap '' TERM
+        exec "$@"
+    )
+}
+
+# pause <seconds>: a sleep a TERM ends at once, though only this shell gets it.
+pause() {
+    sleep "$1" >/dev/null 2>&1 &
+    wait $! || true
+}
+
+# untagged: origin can take $tag on $head, and has it on nothing yet.
+untagged() {
     promoted
     check_origin "$(git remote get-url --push --all origin)"
-    ref=refs/tags/$1
-    existing=$(git ls-remote --refs origin "$ref")
+    existing=$(git ls-remote --refs origin "refs/tags/$tag")
     [ -z "$existing" ] || refuse "tag already exists"
-    git push --quiet --force-with-lease="$ref:" origin "$head:$ref"
-    pushed=$head
 }
 
 # latest_run <tag>: the id of the newest run of the tap's release.yml on
@@ -343,18 +390,24 @@ new_run() {
     [ "$newest" = "$before" ] || echo "$newest"
 }
 
-# in_time: the cut's limit is not up.
+# in_time: the wait's limit is not up.
 in_time() {
     [ $(($(date +%s) - started)) -lt "$limit" ]
 }
 
 # dispatch: runs the tap's release.yml on $tag and waits for $run, its run.
+# The first one pushes the tag, with nothing between the two: factorium's own
+# tag step accepts it on that same commit.
 dispatch() {
-    promoted
-    live_ref "refs/tags/$tag" || refuse "tag moved before dispatch"
-    gh workflow run release.yml -R "$TAP" --ref main -f repo="$NAME" -f "tag=$tag" -f archs=arm64
-    pending=yes
     run=
+    hold
+    if [ -z "$pushed" ]; then
+        unstopped git push --quiet --force-with-lease="refs/tags/$tag:" origin "$head:refs/tags/$tag"
+        pushed=$head
+    fi
+    unstopped gh workflow run release.yml -R "$TAP" --ref main -f repo="$NAME" -f "tag=$tag" -f archs=arm64
+    pending=yes
+    let_go
     while :; do
         # A failing gh (seen: HTTP 500) is asked again, within the limit.
         run=$(new_run) || run=
@@ -363,7 +416,7 @@ dispatch() {
             echo "release: no release.yml run of $NAME $tag in $TAP after ${limit}s$lost" >&2
             exit 1
         }
-        sleep 5
+        pause 5
     done
     echo "release: waiting for https://github.com/$TAP/actions/runs/$run"
 }
@@ -379,7 +432,7 @@ run_jobs() {
             echo "$read_jobs"
             return
         }
-        sleep 5
+        pause 5
     done
 }
 
@@ -463,34 +516,45 @@ dry)
     echo "release: dry ok ($NAME $version, arm64, $out)"
     exit 0
     ;;
-cut) [ $# -eq 2 ] || usage ;;
+cut|wait) [ $# -eq 2 ] || usage ;;
 *) usage ;;
 esac
 check_tag "$2"
 tag=$2
-started=$(date +%s)
-# Room for the build, two runs GitHub gives no runner (it gives up after about
-# 900s) and a green one (about 200s).
-limit=${RELEASE_WAIT_LIMIT:-2400}
-# What a cut that fails adds to its reason once a run got no runner.
-lost=
-
-# Built here first: a tag goes out only on a commit that builds at its version.
-tmp=$(mktemp -d)
-trap finish EXIT
 head=$(git rev-parse HEAD)
 [ "${FACTORIUM_VERSION:-}" = "$tag" ] || refuse "wrong Factorium version"
-promoted
-moon test --target native
-build "${tag#v}" "$tmp/dist"
+
+if [ "$1" = cut ]; then
+    # Built here first: a tag goes out only on a commit that builds at its
+    # version.
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    promoted
+    moon test --target native
+    build "${tag#v}" "$tmp/dist"
+    echo "release: $NAME $tag builds: release.sh wait $tag publishes it"
+    exit 0
+fi
+
+started=$(date +%s)
+# Room for two runs GitHub gives no runner (it gives up after about 900s) and a
+# green one (about 200s); [cut]'s `limit` leaves room after it for finish.
+limit=${RELEASE_WAIT_LIMIT:-2400}
+# What a wait that fails adds to its reason once a run got no runner.
+lost=
+
+trap finish EXIT
+trap stopped TERM
+untagged
 before=$(latest_run "$tag")
-push_tag "$tag"
 dispatch
 while :; do
     state=$(gh run view "$run" -R "$TAP" --json status,conclusion --jq '.status + " " + .conclusion') ||
         state="unknown (gh run view failed)"
     case "$state" in
     "completed success")
+        # Published: from here nothing takes its tag away.
+        pushed=
         pending=
         break
         ;;
@@ -505,6 +569,8 @@ while :; do
             if in_time; then
                 echo "release: run $run of $NAME $tag was never given a runner: running it again" >&2
                 before=$run
+                promoted
+                live_ref "refs/tags/$tag" || refuse "tag moved before dispatch"
                 dispatch
                 continue
             fi
@@ -518,8 +584,7 @@ while :; do
         echo "release: run $run of $NAME $tag still '$state' after ${limit}s: gh run view $run -R $TAP$lost" >&2
         exit 1
     }
-    sleep 15
+    pause 15
 done
 live_ref "refs/tags/$tag" || refuse "tag moved during release"
-pushed=
 echo "release: $NAME $tag is published ($(($(date +%s) - started))s)"

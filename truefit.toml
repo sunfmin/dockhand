@@ -636,6 +636,12 @@ source = "docs/adr/0023-release-acceptance.md:5"
 check = ["test test_release_source_and_version", "test test_release_without_trials", "test test_release_after_master_moves_on"]
 
 [[promise]]
+name = "release-wait-stopped"
+says = "A wait ended by TERM never leaves its tag without a run to publish it."
+source = "docs/adr/0023-release-acceptance.md:5"
+check = ["test test_release_wait_stopped"]
+
+[[promise]]
 name = "linux-build-digests"
 says = "Linux publishes only archives matching the digests from the two smoke-tested builds."
 source = "docs/adr/0023-release-acceptance.md:5"

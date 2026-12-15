@@ -2,7 +2,7 @@
 
 On 2026-12-13 Felix clarified “发版不应该依赖真机测试”. A missing Mac runner returned empty output and stopped a cut. Requiring a signed trial receipt and tested blob also blocked both publishers. Keep device tests independent of landing, promotion, release and installation.
 
-Only a promoted Dockhand commit can supply the live release tag to either workflow. Promoted means on origin’s master, at its tip or behind it, as master moves on while a release waits for a runner. After the offline gate, Factorium chooses the version. The cut repeats native tests, builds and tags that commit. The tap’s main workflow builds from that tag, checks version and arm64, signs and notarizes per ADR 0005. Linux publishes only archives matching the digests from the two smoke-tested builds. Replay with `tests/release`.
+Only a promoted Dockhand commit can supply the live release tag to either workflow. Promoted means on origin’s master, at its tip or behind it, as master moves on while a release waits for a runner. After the offline gate, Factorium chooses the version. The cut’s step repeats native tests and builds that commit. Its wait, off Factorium’s heavy queue, pushes the tag and waits for the tap’s run, so a runner GitHub lacks holds no other work up. A wait ended by TERM never leaves its tag without a run to publish it. The tap’s main workflow builds from that tag, checks version and arm64, signs and notarizes per ADR 0005. Linux publishes only archives matching the digests from the two smoke-tested builds. Replay with `tests/release`.
 
 ## Trial deployment
 

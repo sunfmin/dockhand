@@ -19,9 +19,12 @@ tasks = ". scripts/moon-path && tide-cli --version && slimfit --version && truef
 every = 86400
 limit = 600
 
-# Factorium cuts the promoted tip of master. The tap signs the Mac build
-# and the tag starts the Linux builds in .github/workflows/release.yml.
+# Factorium cuts the promoted tip of master: the step tests and builds it,
+# then the wait, off the heavy queue, pushes its tag. The tap signs the Mac
+# build and the tag starts the Linux builds in .github/workflows/release.yml.
+# The limit is each one's own, over release.sh's bound on its wait.
 [cut]
 steps = ["packaging/release.sh cut $FACTORIUM_VERSION"]
+wait = "packaging/release.sh wait $FACTORIUM_VERSION"
 formula = "sunfmin/tap/dockhand"
 limit = 2700

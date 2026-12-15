@@ -4,6 +4,10 @@
 set -eu
 tool=${0##*/}
 echo "$tool $*" >>"$HOME/calls"
+# TERM to the whole wait, this call among it, as the first $TERM_AT starts.
+if [ -n "${TERM_AT:-}" ] && [ ! -e "$HOME/stopped" ]; then
+    case "$tool $*" in "$TERM_AT"*) touch "$HOME/stopped"; kill -TERM 0 ;; esac
+fi
 case "$tool" in
 git)
     case "$1" in
@@ -69,7 +73,7 @@ gh)
         echo $((count+1)) >"$HOME/dispatch" ;;
     "run view")
         case "$FAULT:$count" in
-        retry:1|retry-moved:1|retry-promoted:1|red:*) echo 'completed failure' ;;
+        retry:1|lost:*|retry-moved:1|retry-promoted:1|red:*) echo 'completed failure' ;;
         queued:*) echo 'queued null' ;;
         *) echo 'completed success' ;;
         esac ;;
