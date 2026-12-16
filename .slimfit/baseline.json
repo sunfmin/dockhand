@@ -182,6 +182,14 @@
       "end": 1266,
       "hash": "3b715969f949ae83",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt “--version names the binary and its stamped version”, “--help answers the manual's index”, “a command there is not is refused: usage, exit 2”, “versioned files stdin and HTTP reject malformed or unknown inputs before writes”, “preflight preview, retry and follow preserve a single intent and job”, “operator issue shows its token once and list never…” and “every command in the manual has its path, served, with no list of its own”, which spawn main.exe and assert what main, its argument readers and dispatch, preflight, job, serve and operator decide"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/rex.mbt",
+      "start": 13,
+      "end": 364,
+      "hash": "05030aa24286c877",
+      "reason": "run through the built program by cmd/main/rex_wbtest.mbt “Rex inspection binds the socket and ignores an unrelated namesake”, “Rex protects live work and binds a forced restart to one reviewed instance”, “a slow program leaves a confirmed Rex install whole”, “Rex rolls back a failed upgrade and leaves a socket winner untouched”, “the serving owner alone can confirm a Rex plan and key requests are refused”, “Rex bypasses a broken flat copy and migrates only its exact legacy unit” and “Rex refuses broken seals escaping links and changed pins before stopping”, which spawn main.exe against the Rex stand-ins and assert the intent read, plans, confirmations, rollbacks and the refusals rex_failed and rex_build_error answer"
     }
   ],
   "kept_mutants": [
