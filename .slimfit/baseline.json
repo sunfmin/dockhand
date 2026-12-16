@@ -190,6 +190,14 @@
       "end": 364,
       "hash": "05030aa24286c877",
       "reason": "run through the built program by cmd/main/rex_wbtest.mbt “Rex inspection binds the socket and ignores an unrelated namesake”, “Rex protects live work and binds a forced restart to one reviewed instance”, “a slow program leaves a confirmed Rex install whole”, “Rex rolls back a failed upgrade and leaves a socket winner untouched”, “the serving owner alone can confirm a Rex plan and key requests are refused”, “Rex bypasses a broken flat copy and migrates only its exact legacy unit” and “Rex refuses broken seals escaping links and changed pins before stopping”, which spawn main.exe against the Rex stand-ins and assert the intent read, plans, confirmations, rollbacks and the refusals rex_failed and rex_build_error answer"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/schedule.mbt",
+      "start": 4,
+      "end": 222,
+      "hash": "f751700305063be9",
+      "reason": "run through the built program by cmd/main/service_wbtest.mbt “concurrent boots isolate a third failure and reverify only an approved recovery”, “a process killed during a transient outage resumes its leased check after reboot” and “a transient API failure clears automatically without manager writes”, which boot the installed main.exe (service run) at set clocks against the tailscale stand-in and assert health results, scheduled checks, failure streaks, due times, opened and resolved incidents and resumed leased jobs"
     }
   ],
   "kept_mutants": [
