@@ -92,6 +92,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "already deep: seven public functions (serve, call, call_stream, say, api, path, loopback) hide the loopback HTTP transport whole: peer authentication, bounded bodies and multipart files, chunked streams, request ids, SIGTERM drain and refusal codes; service.mbt is its only caller and its tests (serve_test.mbt, main_wbtest.mbt) go through that interface. Its churn is transport fixes behind the same interface, so a split would only spread one concept over files"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/rex.mbt",
+      "prod_lines": 352,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "already deep: one entry, rex(store, caller, db, verb, force, confirm, dry_run), carries every Rex verb's plan, confirmation, recovery and rollback over one intent row, with observation, pinning and the manager's steps already in rex_observe.mbt, rex_pin.mbt and rex_manager.mbt; tests go through the built program at that interface (cmd/main/rex_wbtest.mbt). Its churn is new safety checks (timeouts, signatures, named failing steps) inside the same flow, not a leak of its interface"
     }
   ],
   "kept_spans": [
