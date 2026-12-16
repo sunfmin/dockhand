@@ -1,0 +1,34 @@
+{
+  "tree": "3af57821ed32022d08fe66ce9efff99b27d3699b+50dcb4a427b6d9a5",
+  "picker": "codex:01a28089-6525-7ba3-915f-83305b39761a:default",
+  "author": "claude-code:4ca1c9a7-37be-5d2a-85f0-a7af3c5c9479:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "scratch/scratch.mbt:36:6: replace @env.get_env_var(\"OS\") is Some(\"Windows_NT\") with false in dir [m-540a37fd9f612f23]",
+        "why": "The Unix cache and listing tests can pass even if Windows loses its native temporary-directory path.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "scratch/scratch.mbt:68:15: replace @fs.exists(\"/bin/rm\") with true in remove [m-1db5fc957526b63b]",
+        "why": "The empty-PATH test exercises the absolute rm path on Unix and can miss losing the Git Bash fallback when /bin/rm is absent.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "serve/serve.mbt:309:14: replace || with && in connection [m-c7fd13da6abaeaab]",
+        "why": "The drain assertions still exercise the final disjunct, and the unread-body test supplies no subsequent valid request boundary to expose a connection that keeps reading.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "help/request.mbt:277:8: replace verbed with true in Help::request_source [m-4fa20c93c43e1a95]",
+        "why": "A command without verbs adds a stray closing brace to regenerated source, which tests using the checked-in Request can miss.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 96
+}

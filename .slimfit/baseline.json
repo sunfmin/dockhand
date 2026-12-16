@@ -1,12 +1,12 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 20694,
-      "test_lines": 10445,
-      "tests": 267,
+      "prod_lines": 20678,
+      "test_lines": 10574,
+      "tests": 271,
       "failures": 0,
       "test_seconds": 3.076,
-      "covered_lines": 3160,
+      "covered_lines": 3150,
       "uncovered_lines": 195
     }
   },
@@ -17,6 +17,13 @@
       "from": 0.0,
       "to": 1.0,
       "reason": "serve.mbt:491 !ready->false only skips removing the request's temp dir when writing an uploaded file into that just-made private dir fails; no fast test can make that write fail without fault injection"
+    },
+    {
+      "suite": "moonbit",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 2.0,
+      "reason": "dockhand#26: the two surviving picks are scratch/scratch.mbt's Windows-only branches (OS=Windows_NT, no /bin/rm), which no test on macOS or Linux, where the mutants run, can tell from the mutant"
     }
   ],
   "kept": [],
@@ -277,8 +284,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 3877,
-      "test_seconds": 138.845
+      "uncovered_lines": 3880,
+      "test_seconds": 112.05
     }
   }
 }
