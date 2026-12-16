@@ -82,15 +82,15 @@ fn operations_topic() -> @help.Topic {
   @help.Topic::new(
     "operations",
     (
-      #|Diagnose across networks, verify changes and hand off one machine at a time.
+      #|Diagnose a slow host or network across machines, verify changes and hand off one machine at a time.
       #|
       #|## Establish the pair
       #|
-      #|Run dockhand doctor and dockhand ls from each authorized observer. Label results with observer, time and account. Keep the latest attempt per observer, including failures. Join by tailnet and stable node ID. Preserve separate system and embedded Rex identities even on one Mac. Require local attestation or explicit owner confirmation to associate them. A name, candidate address or missing sighting cannot do that.
+      #|Run dockhand doctor, dockhand report and dockhand ls from each authorized observer. Run dockhand report first when a machine or its network feels slow: it checks CPU, memory, disk, pressure, per-user and agent processes, Rex, local network, history, relay and open incidents so you can separate host overload from a network bottleneck. Label results with observer, time and account. Keep the latest attempt per observer, including failures. Join by tailnet and stable node ID. Preserve separate system and embedded Rex identities even on one Mac. Require local attestation or explicit owner confirmation to associate them. A name, candidate address or missing sighting cannot do that.
       #|
-      #|For remote access read dockhand operator --help and dockhand serve --help. Issue a least-privilege grant on the target for the calling peer and put the token directly into the caller’s dockhand optokens profile. Bind serve to the verified Tailscale address. Use the exact printed URL with --server and verify both identities. Stop on disagreement. For disjoint networks use separately authorized local callers. Exchange sanitized evidence through the caller. Keep enrollment and plan approval on the responsible machine. Never include credentials in evidence.
+      #|When dockhand serve is not running or no dockhand optokens profile is configured (or across disjoint networks), run dockhand locally on each authorized machine where it is installed (for example in an authorized local shell or SSH session) and combine the sanitized JSON outputs. For remote HTTP access read dockhand operator --help and dockhand serve --help: issue a least-privilege grant on the target for the calling peer, save the token directly in the caller’s dockhand optokens profile, bind serve to the verified Tailscale address and use the exact printed URL with --server. Verify both identities and stop on disagreement. Keep enrollment and plan approval on the responsible machine. Never include credentials in evidence.
       #|
-      #|Set peer to the opposite node's unique ID in this view (the node component alone). Run the first line on a, reset peer and run the second on b. For a relay inspect the matching destination port as described by dockhand network --help.
+      #|Set peer to the opposite node's unique ID in this view (the node component alone; by contrast, network throughput and network history take the full tailnet/node host ID from dockhand ls). Run the first line on a, reset peer and run the second on b. For a relay inspect the matching destination port as described by dockhand network --help. Both diagnose commands sample local status only without contacting the peer, so path stays unknown until replayed with attributed payload deltas; network history reads samples recorded by the local scheduler (check dockhand service status) and is empty when the scheduler is stopped. For an active upload test with iperf3 on both endpoints, see network throughput in dockhand network --help.
       #|
       #|```sh
       #|dockhand network diagnose "$peer"

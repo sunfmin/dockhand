@@ -184,6 +184,21 @@ test "the manual is whole" {
 }
 
 ///|
+test "help covers slow-host report, local remote runs and network target formats" {
+  let index = test_manual.help.index()
+  assert_true(index.contains("complete manual"))
+  assert_true(index.contains("CPU, memory, disk, pressure"))
+  let ops = test_manual.help.topic_help("operations")
+  assert_true(ops.contains("dockhand report"))
+  assert_true(ops.contains("SSH session"))
+  assert_true(ops.contains("dockhand service status"))
+  assert_true(ops.contains("tailnet/node"))
+  let net = test_manual.help.command_help("network")
+  assert_true(net.contains("Full tailnet/node host ID from ls for throughput"))
+  assert_true(net.contains("empty rows when stopped"))
+}
+
+///|
 /// A directory of its own for one test, which `body` uses and the test then
 /// removes, given the path of a store in it.
 async fn with_store(body : async (String) -> Unit) -> Unit {
