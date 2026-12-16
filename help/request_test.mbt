@@ -55,6 +55,7 @@ test "a verb field cannot reuse a common request key" {
 test "request generation groups fields by verb and wraps verb help at 80 columns" {
   let source = host_manual().request_source(rewrite="generate")
   assert_true(source.contains("  Host(HostVerb, dry_run~ : Bool)\n"))
+  assert_true(source.contains("#derive(Eq, Debug)\npub(all) enum HostVerb {\n"))
   let add =
     #|  /// `host add`: Add a host to the list of machines that accept builds for this
     #|  /// team.
@@ -70,6 +71,8 @@ test "a command without verbs gets a request variant and no verb enum" {
   let status = plain.request_source(rewrite="generate")
   assert_true(status.contains("  Status\n"))
   assert_false(status.contains("StatusVerb"))
+  // The enum closes once: no verb enum's brace follows it.
+  assert_true(status.contains("  Status\n}\n\n///|\n/// The request as JSON"))
 }
 
 ///|

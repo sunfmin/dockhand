@@ -1,0 +1,34 @@
+{
+  "tip": "3af57821ed32022d08fe66ce9efff99b27d3699b",
+  "from": "4edf321879f238b215a409f4bdc7890c5e3b697e",
+  "pool": 16,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "scratch/scratch.mbt:50:31: replace true with false in dir [m-98a4025e03b6af1c]",
+        "outcome": "killed",
+        "at": "50:31"
+      },
+      {
+        "name": "help/request.mbt:270:10: replace case.verb is Some((v, help)) with false in Help::request_source [m-e1b09797a532ae66]",
+        "outcome": "unviable",
+        "at": "270:10"
+      },
+      {
+        "name": "help/request.mbt:264:8: replace verbed with false in Help::request_source [m-56e5af7e70e43130]",
+        "outcome": "survived",
+        "at": "264:8"
+      },
+      {
+        "name": "scratch/scratch.mbt:53:23: replace == with != in dir [m-22987c913976fc78]",
+        "outcome": "killed",
+        "at": "53:23"
+      },
+      {
+        "name": "help/request.mbt:87:6: replace verbs.is_empty() with false in cases_of [m-d76f6f60e3e5f025]",
+        "outcome": "killed",
+        "at": "87:6"
+      }
+    ]
+  }
+}
