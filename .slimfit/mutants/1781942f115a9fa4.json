@@ -1,0 +1,34 @@
+{
+  "tree": "cb90e656c268af9b8bb5da14f00dd4223d449e75+8468e277a8e86ee3",
+  "picker": "codex:01a27c0e-e856-7a70-bd1e-426ab9123649:default",
+  "author": "claude-code:f7c3a7c6-ec35-544c-9202-9fecac4bd958:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/mac.mbt:34:19: replace chars.length() > 200 with false in last_words [m-11ba2f14ed969709]",
+        "why": "The 203-character fixture still ends in xend and keeps the whole message under 300 characters without truncation.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/network.mbt:83:33: replace false with true in inspect_local [m-b715d70db85c0543]",
+        "why": "The new Mac tests call setup_pass directly, leaving the default classification of a missing program in inspect_local potentially untested.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/network.mbt:86:21: replace program is (\"python3\" | \"upnpc\" | \"/bin/bash\" | \"iperf3\") || args is [\"ping\", ..] with true in inspect_local [m-625169f527949a8d]",
+        "why": "Giving ordinary probes the longer read deadline only shows up when they outlast the shorter probe deadline.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/network.mbt:86:79: replace || with && in inspect_local [m-eaf682649b083198]",
+        "why": "A slow ping or named program that satisfies just one side would time out early, while fast fixtures would still pass.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 109
+}

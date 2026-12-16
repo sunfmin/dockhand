@@ -57,16 +57,18 @@ async test "a Mac setup that fails says its exit code and last words" {
 
 ///|
 async test "a Mac setup whose answer cannot be read shows the end of it" {
-  let long = "x".repeat(200) + "end"
-  for said in ["{\"steps\":", "[]", "{\"steps\":1}", long] {
+  // Up to 200 characters are shown whole, and of more the last 200.
+  let whole = ["{\"steps\":", "[]", "{\"steps\":1}", "y".repeat(150)]
+  let cases = [
+    ..whole.map(said => (said, said)),
+    ("x".repeat(200) + "end", "x".repeat(197) + "end"),
+  ]
+  for pair in cases {
+    let (said, shown) = pair
     let (message, fix) = setup_refusal("printf '%s' '\{said}'")
-    assert_true(
-      message.has_prefix(
-        "Mac setup, checking, answered what could not be read. Last words: ",
-      ) &&
-      message.has_suffix(if said == long { "xend" } else { said }) &&
-      message.length() < 300,
-      msg=message,
+    assert_eq(
+      message,
+      "Mac setup, checking, answered what could not be read. Last words: \{shown}",
     )
     assert_true(fix.contains("dockhand mac bootstrap desk"))
   }
