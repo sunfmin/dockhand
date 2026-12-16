@@ -100,6 +100,14 @@
       "commits_90d": 6,
       "commits_total": 6,
       "reason": "already deep: one entry, rex(store, caller, db, verb, force, confirm, dry_run), carries every Rex verb's plan, confirmation, recovery and rollback over one intent row, with observation, pinning and the manager's steps already in rex_observe.mbt, rex_pin.mbt and rex_manager.mbt; tests go through the built program at that interface (cmd/main/rex_wbtest.mbt). Its churn is new safety checks (timeouts, signatures, named failing steps) inside the same flow, not a leak of its interface"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/mac.mbt",
+      "prod_lines": 275,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "already deep: mac() answers every mac verb and mac_check the live checks, over one setup script run by setup_pass with a bound and a refusal that says how the pass ended; the script itself is in mac_script.mbt and the profile in mac_profile.mbt. Its churn is the setup pass's bound and end reporting, settled behind the same small interface that service_wbtest/mac_wbtest exercise"
     }
   ],
   "kept_spans": [
