@@ -198,6 +198,14 @@
       "end": 222,
       "hash": "f751700305063be9",
       "reason": "run through the built program by cmd/main/service_wbtest.mbt “concurrent boots isolate a third failure and reverify only an approved recovery”, “a process killed during a transient outage resumes its leased check after reboot” and “a transient API failure clears automatically without manager writes”, which boot the installed main.exe (service run) at set clocks against the tailscale stand-in and assert health results, scheduled checks, failure streaks, due times, opened and resolved incidents and resumed leased jobs"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/manager.mbt",
+      "start": 23,
+      "end": 280,
+      "hash": "4b34c5b0142af03f",
+      "reason": "run through the built program by cmd/main/service_wbtest.mbt “both user managers require approval and verify lifecycle changes”, “only an idle upgrade with rollback may replace a pinned service”, “an interrupted upgrade reserves the queue until the owner retries” and “adding the scheduler preserves rollback archives from schema four”, and the Rex tests of cmd/main/rex_wbtest.mbt, which spawn main.exe against launchctl and systemctl stand-ins and assert the staged pin, the written unit, its state and refusal of a foreign unit"
     }
   ],
   "kept_mutants": [
