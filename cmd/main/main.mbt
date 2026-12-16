@@ -69,7 +69,7 @@ impl @help.Command for Command with fn help(self) {
         "report",
         group=by_the_agent,
         text=(
-          #|Read this machine or the authenticated --server machine once. Run dockhand report or POST /report. This viewer read runs inline. It starts no job or stream. Allow several seconds for local probes.
+          #|Read a one-shot health and network snapshot (CPU, memory, disk, pressure, users, agents, Rex, network, history, relay, permissions, versions, incidents and recovery) of this machine or the authenticated --server machine. Run dockhand report or POST /report. This viewer read runs inline. It starts no job or stream. Allow several seconds for local probes.
           #|
           #|Answers {"kind":"dockhand.report","version":1,"start_ms":…,"end_ms":…,"scope":"owner","cpu":{…},"memory":{…},"disk":{…},"pressure":{…},"users":[…],"agents":{…},"accounts":[…],"rex":{…},"network":{…},"history":{…},"relay":{…},"permissions":{…},"versions":{…},"incidents":[…],"recovery":{…}}. Times are Unix milliseconds. Exit zero includes partial results. A missing measurement gives reason, at_ms and fix. Check collector access on the executing machine before retrying.
           #|
@@ -185,7 +185,7 @@ impl @help.Command for Command with fn help(self) {
           #|
           #|A new reservation returns changed true, node, key, max_bytes, undo null and irreversible because sent traffic cannot be recalled. A confirmed result adds state and bytes_per_second (null on failure). Retry with the same key without confirmation for changed false and state. Reserved means running or interrupted. Use a new key after the cooldown to retry a failed attempt.
           #|
-          #|Run dockhand network history all --from-ms 0 --to-ms 3600000 --view hourly to read the same machine's SQLite history offline. Use local for machine health or a tailnet/node ID from ls. History never updates discovery. Time bounds are Unix milliseconds [from,to), decimal strings in requests. Hourly windows require UTC hour boundaries. Use --compare-ms for an equal window starting there.
+          #|Run dockhand network history all --from-ms 0 --to-ms 3600000 --view hourly to read the same machine's SQLite history offline. Use local for machine health or a full tailnet/node host ID from ls. History reads samples recorded by the local scheduler (check dockhand service status; empty rows when stopped) and never updates discovery. Time bounds are Unix milliseconds [from,to), decimal strings in requests. Hourly windows require UTC hour boundaries. Use --compare-ms for an equal window starting there.
           #|
           #|The installed scheduler checks presence, Rex, Tailscale, UPnP mapping and IPv4 forwarding each minute. It rotates through online peers, up to four single Tailscale pings per five minutes. Recovery also triggers a fresh patrol and probes. Missing intervals stay empty. Patrols send no throughput traffic.
           #|
@@ -209,7 +209,7 @@ impl @help.Command for Command with fn help(self) {
           ]),
           @help.Arg::positional(
             "target",
-            help="Stable node for throughput, node, local or all for history, peer for diagnose, observations file or - for replay, paths file or - for plan (API field paths). API fields are node for throughput and history, peer for diagnose and observations for replay.",
+            help="Full tailnet/node host ID from ls for throughput; full tailnet/node, local or all for history; unique peer hostname, node ID alone or address for diagnose; observations file or - for replay; paths file or - for plan (API field paths). API fields are node for throughput and history, peer for diagnose and observations for replay.",
           ),
           @help.Arg::option("key", help="Unique throughput attempt ID."),
           @help.Arg::option("confirm", help="Reviewed throughput plan ID."),
@@ -555,7 +555,7 @@ fn manual() -> Manual {
   let manual = @help.Help::new(
     @core.binary,
     text=(
-      #|Dockhand checks a Mac development host or Linux relay for network diagnostics. Run dockhand doctor first and dockhand <command> --help before using a command. Use dockhand help onboard for installation and acceptance, dockhand help operations for cross-machine diagnosis and handoff, and dockhand help all for the manual.
+      #|Dockhand diagnoses host health (CPU, memory, disk, pressure, processes and agents) and network paths on a Mac development host or Linux relay. This CLI's help is the complete manual: run dockhand doctor first, dockhand report for a one-shot host and network health snapshot, dockhand <command> --help before using a command, dockhand help onboard for installation and acceptance, dockhand help operations for diagnosing a slow host or network across machines and handoff, and dockhand help all for every command and topic.
       #|
       #|On a shared Mac run dockhand here status before display or installation. Holder commands here, tools, proxy and back run locally under your login, outside the operator store and HTTP API. Put the command first. Use --help for its own approval and recovery steps. Failures give error and fix with exit 1. The internal back receive command carries binary data over SSH.
       #|
