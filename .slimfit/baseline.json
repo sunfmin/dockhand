@@ -84,6 +84,30 @@
       "commits_90d": 14,
       "commits_total": 14,
       "reason": "Already deep and minimal: exports a single append-only constant, migrations : Array[String], whose index defines SQLite user_version (tide-cli help database). Its 14 commits correspond one-to-one with appending the 14 released schema steps; splitting an ordered migration log would only obscure version numbering, and every feature's upgrade test in cmd/main/*_wbtest.mbt exercises opening older slices through @db.open."
+    },
+    {
+      "suite": "moonbit",
+      "file": "serve/serve.mbt",
+      "prod_lines": 677,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "already deep: seven public functions (serve, call, call_stream, say, api, path, loopback) hide the loopback HTTP transport whole: peer authentication, bounded bodies and multipart files, chunked streams, request ids, SIGTERM drain and refusal codes; service.mbt is its only caller and its tests (serve_test.mbt, main_wbtest.mbt) go through that interface. Its churn is transport fixes behind the same interface, so a split would only spread one concept over files"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/rex.mbt",
+      "prod_lines": 352,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "already deep: one entry, rex(store, caller, db, verb, force, confirm, dry_run), carries every Rex verb's plan, confirmation, recovery and rollback over one intent row, with observation, pinning and the manager's steps already in rex_observe.mbt, rex_pin.mbt and rex_manager.mbt; tests go through the built program at that interface (cmd/main/rex_wbtest.mbt). Its churn is new safety checks (timeouts, signatures, named failing steps) inside the same flow, not a leak of its interface"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/mac.mbt",
+      "prod_lines": 275,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "already deep: mac() answers every mac verb and mac_check the live checks, over one setup script run by setup_pass with a bound and a refusal that says how the pass ended; the script itself is in mac_script.mbt and the profile in mac_profile.mbt. Its churn is the setup pass's bound and end reporting, settled behind the same small interface that service_wbtest/mac_wbtest exercise"
     }
   ],
   "kept_spans": [
@@ -174,6 +198,46 @@
       "end": 233,
       "hash": "afe6cf2e39f30885",
       "reason": "run through the built program by cmd/main/report_wbtest.mbt \"report keeps a timed reason for missing collectors without creating a store\", \"report projects Mac samples and Rex activity without raw process or network fields\", \"Linux report preserves network and recovery when an account read or process probe fails\" and \"served report limits UID details to the owner and requires authentication\", which spawn main.exe and assert macOS hostvitals and sysctl/ps fallbacks, Linux /proc and df probes, TCC permissions, Rex summaries, version parsing and bounded gap reasons"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "start": 692,
+      "end": 1266,
+      "hash": "3b715969f949ae83",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt “--version names the binary and its stamped version”, “--help answers the manual's index”, “a command there is not is refused: usage, exit 2”, “versioned files stdin and HTTP reject malformed or unknown inputs before writes”, “preflight preview, retry and follow preserve a single intent and job”, “operator issue shows its token once and list never…” and “every command in the manual has its path, served, with no list of its own”, which spawn main.exe and assert what main, its argument readers and dispatch, preflight, job, serve and operator decide"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/rex.mbt",
+      "start": 13,
+      "end": 364,
+      "hash": "05030aa24286c877",
+      "reason": "run through the built program by cmd/main/rex_wbtest.mbt “Rex inspection binds the socket and ignores an unrelated namesake”, “Rex protects live work and binds a forced restart to one reviewed instance”, “a slow program leaves a confirmed Rex install whole”, “Rex rolls back a failed upgrade and leaves a socket winner untouched”, “the serving owner alone can confirm a Rex plan and key requests are refused”, “Rex bypasses a broken flat copy and migrates only its exact legacy unit” and “Rex refuses broken seals escaping links and changed pins before stopping”, which spawn main.exe against the Rex stand-ins and assert the intent read, plans, confirmations, rollbacks and the refusals rex_failed and rex_build_error answer"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/schedule.mbt",
+      "start": 4,
+      "end": 222,
+      "hash": "f751700305063be9",
+      "reason": "run through the built program by cmd/main/service_wbtest.mbt “concurrent boots isolate a third failure and reverify only an approved recovery”, “a process killed during a transient outage resumes its leased check after reboot” and “a transient API failure clears automatically without manager writes”, which boot the installed main.exe (service run) at set clocks against the tailscale stand-in and assert health results, scheduled checks, failure streaks, due times, opened and resolved incidents and resumed leased jobs"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/manager.mbt",
+      "start": 23,
+      "end": 280,
+      "hash": "4b34c5b0142af03f",
+      "reason": "run through the built program by cmd/main/service_wbtest.mbt “both user managers require approval and verify lifecycle changes”, “only an idle upgrade with rollback may replace a pinned service”, “an interrupted upgrade reserves the queue until the owner retries” and “adding the scheduler preserves rollback archives from schema four”, and the Rex tests of cmd/main/rex_wbtest.mbt, which spawn main.exe against launchctl and systemctl stand-ins and assert the staged pin, the written unit, its state and refusal of a foreign unit"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/report_store.mbt",
+      "start": 5,
+      "end": 180,
+      "hash": "03c00ee8ede4c9d5",
+      "reason": "run through the built program by cmd/main/report_wbtest.mbt “report keeps a timed reason for missing collectors without creating a store”, “Linux report preserves network and recovery when an account read or process probe fails”, “served report limits UID details to the owner and requires authentication” and “report uses the relay host checks and does not expose the site or probe a provider”, which spawn main.exe on stores they write and assert history, accounts (masked unless owner), recovery, incidents, relay summaries and the no_current_store and store_read gaps"
     }
   ],
   "kept_mutants": [

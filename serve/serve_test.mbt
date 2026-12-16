@@ -1,4 +1,4 @@
-// tide-cli skeleton 25, 29773ac92ece9ab8: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+// tide-cli skeleton 32, 3c37e6541a66a80d: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 
 ///|
 /// The largest file the tests' server takes, in bytes.
@@ -23,6 +23,23 @@ fn refused(refusal : @serve.Refused) -> (Int32, Json) {
 /// it (`C:\`).
 fn absolute(path : String) -> Bool {
   path.has_prefix("/") || (path.length() > 2 && path[1:3] is (":\\" | ":/"))
+}
+
+///|
+/// How long a test waits for what it needs, in milliseconds: the limit of
+/// a hang, not a time anything should take, so well over what a loaded host
+/// takes.
+const HANG : Int64 = 60000L
+
+///|
+/// Waits until `met`, asked again and again; past `HANG`, fails saying
+/// `what` never came.
+async fn until(what : String, met : async () -> Bool) -> Unit {
+  let from = @async.now()
+  while !met() {
+    assert_true(@async.now() - from < HANG, msg="in \{HANG} ms, never: \{what}")
+    @async.sleep(5)
+  }
 }
 
 ///|
@@ -73,9 +90,7 @@ async fn with_server(body : async (String) -> Unit) -> Unit {
         },
       )
     })
-    while url.val == "" {
-      @async.sleep(5)
-    }
+    until("the server listens", () => url.val != "")
     body(url.val)
     group.return_immediately()
   })
@@ -468,22 +483,50 @@ async test "a stream's client reads an answer of neither length nor chunks until
 
 ///|
 /// What the server answers on `conn` once `text` is sent on it: the
-/// response whole, up to the end of its chunked body.
+/// response whole, up to the end of its chunked body, or what came of it
+/// before the server closed `conn`.
 async fn exchange(conn : @socket.Tcp, text : String) -> String {
-  conn.write(@utf8.encode(text))
   let got = StringBuilder()
-  while !got.to_string().has_suffix("0\r\n\r\n") {
-    guard conn.read() is Some(bytes) else { break }
-    got.write_string(@utf8.decode(bytes))
+  try {
+    conn.write(@utf8.encode(text))
+    while !got.to_string().has_suffix("0\r\n\r\n") {
+      guard conn.read() is Some(bytes) else { break }
+      got.write_string(@utf8.decode(bytes))
+    }
+  } catch {
+    error => got.write_string("cut: \{error}")
   }
   got.to_string()
+}
+
+///|
+/// The head of a `POST` on `path` whose body is `length` bytes.
+fn post(path : String, length : Int32) -> String {
+  "POST \{path} HTTP/1.1\r\nHost: x\r\nContent-Length: \{length}\r\n\r\n"
+}
+
+///|
+async test "a request refused with its body left unread is its connection's last" {
+  with_server(url => {
+    let address = @socket.Addr::parse(url.strip_prefix("http://").unwrap())
+    let conn = @socket.Tcp::connect(address)
+    defer conn.close()
+    let big = "x".repeat((max_file + @serve.ROOM).to_int() + 1)
+    exchange(conn, post("/echo", big.length()) + big) |> ignore
+    let next = exchange(conn, "GET /readyz HTTP/1.1\r\nHost: x\r\n\r\n")
+    assert_false(next.contains("HTTP/1.1"), msg=next)
+  })
 }
 
 ///|
 async test "cancelled, serve answers readyz not_ready on a connection open and the request in flight, takes no new connection, then ends" {
   @async.with_task_group(group => {
     let url = Ref("")
+    let asked = Ref(0)
     let ended = Ref(false)
+    // Opened when the test ends too, so one that fails does not hang.
+    let gate = @async.Semaphore(1, initial_value=0)
+    defer gate.release()
     let served = group.spawn(() => {
       defer {
         ended.val = true
@@ -491,54 +534,113 @@ async test "cancelled, serve answers readyz not_ready on a connection open and t
       @serve.serve(
         "127.0.0.1:0",
         paths=["/echo"],
-        answer=(request, _) => (200, request),
+        answer=(request, _) => {
+          asked.val += 1
+          gate.acquire()
+          (200, request)
+        },
         refused~,
         listening=at => url.val = at,
         max_file~,
+        streams=["/count"],
+        streamed=(_, _, input, output) => {
+          asked.val += 1
+          while input.read() is Some(chunk) {
+            output.write(chunk)
+          }
+        },
       )
     })
-    while url.val == "" {
-      @async.sleep(5)
-    }
+    until("the server listens", () => url.val != "")
     let address = @socket.Addr::parse(url.val.strip_prefix("http://").unwrap())
     let idle = @socket.Tcp::connect(address)
     defer idle.close()
     let ready = exchange(idle, "GET /readyz HTTP/1.1\r\nHost: x\r\n\r\n")
     assert_true(ready.has_prefix("HTTP/1.1 200"), msg=ready)
-    // A request in flight: its body only half sent.
+    // Two requests in flight, the server answering both: one held by the
+    // gate, and a stream whose body is only half sent.
     let body = "{\"command\":\"echo\"}"
-    let flight = @socket.Tcp::connect(address)
-    defer flight.close()
-    flight.write(
-      @utf8.encode(
-        "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: \{body.length()}\r\n\r\n" +
-        body[:5].to_owned(),
-      ),
+    let held = @socket.Tcp::connect(address)
+    defer held.close()
+    held.write(@utf8.encode(post("/echo", body.length()) + body))
+    let line = "{\"command\":\"count\"}\n"
+    let rest = "the rest"
+    let half = @socket.Tcp::connect(address)
+    defer half.close()
+    half.write(
+      @utf8.encode(post("/count", line.length() + rest.length()) + line),
     )
-    @async.sleep(100)
+    until("the requests in flight are being answered", () => asked.val == 2)
     served.cancel()
-    // It takes no new connection.
-    let mut refused = false
-    for i = 0; i < 200 && !refused; i = i + 1 {
-      refused = try {
+    until("a new connection is refused", () => {
+      try {
         @socket.Tcp::connect(address).close()
         false
       } catch {
         _ => true
       }
-      @async.sleep(10)
+    })
+    let not_ready = async fn(conn : @socket.Tcp) {
+      let ready = exchange(conn, "GET /readyz HTTP/1.1\r\nHost: x\r\n\r\n")
+      assert_true(ready.has_prefix("HTTP/1.1 503"), msg=ready)
+      assert_true(ready.contains("\"code\":\"not_ready\""), msg=ready)
     }
-    assert_true(refused, msg="it still takes new connections")
-    let ready = exchange(idle, "GET /readyz HTTP/1.1\r\nHost: x\r\n\r\n")
-    assert_true(ready.has_prefix("HTTP/1.1 503"), msg=ready)
-    assert_true(ready.contains("\"code\":\"not_ready\""), msg=ready)
-    let answered = exchange(flight, body[5:].to_owned())
+    not_ready(idle)
+    // A request read in the drain is its connection's last.
+    let last = exchange(idle, "GET /readyz HTTP/1.1\r\nHost: x\r\n\r\n")
+    assert_false(last.contains("HTTP/1.1"), msg=last)
+    // Read before the drain and answered in it, a request leaves its
+    // connection open.
+    gate.release()
+    let answered = exchange(held, "")
     assert_true(answered.has_prefix("HTTP/1.1 200"), msg=answered)
     assert_true(answered.contains(body), msg=answered)
+    not_ready(held)
+    let answered = exchange(half, rest)
+    assert_true(answered.has_prefix("HTTP/1.1 200"), msg=answered)
+    assert_true(answered.contains(rest), msg=answered)
     // Then it ends, nothing more sent to it.
-    for i = 0; i < 500 && !ended.val; i = i + 1 {
-      @async.sleep(10)
-    }
-    assert_true(ended.val, msg="it did not end")
+    until("the server ends", () => ended.val)
+  })
+}
+
+///|
+async test "past its drain, serve cuts the request still being answered and ends" {
+  @async.with_task_group(group => {
+    let url = Ref("")
+    let asked = Ref(false)
+    let ended = Ref(false)
+    // Opened when the test ends, so a server that waits for ever fails the
+    // test and does not hang it.
+    let gate = @async.Semaphore(1, initial_value=0)
+    defer gate.release()
+    let served = group.spawn(() => {
+      defer {
+        ended.val = true
+      }
+      @serve.serve(
+        "127.0.0.1:0",
+        paths=["/echo"],
+        answer=(request, _) => {
+          asked.val = true
+          gate.acquire()
+          (200, request)
+        },
+        refused~,
+        listening=at => url.val = at,
+        max_file~,
+        drain=50,
+      )
+    })
+    until("the server listens", () => url.val != "")
+    let address = @socket.Addr::parse(url.val.strip_prefix("http://").unwrap())
+    let flight = @socket.Tcp::connect(address)
+    defer flight.close()
+    flight.write(
+      b"POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\n{}",
+    )
+    until("the request is being answered", () => asked.val)
+    served.cancel()
+    until("the server ends", () => ended.val)
   })
 }
