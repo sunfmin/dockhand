@@ -206,6 +206,14 @@
       "end": 280,
       "hash": "4b34c5b0142af03f",
       "reason": "run through the built program by cmd/main/service_wbtest.mbt “both user managers require approval and verify lifecycle changes”, “only an idle upgrade with rollback may replace a pinned service”, “an interrupted upgrade reserves the queue until the owner retries” and “adding the scheduler preserves rollback archives from schema four”, and the Rex tests of cmd/main/rex_wbtest.mbt, which spawn main.exe against launchctl and systemctl stand-ins and assert the staged pin, the written unit, its state and refusal of a foreign unit"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/report_store.mbt",
+      "start": 5,
+      "end": 180,
+      "hash": "03c00ee8ede4c9d5",
+      "reason": "run through the built program by cmd/main/report_wbtest.mbt “report keeps a timed reason for missing collectors without creating a store”, “Linux report preserves network and recovery when an account read or process probe fails”, “served report limits UID details to the owner and requires authentication” and “report uses the relay host checks and does not expose the site or probe a provider”, which spawn main.exe on stores they write and assert history, accounts (masked unless owner), recovery, incidents, relay summaries and the no_current_store and store_read gaps"
     }
   ],
   "kept_mutants": [
