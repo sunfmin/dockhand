@@ -1,12 +1,12 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 20630,
-      "test_lines": 10343,
-      "tests": 261,
+      "prod_lines": 20694,
+      "test_lines": 10432,
+      "tests": 266,
       "failures": 0,
       "test_seconds": 3.076,
-      "covered_lines": 3102,
+      "covered_lines": 3157,
       "uncovered_lines": 195
     }
   },
@@ -188,6 +188,13 @@
       "mutant": "core/mapping.mbt: replace == with != in transferable [m-a5e6d0a6285cfb6f]",
       "hash": "33e0953dc820be3a",
       "reason": "Negating equality in proof_ensure changes the proof obligation alone. The Boolean returned by transferable is unchanged for every input."
+    },
+    {
+      "suite": "moonbit",
+      "mutant": "service/mac.mbt: replace chars.length() > 200 with true in last_words [m-1dfcc3d64d335ccc]",
+      "at": "34:19",
+      "hash": "6afb0826fe4ff94a",
+      "reason": "chars[from:] clamps its start into [0, length] (Array::clamped_view), so the negative start of a line of at most 200 characters is 0, as the else branch gives: no input tells them apart."
     }
   ],
   "kept_levels": [
@@ -206,8 +213,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 3915,
-      "test_seconds": 116.441
+      "uncovered_lines": 3880,
+      "test_seconds": 120.641
     }
   }
 }

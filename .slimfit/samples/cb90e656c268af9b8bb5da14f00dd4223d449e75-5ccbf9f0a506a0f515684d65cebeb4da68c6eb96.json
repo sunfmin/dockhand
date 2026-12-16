@@ -1,0 +1,34 @@
+{
+  "tip": "cb90e656c268af9b8bb5da14f00dd4223d449e75",
+  "from": "5ccbf9f0a506a0f515684d65cebeb4da68c6eb96",
+  "pool": 15,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/network.mbt:86:21: replace program is (\"python3\" | \"upnpc\" | \"/bin/bash\" | \"iperf3\") || args is [\"ping\", ..] with false in inspect_local [m-9df56e18dcbeab6a]",
+        "outcome": "survived",
+        "at": "86:21"
+      },
+      {
+        "name": "service/mac.mbt:34:19: replace chars.length() > 200 with true in last_words [m-1dfcc3d64d335ccc]",
+        "outcome": "survived",
+        "at": "34:19"
+      },
+      {
+        "name": "service/mac.mbt:76:25: replace < with > in setup_pass [m-8a2809aafa030ae1]",
+        "outcome": "killed",
+        "at": "76:25"
+      },
+      {
+        "name": "service/mac.mbt:52:25: replace repairs.is_empty() with true in setup_pass [m-a0d3964f6d811e25]",
+        "outcome": "killed",
+        "at": "52:25"
+      },
+      {
+        "name": "service/mac.mbt:52:25: replace repairs.is_empty() with false in setup_pass [m-702bb36d6d9e62e2]",
+        "outcome": "killed",
+        "at": "52:25"
+      }
+    ]
+  }
+}
