@@ -1,4 +1,4 @@
-// tide-cli skeleton 25, 5ff70b32684a604d: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+// tide-cli skeleton 32, 603eec17b08f9681: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 
 ///|
 /// How long the changes are kept, by default: 30 days, in seconds. The
@@ -14,12 +14,12 @@ pub fn after(since : String?) -> Result[Int64, String] {
   if since.length() == 0 || since.length() > 18 {
     return Err(since)
   }
-  let mut n = 0L
   for c in since {
     guard c is ('0'..<='9') else { return Err(since) }
-    n = n * 10L + (c.to_int() - '0'.to_int()).to_int64()
   }
-  Ok(n)
+  Ok(@string.parse_int64(since)) catch {
+    _ => Err(since)
+  }
 }
 
 ///|
