@@ -1,0 +1,7 @@
+{
+  "tree": "9ba5ad1d40297c5dfce688cd4f1d50a25bdda503+d1fba762150c532c",
+  "picker": "codex:01a27c82-86c3-7980-8056-c25a25a28107:default",
+  "author": "claude-code:ce63bfa3-ebfb-5da5-9851-1914866067dc:opus",
+  "none": "The change updates help text and skill metadata and adds a help-text test. It changes no runtime decisions, and slimfit lists no candidates.",
+  "added_lines": 8
+}
