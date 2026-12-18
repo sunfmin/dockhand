@@ -245,6 +245,14 @@
       "end": 180,
       "hash": "03c00ee8ede4c9d5",
       "reason": "run through the built program by cmd/main/report_wbtest.mbt “report keeps a timed reason for missing collectors without creating a store”, “Linux report preserves network and recovery when an account read or process probe fails”, “served report limits UID details to the owner and requires authentication” and “report uses the relay host checks and does not expose the site or probe a provider”, which spawn main.exe on stores they write and assert history, accounts (masked unless owner), recovery, incidents, relay summaries and the no_current_store and store_read gaps"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/mac.mbt",
+      "start": 115,
+      "end": 293,
+      "hash": "43a49d70de526992",
+      "reason": "run through the built program by cmd/main/mac_wbtest.mbt \"Hexnode bootstrap resumes without taking over remote access\", \"Mac acceptance requires live screen grants and the current daemon requirement\" and \"a slow program leaves the Mac check complete\", which spawn main.exe against the mac stand-in and assert bootstrap, profile generation and refusal, dry-run and confirmed apply, stale plan refusal, idempotent apply, and live mac check steps (admin, system, mdm, full_disk, recording, control, agent, rex)"
     }
   ],
   "kept_mutants": [
