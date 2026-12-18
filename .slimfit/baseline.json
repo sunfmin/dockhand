@@ -115,6 +115,14 @@
       "commits_90d": 7,
       "commits_total": 7,
       "reason": "already deep: mac() answers every mac verb and mac_check the live checks, over one setup script run by setup_pass with a bound and a refusal that says how the pass ended; the script itself is in mac_script.mbt and the profile in mac_profile.mbt. Its churn is the setup pass's bound and end reporting, settled behind the same small interface that service_wbtest/mac_wbtest exercise"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/management.mbt",
+      "prod_lines": 243,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "Already deep: reviewed, current, scope and revoked hide credential-bound authorization, live-grant rechecks inside transactions, stream revocation and reviewed plan confirmation behind one seam reused across 16 call sites in service/, while manage, intent and environment hide self-host enrollment, duty grant checks, revision-checked undo, restore rollback archival and account/migration gating. Its 7 commits are distinct features (enrollment, shared review, backup/restore, account and migration gating, skeleton upgrade) rather than interface leaks, and cmd/main/management_wbtest.mbt tests strictly through the CLI and HTTP interface."
     }
   ],
   "kept_spans": [
