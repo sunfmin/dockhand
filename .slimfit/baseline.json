@@ -123,6 +123,14 @@
       "commits_90d": 7,
       "commits_total": 7,
       "reason": "Already deep: reviewed, current, scope and revoked hide credential-bound authorization, live-grant rechecks inside transactions, stream revocation and reviewed plan confirmation behind one seam reused across 16 call sites in service/, while manage, intent and environment hide self-host enrollment, duty grant checks, revision-checked undo, restore rollback archival and account/migration gating. Its 7 commits are distinct features (enrollment, shared review, backup/restore, account and migration gating, skeleton upgrade) rather than interface leaks, and cmd/main/management_wbtest.mbt tests strictly through the CLI and HTTP interface."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/user_script.mbt",
+      "prod_lines": 221,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "Already deep: exports only two package-private constants (rex_signature and account_script) that hide the entire privileged macOS account boundary behind one positional-argument bash program shared by user.mbt, parcel.mbt and rex_pin.mbt. Keeping stage, probe, activate, machine, dev and apply modes in one script guarantees they run the same dscl, inode, UID/port, process and codesign checks without duplicating security invariants. Its 7 commits were security hardening and feature additions (migration, signed Rex verification, nobody UID handling), and it is tested through the CLI interface by user_wbtest, dev_wbtest and migrate_wbtest."
     }
   ],
   "kept_spans": [
