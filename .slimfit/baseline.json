@@ -131,6 +131,14 @@
       "commits_90d": 7,
       "commits_total": 7,
       "reason": "Already deep: exports only two package-private constants (rex_signature and account_script) that hide the entire privileged macOS account boundary behind one positional-argument bash program shared by user.mbt, parcel.mbt and rex_pin.mbt. Keeping stage, probe, activate, machine, dev and apply modes in one script guarantees they run the same dscl, inode, UID/port, process and codesign checks without duplicating security invariants. Its 7 commits were security hardening and feature additions (migration, signed Rex verification, nobody UID handling), and it is tested through the CLI interface by user_wbtest, dev_wbtest and migrate_wbtest."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/dev_install.mbt",
+      "prod_lines": 185,
+      "commits_90d": 8,
+      "commits_total": 8,
+      "reason": "Already deep: exports package_files (shared SHA-256 and safe tar-unpack helpers reused by holder.mbt) and Reservation::dev_run / dev_script, hiding the entire UID-switched Python installation boundary (proxy verification, authenticated curl downloads, cache validation, version probing, mihomo receipt verification and flocked symlink activation) behind one typed seam called by dev.mbt and migrate.mbt. Splitting the embedded script would fragment an atomic flock and privilege boundary; its 8 commits are feature additions (mihomo, proxy downloads, personal pins, recovery) tested through cmd/main/dev_wbtest.mbt, cmd/main/migrate_wbtest.mbt and service/proxy_wbtest.mbt."
     }
   ],
   "kept_spans": [
