@@ -139,6 +139,30 @@
       "commits_90d": 8,
       "commits_total": 8,
       "reason": "Already deep: exports package_files (shared SHA-256 and safe tar-unpack helpers reused by holder.mbt) and Reservation::dev_run / dev_script, hiding the entire UID-switched Python installation boundary (proxy verification, authenticated curl downloads, cache validation, version probing, mihomo receipt verification and flocked symlink activation) behind one typed seam called by dev.mbt and migrate.mbt. Splitting the embedded script would fragment an atomic flock and privilege boundary; its 8 commits are feature additions (mihomo, proxy downloads, personal pins, recovery) tested through cmd/main/dev_wbtest.mbt, cmd/main/migrate_wbtest.mbt and service/proxy_wbtest.mbt."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/help.mbt",
+      "prod_lines": 580,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "One command manual drives argument parsing, help pages and the paths Dockhand filters for serving. Help keeps Markdown layout, link checks and verb expansion together. Dockhand can exclude internal runners without duplicating the command list. help_test checks faults and rendered text through the public interface, and cmd/main checks the served paths. Three of five commits changed only the tide-cli header."
+    },
+    {
+      "suite": "moonbit",
+      "file": "jobs/jobs.mbt",
+      "prod_lines": 380,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "run handles capacity, claims and lease renewal for the scheduler and preflight. Job::step hides cancellation and checkpoint recovery from preflight. jobs/review.mbt keeps enqueue in the intent transaction required by ADR 0003. White-box tests use claim and beat to simulate lost leases, while CLI tests verify recovery after killing a runner. All four upgrades changed only the tide-cli header."
+    },
+    {
+      "suite": "moonbit",
+      "file": "operators/operators.mbt",
+      "prod_lines": 313,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "issue, verify and revoke keep token hashing and credential changes together. irreversible checks the actor, request, expiry and current plan before consuming it in the same transaction as the action. Dockhand supplies grant policy through reviewed. Splitting confirmation would expose transaction ordering to callers. operators_test checks revocation, audit immutability and single use. Three of five commits changed only the tide-cli header."
     }
   ],
   "kept_spans": [
@@ -309,6 +333,46 @@
       "end": 140,
       "hash": "edddab07f97a11a4",
       "reason": "run through the built program by cmd/main/network_wbtest.mbt \"local status projects metadata and counters without disclosing identities or inferring payload\", \"system UDP combines only verified listeners from successful backend probes\", \"diagnose stays unknown without tools or API access and opens no store\" and \"a stalled daemon times out without losing independent readings\", which spawn main.exe against the local-tools stand-in and assert lsof UDP listener parsing and validation, UPnP port mapping parsing and IGD 713 completion, socket port extraction and rex_status PID/state decoding"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/history.mbt",
+      "start": 8,
+      "end": 156,
+      "hash": "2577d99a1e11f062",
+      "reason": "run through the built program by cmd/main/history_wbtest.mbt, patrol samples current minutes and probe windows once across boots and thirty days"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/throughput.mbt",
+      "start": 13,
+      "end": 129,
+      "hash": "2cb417a12333bf96",
+      "reason": "run through the built program by cmd/main/history_wbtest.mbt, only a confirmed throughput request spends the local budget once, and an interrupted transfer keeps the key and excludes a competing confirmation"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/rex_pin.mbt",
+      "start": 20,
+      "end": 128,
+      "hash": "11a502987488eb4c",
+      "reason": "run through the built program by cmd/main/rex_wbtest.mbt \"Rex refuses broken seals escaping links and changed pins before stopping\", \"Rex verifies the staged copy before publishing and the rollback pin before stopping\", \"Rex bypasses a broken flat copy and migrates only its exact legacy unit\" and \"Rex uses the serving account's systemd user manager on Linux\""
+    },
+    {
+      "suite": "moonbit",
+      "file": "core/resources.mbt",
+      "start": 111,
+      "end": 219,
+      "hash": "6f6242b7799e6fca",
+      "reason": "run through the built program by cmd/main/report_wbtest.mbt \"report projects Mac samples and Rex activity without raw process or network fields\" and \"Linux report preserves network and recovery when an account read or process probe fails\", checking hostvitals projections, native fallbacks and resource units"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/parcel.mbt",
+      "start": 6,
+      "end": 109,
+      "hash": "b0cc593733e9a060",
+      "reason": "run through the built program by cmd/main/migrate_wbtest.mbt \"a corrupt or conflicting move is refused and an interrupted import resumes without overwrites\", which exports and imports a home and checks truncated ciphertext, a wrong checksum and the restored file contents"
     }
   ],
   "kept_mutants": [
