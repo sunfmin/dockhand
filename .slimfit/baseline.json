@@ -309,6 +309,14 @@
       "end": 140,
       "hash": "edddab07f97a11a4",
       "reason": "run through the built program by cmd/main/network_wbtest.mbt \"local status projects metadata and counters without disclosing identities or inferring payload\", \"system UDP combines only verified listeners from successful backend probes\", \"diagnose stays unknown without tools or API access and opens no store\" and \"a stalled daemon times out without losing independent readings\", which spawn main.exe against the local-tools stand-in and assert lsof UDP listener parsing and validation, UPnP port mapping parsing and IGD 713 completion, socket port extraction and rex_status PID/state decoding"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/history.mbt",
+      "start": 8,
+      "end": 156,
+      "hash": "2577d99a1e11f062",
+      "reason": "run through the built program by cmd/main/history_wbtest.mbt, patrol samples current minutes and probe windows once across boots and thirty days"
     }
   ],
   "kept_mutants": [
