@@ -1,4 +1,4 @@
-// tide-cli skeleton 36, c87609c97db015c4: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+// tide-cli skeleton 37, c87609c97db015c4: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 
 ///|
 /// Why a job command refused, or why a job's run stopped: each is a refusal
