@@ -341,6 +341,14 @@
       "end": 219,
       "hash": "6f6242b7799e6fca",
       "reason": "run through the built program by cmd/main/report_wbtest.mbt \"report projects Mac samples and Rex activity without raw process or network fields\" and \"Linux report preserves network and recovery when an account read or process probe fails\", checking hostvitals projections, native fallbacks and resource units"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/parcel.mbt",
+      "start": 6,
+      "end": 109,
+      "hash": "b0cc593733e9a060",
+      "reason": "run through the built program by cmd/main/migrate_wbtest.mbt \"a corrupt or conflicting move is refused and an interrupted import resumes without overwrites\", which exports and imports a home and checks truncated ciphertext, a wrong checksum and the restored file contents"
     }
   ],
   "kept_mutants": [
