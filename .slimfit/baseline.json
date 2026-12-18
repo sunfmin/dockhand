@@ -325,6 +325,14 @@
       "end": 129,
       "hash": "2cb417a12333bf96",
       "reason": "run through the built program by cmd/main/history_wbtest.mbt, only a confirmed throughput request spends the local budget once, and an interrupted transfer keeps the key and excludes a competing confirmation"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/rex_pin.mbt",
+      "start": 20,
+      "end": 128,
+      "hash": "11a502987488eb4c",
+      "reason": "run through the built program by cmd/main/rex_wbtest.mbt \"Rex refuses broken seals escaping links and changed pins before stopping\", \"Rex verifies the staged copy before publishing and the rollback pin before stopping\", \"Rex bypasses a broken flat copy and migrates only its exact legacy unit\" and \"Rex uses the serving account's systemd user manager on Linux\""
     }
   ],
   "kept_mutants": [
