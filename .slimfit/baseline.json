@@ -277,6 +277,14 @@
       "end": 178,
       "hash": "5a6edee26a78fcf7",
       "reason": "run through the built program by cmd/main/rex_wbtest.mbt \"Rex protects live work and binds a forced restart to one reviewed instance\", \"Rex rolls back a failed upgrade and leaves a socket winner untouched\", \"Rex adopts only a matching desktop agent and keeps its original plist\", \"Rex uses the serving account's systemd user manager on Linux\", \"Rex bypasses a broken flat copy and migrates only its exact legacy unit\" and \"Rex verifies the staged copy before publishing and the rollback pin before stopping\", which spawn main.exe against the Rex stand-in and assert pin paths, macOS/Linux and legacy units, rex version probes, desktop plist adoption, stop/accept verification, snapshot backup and rollback"
+    },
+    {
+      "suite": "moonbit",
+      "file": "network/local.mbt",
+      "start": 37,
+      "end": 140,
+      "hash": "edddab07f97a11a4",
+      "reason": "run through the built program by cmd/main/network_wbtest.mbt \"local status projects metadata and counters without disclosing identities or inferring payload\", \"system UDP combines only verified listeners from successful backend probes\", \"diagnose stays unknown without tools or API access and opens no store\" and \"a stalled daemon times out without losing independent readings\", which spawn main.exe against the local-tools stand-in and assert lsof UDP listener parsing and validation, UPnP port mapping parsing and IGD 713 completion, socket port extraction and rex_status PID/state decoding"
     }
   ],
   "kept_mutants": [
