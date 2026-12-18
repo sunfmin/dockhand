@@ -269,6 +269,14 @@
       "end": 184,
       "hash": "50f35c43b6e03a37",
       "reason": "run through the built program by cmd/main/relay_host_wbtest.mbt \"Lighthouse capacity isolates optokens and preserves unknown readings\", \"firewall adds only a reviewed live UDP port and reconciles a lost answer\", \"migration and retirement preserve system Rex and DERP listener intent\" and \"interrupted firewall confirmation leaves concurrent reviewers one rule\", which spawn main.exe against the lighthouse stand-in and assert optokens isolation, private tccli HOME, capacity/traffic unknown readings, firewall dry-run, drift, unverified, verified, conflict, manual fallback and post-kill rule reconciliation"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/rex_manager.mbt",
+      "start": 4,
+      "end": 178,
+      "hash": "5a6edee26a78fcf7",
+      "reason": "run through the built program by cmd/main/rex_wbtest.mbt \"Rex protects live work and binds a forced restart to one reviewed instance\", \"Rex rolls back a failed upgrade and leaves a socket winner untouched\", \"Rex adopts only a matching desktop agent and keeps its original plist\", \"Rex uses the serving account's systemd user manager on Linux\", \"Rex bypasses a broken flat copy and migrates only its exact legacy unit\" and \"Rex verifies the staged copy before publishing and the rollback pin before stopping\", which spawn main.exe against the Rex stand-in and assert pin paths, macOS/Linux and legacy units, rex version probes, desktop plist adoption, stop/accept verification, snapshot backup and rollback"
     }
   ],
   "kept_mutants": [
