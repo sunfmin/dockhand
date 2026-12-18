@@ -261,6 +261,14 @@
       "end": 314,
       "hash": "d1be55f428632cac",
       "reason": "run through the built program by cmd/main/network_wbtest.mbt \"diagnose stays unknown without tools or API access and opens no store\", \"local status projects metadata and counters without disclosing identities or inferring payload\", \"a stalled daemon times out without losing independent readings\" and \"a probe drains both full pipes before its deadline\", which spawn main.exe against the local-tools stand-in and assert host projection, conntrack connections/translated_ports/bytes, peer status, counters, forwarding, timeouts and denied tool handling"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/lighthouse.mbt",
+      "start": 9,
+      "end": 184,
+      "hash": "50f35c43b6e03a37",
+      "reason": "run through the built program by cmd/main/relay_host_wbtest.mbt \"Lighthouse capacity isolates optokens and preserves unknown readings\", \"firewall adds only a reviewed live UDP port and reconciles a lost answer\", \"migration and retirement preserve system Rex and DERP listener intent\" and \"interrupted firewall confirmation leaves concurrent reviewers one rule\", which spawn main.exe against the lighthouse stand-in and assert optokens isolation, private tccli HOME, capacity/traffic unknown readings, firewall dry-run, drift, unverified, verified, conflict, manual fallback and post-kill rule reconciliation"
     }
   ],
   "kept_mutants": [
