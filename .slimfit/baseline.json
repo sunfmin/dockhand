@@ -333,6 +333,14 @@
       "end": 128,
       "hash": "11a502987488eb4c",
       "reason": "run through the built program by cmd/main/rex_wbtest.mbt \"Rex refuses broken seals escaping links and changed pins before stopping\", \"Rex verifies the staged copy before publishing and the rollback pin before stopping\", \"Rex bypasses a broken flat copy and migrates only its exact legacy unit\" and \"Rex uses the serving account's systemd user manager on Linux\""
+    },
+    {
+      "suite": "moonbit",
+      "file": "core/resources.mbt",
+      "start": 111,
+      "end": 219,
+      "hash": "6f6242b7799e6fca",
+      "reason": "run through the built program by cmd/main/report_wbtest.mbt \"report projects Mac samples and Rex activity without raw process or network fields\" and \"Linux report preserves network and recovery when an account read or process probe fails\", checking hostvitals projections, native fallbacks and resource units"
     }
   ],
   "kept_mutants": [
