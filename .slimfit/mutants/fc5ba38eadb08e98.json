@@ -1,0 +1,7 @@
+{
+  "tree": "3788f82e740da582f58b8d6e05e7513707b302af+d1fba762150c532c",
+  "picker": "grok:01a28ac0-914f-77f1-a9dd-9f35b8d62c0d:grok-4.7-build",
+  "author": "codex:4539d96e-f341-5170-a71a-ee0894821a07:default",
+  "none": "The only mutant flips command-name equality in command_named, which --help and named-command help already render through parse, so a non-match returns the wrong page or a refusal.",
+  "added_lines": 19
+}
