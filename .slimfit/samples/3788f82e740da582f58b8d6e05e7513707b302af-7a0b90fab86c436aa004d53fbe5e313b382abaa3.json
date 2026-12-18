@@ -1,0 +1,14 @@
+{
+  "tip": "3788f82e740da582f58b8d6e05e7513707b302af",
+  "from": "7a0b90fab86c436aa004d53fbe5e313b382abaa3",
+  "pool": 1,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "help/parse.mbt:166:62: replace == with != in Help::command_named [m-a0333c12c93fdc62]",
+        "outcome": "killed",
+        "at": "166:62"
+      }
+    ]
+  }
+}
