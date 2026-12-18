@@ -253,6 +253,14 @@
       "end": 293,
       "hash": "43a49d70de526992",
       "reason": "run through the built program by cmd/main/mac_wbtest.mbt \"Hexnode bootstrap resumes without taking over remote access\", \"Mac acceptance requires live screen grants and the current daemon requirement\" and \"a slow program leaves the Mac check complete\", which spawn main.exe against the mac stand-in and assert bootstrap, profile generation and refusal, dry-run and confirmed apply, stale plan refusal, idempotent apply, and live mac check steps (admin, system, mdm, full_disk, recording, control, agent, rex)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "network/local.mbt",
+      "start": 158,
+      "end": 314,
+      "hash": "d1be55f428632cac",
+      "reason": "run through the built program by cmd/main/network_wbtest.mbt \"diagnose stays unknown without tools or API access and opens no store\", \"local status projects metadata and counters without disclosing identities or inferring payload\", \"a stalled daemon times out without losing independent readings\" and \"a probe drains both full pipes before its deadline\", which spawn main.exe against the local-tools stand-in and assert host projection, conntrack connections/translated_ports/bytes, peer status, counters, forwarding, timeouts and denied tool handling"
     }
   ],
   "kept_mutants": [
