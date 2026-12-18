@@ -155,6 +155,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "run handles capacity, claims and lease renewal for the scheduler and preflight. Job::step hides cancellation and checkpoint recovery from preflight. jobs/review.mbt keeps enqueue in the intent transaction required by ADR 0003. White-box tests use claim and beat to simulate lost leases, while CLI tests verify recovery after killing a runner. All four upgrades changed only the tide-cli header."
+    },
+    {
+      "suite": "moonbit",
+      "file": "operators/operators.mbt",
+      "prod_lines": 313,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "issue, verify and revoke keep token hashing and credential changes together. irreversible checks the actor, request, expiry and current plan before consuming it in the same transaction as the action. Dockhand supplies grant policy through reviewed. Splitting confirmation would expose transaction ordering to callers. operators_test checks revocation, audit immutability and single use. Three of five commits changed only the tide-cli header."
     }
   ],
   "kept_spans": [
