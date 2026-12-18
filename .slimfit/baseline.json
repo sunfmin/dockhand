@@ -139,6 +139,14 @@
       "commits_90d": 8,
       "commits_total": 8,
       "reason": "Already deep: exports package_files (shared SHA-256 and safe tar-unpack helpers reused by holder.mbt) and Reservation::dev_run / dev_script, hiding the entire UID-switched Python installation boundary (proxy verification, authenticated curl downloads, cache validation, version probing, mihomo receipt verification and flocked symlink activation) behind one typed seam called by dev.mbt and migrate.mbt. Splitting the embedded script would fragment an atomic flock and privilege boundary; its 8 commits are feature additions (mihomo, proxy downloads, personal pins, recovery) tested through cmd/main/dev_wbtest.mbt, cmd/main/migrate_wbtest.mbt and service/proxy_wbtest.mbt."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/help.mbt",
+      "prod_lines": 580,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "One command manual drives argument parsing, help pages and the paths Dockhand filters for serving. Help keeps Markdown layout, link checks and verb expansion together. Dockhand can exclude internal runners without duplicating the command list. help_test checks faults and rendered text through the public interface, and cmd/main checks the served paths. Three of five commits changed only the tide-cli header."
     }
   ],
   "kept_spans": [
