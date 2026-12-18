@@ -317,6 +317,14 @@
       "end": 156,
       "hash": "2577d99a1e11f062",
       "reason": "run through the built program by cmd/main/history_wbtest.mbt, patrol samples current minutes and probe windows once across boots and thirty days"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/throughput.mbt",
+      "start": 13,
+      "end": 129,
+      "hash": "2cb417a12333bf96",
+      "reason": "run through the built program by cmd/main/history_wbtest.mbt, only a confirmed throughput request spends the local budget once, and an interrupted transfer keeps the key and excludes a competing confirmation"
     }
   ],
   "kept_mutants": [
