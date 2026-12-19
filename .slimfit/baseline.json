@@ -163,6 +163,30 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "issue, verify and revoke keep token hashing and credential changes together. irreversible checks the actor, request, expiry and current plan before consuming it in the same transaction as the action. Dockhand supplies grant policy through reviewed. Splitting confirmation would expose transaction ordering to callers. operators_test checks revocation, audit immutability and single use. Three of five commits changed only the tide-cli header."
+    },
+    {
+      "suite": "moonbit",
+      "file": "db/db.mbt",
+      "prod_lines": 285,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "Already deep: open, Store::read, Store::write, Tx::change, Store::changes and Store::dump hide WAL setup, busy timeouts, version-checked transactional migrations, change-log pruning, dry-run rollbacks and whole-store JSON export behind one Store/Tx interface, while pure cursor and change rules live in store/. db_test tests strictly through @store.Contract and the public interface. Five of its six commits in 90 days were tide-cli skeleton upgrades."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/manager.mbt",
+      "prod_lines": 242,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "Already deep: package-private Manager, manager(), command(), atomic_file(), build_of() and Manager::ctl/state/stage/compatible/unload/install_unit/apply hide the macOS launchd and Linux systemd user-manager boundary (path validation, credential-stripped bounded commands, atomic full-sync writes, pinned binary staging, rollback compatibility checks and convergent activation) behind one seam reused across lifecycle, rex, mac, mapping, gateway, relay_linux and report_store. Its six commits in 90 days were distinct feature additions (scheduler, rollback checks, Mac setup, Rex takeover and signed Rex bundles), and cmd/main/service_wbtest.mbt and rex_wbtest.mbt test strictly through the CLI interface."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/rex_observe.mbt",
+      "prod_lines": 253,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Already deep: Manager::observe_rex, Manager::rex_logs and rex_probe/rex_read hide the entire Rex host-observation boundary (5s decision reads with failing-step names, macOS launchctl / Linux systemd owner discovery, lsof Unix socket verification, SHA-256 endpoint and DNS hashing, session/client/process inspection with post-read consistency recheck and bounded log-level projection) behind one @core.RexView seam reused by rex.mbt, rex_manager.mbt, resources.mbt and gateway.mbt. Pure Rex parsing and safety predicates stay in core/rex.mbt; its five commits in 90 days were distinct feature and hardening steps, and cmd/main/rex_wbtest.mbt and report_wbtest.mbt test strictly through the CLI interface."
     }
   ],
   "kept_spans": [
@@ -373,6 +397,38 @@
       "end": 109,
       "hash": "b0cc593733e9a060",
       "reason": "run through the built program by cmd/main/migrate_wbtest.mbt \"a corrupt or conflicting move is refused and an interrupted import resumes without overwrites\", which exports and imports a home and checks truncated ciphertext, a wrong checksum and the restored file contents"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/backup.mbt",
+      "start": 33,
+      "end": 147,
+      "hash": "767147eb8e8b12ae",
+      "reason": "run through the built program by cmd/main/backup_wbtest.mbt \"backup carries only portable intent and verifies without a live store\", \"restore binds self and archive, retains an encrypted rollback and advances local revisions\", \"damaged and incompatible restores fail before touching the destination\", \"restore migrates a schema two backup and retries after interruption\", \"wrong and unavailable backup keys reveal no provider data and leave no store\", \"concurrent enrollment and backup preserve one revision and cursor\" and \"cross machine restore requires current self and preserves destination grants\""
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/incidents.mbt",
+      "start": 3,
+      "end": 116,
+      "hash": "4d16c298e1567a25",
+      "reason": "run through the built program by cmd/main/service_wbtest.mbt \"incidents starts at a resumable snapshot\" and \"concurrent boots isolate a third failure and reverify only an approved recovery\", and cmd/main/main_wbtest.mbt \"all served commands authenticate and enforce roles on decoded requests\", which spawn main.exe and assert incident listing, single-incident inspect, unknown-incident usage refusal, and reviewed dry-run and confirmed recovery scheduling"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/input.mbt",
+      "start": 7,
+      "end": 107,
+      "hash": "4b361d854236efb2",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt \"versioned files stdin and HTTP reject malformed or unknown inputs before writes\", \"clients refuse external endpoints before optokens and authenticate loopback\" and \"all served commands authenticate and enforce roles on decoded requests\", and cmd/main/backup_wbtest.mbt \"damaged and incompatible restores fail before touching the destination\", \"restore migrates a schema two backup and retries after interruption\" and \"wrong and unavailable backup keys reveal no provider data and leave no store\", which spawn main.exe and assert bounded file/stdin JSON reads, duplicate-key and size-limit refusals, optokens profile reads and bearer token validation"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/network.mbt",
+      "start": 129,
+      "end": 218,
+      "hash": "8fd89a2e73919080",
+      "reason": "run through the built program by cmd/main/network_wbtest.mbt \"diagnose stays unknown without tools or API access and opens no store\", \"local status projects metadata and counters without disclosing identities or inferring payload\", \"system UDP combines only verified listeners from successful backend probes\", \"a stalled daemon times out without losing independent readings\" and \"a probe drains both full pipes before its deadline\", which spawn main.exe against the local-tools stand-in and assert tailscale_status, rex_status, parallel tailscaled/IPNExtension system_udp probing and collect_host observation across Linux/macOS sysctl, upnpc, conntrack and lsof"
     }
   ],
   "kept_mutants": [
