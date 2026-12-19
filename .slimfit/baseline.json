@@ -381,6 +381,14 @@
       "end": 147,
       "hash": "767147eb8e8b12ae",
       "reason": "run through the built program by cmd/main/backup_wbtest.mbt \"backup carries only portable intent and verifies without a live store\", \"restore binds self and archive, retains an encrypted rollback and advances local revisions\", \"damaged and incompatible restores fail before touching the destination\", \"restore migrates a schema two backup and retries after interruption\", \"wrong and unavailable backup keys reveal no provider data and leave no store\", \"concurrent enrollment and backup preserve one revision and cursor\" and \"cross machine restore requires current self and preserves destination grants\""
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/incidents.mbt",
+      "start": 3,
+      "end": 116,
+      "hash": "4d16c298e1567a25",
+      "reason": "run through the built program by cmd/main/service_wbtest.mbt \"incidents starts at a resumable snapshot\" and \"concurrent boots isolate a third failure and reverify only an approved recovery\", and cmd/main/main_wbtest.mbt \"all served commands authenticate and enforce roles on decoded requests\", which spawn main.exe and assert incident listing, single-incident inspect, unknown-incident usage refusal, and reviewed dry-run and confirmed recovery scheduling"
     }
   ],
   "kept_mutants": [
