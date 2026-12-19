@@ -397,6 +397,14 @@
       "end": 107,
       "hash": "4b361d854236efb2",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt \"versioned files stdin and HTTP reject malformed or unknown inputs before writes\", \"clients refuse external endpoints before optokens and authenticate loopback\" and \"all served commands authenticate and enforce roles on decoded requests\", and cmd/main/backup_wbtest.mbt \"damaged and incompatible restores fail before touching the destination\", \"restore migrates a schema two backup and retries after interruption\" and \"wrong and unavailable backup keys reveal no provider data and leave no store\", which spawn main.exe and assert bounded file/stdin JSON reads, duplicate-key and size-limit refusals, optokens profile reads and bearer token validation"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/network.mbt",
+      "start": 129,
+      "end": 218,
+      "hash": "8fd89a2e73919080",
+      "reason": "run through the built program by cmd/main/network_wbtest.mbt \"diagnose stays unknown without tools or API access and opens no store\", \"local status projects metadata and counters without disclosing identities or inferring payload\", \"system UDP combines only verified listeners from successful backend probes\", \"a stalled daemon times out without losing independent readings\" and \"a probe drains both full pipes before its deadline\", which spawn main.exe against the local-tools stand-in and assert tailscale_status, rex_status, parallel tailscaled/IPNExtension system_udp probing and collect_host observation across Linux/macOS sysctl, upnpc, conntrack and lsof"
     }
   ],
   "kept_mutants": [
