@@ -1,4 +1,4 @@
-// tide-cli skeleton 37, 4cd81a7cb3b15f9a: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+// tide-cli skeleton 38, 3178aa91534b583c: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 
 ///|
 /// A store with the tables of jobs, in a directory of its own, which `body`
@@ -166,5 +166,82 @@ async test "at most the configured number of jobs run at once; the rest stay que
     // Half the cores, at least one, when the config holds 0.
     limit(store, 0)
     assert_true(capacity(store) >= 1)
+  })
+}
+
+///|
+/// Waits, 20 ms at a time and 5 s at most, until `ready` holds, failing
+/// naming `what` if it never does.
+async fn until(what : String, ready : async () -> Bool) -> Unit {
+  for tries = 0; tries < 250; tries = tries + 1 {
+    if ready() {
+      return
+    }
+    @async.sleep(20)
+  }
+  fail("never: \{what}")
+}
+
+///|
+/// Whether the process `pid` is there to signal.
+async fn alive(pid : String) -> Bool {
+  @process.run("kill", ["-0", pid], stderr=Discard, accepted_exit_code=_ => true).exit_code ==
+  0
+}
+
+///|
+async test "a runner spawned by a caller that kills its own process group outlives it, in a session of its own, until canceled" {
+  @scratch.with_dir("jobs", async fn(root) {
+    // A runner that writes its pid, then runs until it is canceled.
+    let (pid_file, canceled) = ("\{root}/pid", "\{root}/canceled")
+    let (program, argv) = spawning("/bin/sh", [
+      "-c", "echo $$ > \"$1\"; until [ -e \"$2\" ]; do sleep 0.02; done", "runner",
+      pid_file, canceled,
+    ])
+    // An agent's tool command: the caller in a process group of its own,
+    // killed whole once it returns.
+    @process.run(
+      "perl",
+      ["-e", "setpgrp(0, 0); system(@ARGV); kill 'KILL', -$$", program, ..argv],
+      stdin=Empty,
+      stdout=Discard,
+      stderr=Discard,
+      accepted_exit_code=_ => true,
+    )
+    |> ignore
+    until("the runner wrote its pid", async fn() {
+      @fs.exists(pid_file) && @fs.read_text(pid_file).trim() != ""
+    })
+    let pid = @fs.read_text(pid_file).trim().to_owned()
+    // Its runner leads a session of its own, with no terminal: the group's
+    // kill missed it, and no terminal's hangup reaches it.
+    let ps = @process.run(
+      "ps",
+      ["-o", "pgid=,tty=", "-p", pid],
+      stdout=Collect,
+      accepted_exit_code=_ => true,
+    )
+    let fields = ps
+      .stdout_text()
+      .trim()
+      .split(" ")
+      .filter(f => f != "")
+      .to_array()
+    assert_true(
+      fields is [group, "?" | "??"] && group == pid,
+      msg="runner \{pid}: \{ps.stdout_text()}",
+    )
+    // Canceled, it ends.
+    @fs.write_text(canceled, "")
+    until("runner \{pid} gone", async fn() { !alive(pid) })
+  })
+}
+
+///|
+async test "spawn returns once its runner is started, and the runner runs" {
+  @scratch.with_dir("jobs", async fn(root) {
+    let ran = "\{root}/ran"
+    spawn("/bin/sh", ["-c", "touch \"$1\"", "runner", ran])
+    until("the runner ran", async fn() { @fs.exists(ran) })
   })
 }

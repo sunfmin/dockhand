@@ -1,4 +1,4 @@
-// tide-cli skeleton 37, c87609c97db015c4: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+// tide-cli skeleton 38, fccc6fdc970bea1a: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 
 ///|
 /// Why a job command refused, or why a job's run stopped: each is a refusal
@@ -498,14 +498,36 @@ pub async fn run(
 ///|
 /// Spawns `exe` with `args` detached, as a job's runner: it outlives this
 /// process, reads nothing and writes nowhere, and no one waits for it.
+/// It leads a session of its own (setsid(2)), with no controlling terminal,
+/// before this returns: a caller whose process group is killed as it ends,
+/// or whose terminal hangs up, as an agent's tool command is, ends it not.
 pub async fn spawn(exe : String, args : Array[String]) -> Unit {
-  @process.run(
-    "/bin/sh",
-    ["-c", "\"$0\" \"$@\" </dev/null >/dev/null 2>&1 &", exe, ..args],
-    stdin=Empty,
-    stdout=Discard,
-    stderr=Discard,
-    accepted_exit_code=_ => true,
-  )
+  let (program, argv) = spawning(exe, args)
+  @process.run(program, argv, stdin=Empty, stdout=Discard, stderr=Discard, accepted_exit_code=_ => {
+    true
+  })
   |> ignore
 }
+
+///|
+/// The program `spawn` runs, and its arguments, to start `exe` with `args`:
+/// perl, which macOS and Linux have, for setsid(2). The runner is forked,
+/// makes its session, points its stdio at /dev/null and `exec`s `exe`; the
+/// parent returns once the pipe closes on that exec (perl marks it
+/// close-on-exec), so the runner is in its session before the caller can end.
+fn spawning(exe : String, args : Array[String]) -> (String, Array[String]) {
+  ("perl", ["-MPOSIX", "-e", detach, exe, ..args])
+}
+
+///|
+let detach : String =
+  #|pipe(my $r, my $w) or exit 1;
+  #|my $pid = fork() // exit 1;
+  #|if ($pid) { close $w; sysread($r, my $b, 1); exit 0 }
+  #|close $r;
+  #|POSIX::setsid();
+  #|open STDIN, '<', '/dev/null';
+  #|open STDOUT, '>', '/dev/null';
+  #|open STDERR, '>', '/dev/null';
+  #|exec @ARGV;
+  #|exit 127;
