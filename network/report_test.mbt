@@ -94,3 +94,83 @@ test "only timed out sends count as loss and a submillisecond reply still counts
     assert_eq(@network.transfer("net/n", Ok(text)).state, "invalid")
   }
 }
+
+///|
+test "patrol snapshots host and peer states and restricts destinations to overlay IPs" {
+  let status =
+    #|{"BackendState":"Running","CurrentTailnet":{"StableID":"net"},
+    #|"Self":{"ID":"self","Online":true,"TailscaleIPs":["100.64.0.1"]},
+    #|"Peer":{
+    #|"k1":{"ID":"v4","Online":true,"TailscaleIPs":["-c","192.168.1.1","100.63.0.1","100.128.0.1","100.064.0.2","100.64.256.1","100.64.0.x","100.64.0.2","100.64.0.9"]},
+    #|"k2":{"ID":"v6","Online":true,"TailscaleIPs":["fd7a:115c:a1e0:BAD","fd7a:115c:a1e0:0000:0000:0000:0000:0000:1","fd7a:115c:a1e0::2"]},
+    #|"k3":{"ID":"bad","Online":true,"TailscaleIPs":["10.0.0.1"]},
+    #|"k4":{"ID":"off","Online":false,"TailscaleIPs":["100.64.0.4"]},
+    #|"k5":{"ID":"unk","TailscaleIPs":["100.64.0.5"]}}}
+  let view = @discovery.status(
+    source="a",
+    at_ms=1L,
+    exit_code=0,
+    stdout=status,
+    stderr="",
+  )
+  assert_eq(@network.destinations(view), {
+    "net/v4": "100.64.0.2",
+    "net/v6": "fd7a:115c:a1e0::2",
+  })
+  fn host(mappings : Json?, forwarding : Bool?) -> @network.Host raise {
+    let fields : Map[String, Json] = {
+      "side": "a",
+      "start_ms": 1,
+      "end_ms": 2,
+      "tailscale": "running",
+      "peer": "online",
+      "advertised": [4100],
+      "system_udp": [4100],
+      "rex": "running",
+      "rex_udp": [4200],
+    }
+    if mappings is Some(value) {
+      fields["mappings"] = value
+    }
+    if forwarding is Some(value) {
+      fields["forwarding"] = Json::boolean(value)
+    }
+    @json.from_json(Json::object(fields))
+  }
+  let mapped = @network.snapshot(
+    host(
+      Some([
+        { "external": 6100, "internal": 4100 },
+        { "external": 6200, "internal": 4200 },
+      ]),
+      Some(true),
+    ),
+    view,
+  )
+  let summary = mapped.map(m => (m.node, m.metric, m.state))
+  assert_eq(summary[:4].to_owned(), [
+    ("local", "tailscale", "running"),
+    ("local", "rex", "running"),
+    ("local", "mapping", "mapped"),
+    ("local", "forwarding", "enabled"),
+  ])
+  assert_eq(@json.parse(mapped[2].detail), {
+    "mappings": [
+      { "external": 6100, "internal": 4100 },
+      { "external": 6200, "internal": 4200 },
+    ],
+    "system_udp": [4100],
+    "rex_udp": [4200],
+    "advertised": [4100],
+  })
+  assert_true(summary.contains(("net/self", "presence", "online")))
+  assert_true(summary.contains(("net/off", "presence", "offline")))
+  assert_true(summary.contains(("net/unk", "presence", "unknown")))
+  let missing = @network.snapshot(
+    host(Some([{ "external": 6100, "internal": 4100 }]), Some(false)),
+    view,
+  )
+  assert_eq((missing[2].state, missing[3].state), ("missing", "disabled"))
+  let unknown = @network.snapshot(host(None, None), view)
+  assert_eq((unknown[2].state, unknown[3].state), ("unknown", "unknown"))
+}
