@@ -373,6 +373,14 @@
       "end": 109,
       "hash": "b0cc593733e9a060",
       "reason": "run through the built program by cmd/main/migrate_wbtest.mbt \"a corrupt or conflicting move is refused and an interrupted import resumes without overwrites\", which exports and imports a home and checks truncated ciphertext, a wrong checksum and the restored file contents"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/backup.mbt",
+      "start": 33,
+      "end": 147,
+      "hash": "767147eb8e8b12ae",
+      "reason": "run through the built program by cmd/main/backup_wbtest.mbt \"backup carries only portable intent and verifies without a live store\", \"restore binds self and archive, retains an encrypted rollback and advances local revisions\", \"damaged and incompatible restores fail before touching the destination\", \"restore migrates a schema two backup and retries after interruption\", \"wrong and unavailable backup keys reveal no provider data and leave no store\", \"concurrent enrollment and backup preserve one revision and cursor\" and \"cross machine restore requires current self and preserves destination grants\""
     }
   ],
   "kept_mutants": [
