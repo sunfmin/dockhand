@@ -171,6 +171,14 @@
       "commits_90d": 6,
       "commits_total": 6,
       "reason": "Already deep: open, Store::read, Store::write, Tx::change, Store::changes and Store::dump hide WAL setup, busy timeouts, version-checked transactional migrations, change-log pruning, dry-run rollbacks and whole-store JSON export behind one Store/Tx interface, while pure cursor and change rules live in store/. db_test tests strictly through @store.Contract and the public interface. Five of its six commits in 90 days were tide-cli skeleton upgrades."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/manager.mbt",
+      "prod_lines": 242,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "Already deep: package-private Manager, manager(), command(), atomic_file(), build_of() and Manager::ctl/state/stage/compatible/unload/install_unit/apply hide the macOS launchd and Linux systemd user-manager boundary (path validation, credential-stripped bounded commands, atomic full-sync writes, pinned binary staging, rollback compatibility checks and convergent activation) behind one seam reused across lifecycle, rex, mac, mapping, gateway, relay_linux and report_store. Its six commits in 90 days were distinct feature additions (scheduler, rollback checks, Mac setup, Rex takeover and signed Rex bundles), and cmd/main/service_wbtest.mbt and rex_wbtest.mbt test strictly through the CLI interface."
     }
   ],
   "kept_spans": [
