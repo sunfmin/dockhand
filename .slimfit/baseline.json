@@ -163,6 +163,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "issue, verify and revoke keep token hashing and credential changes together. irreversible checks the actor, request, expiry and current plan before consuming it in the same transaction as the action. Dockhand supplies grant policy through reviewed. Splitting confirmation would expose transaction ordering to callers. operators_test checks revocation, audit immutability and single use. Three of five commits changed only the tide-cli header."
+    },
+    {
+      "suite": "moonbit",
+      "file": "db/db.mbt",
+      "prod_lines": 285,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "Already deep: open, Store::read, Store::write, Tx::change, Store::changes and Store::dump hide WAL setup, busy timeouts, version-checked transactional migrations, change-log pruning, dry-run rollbacks and whole-store JSON export behind one Store/Tx interface, while pure cursor and change rules live in store/. db_test tests strictly through @store.Contract and the public interface. Five of its six commits in 90 days were tide-cli skeleton upgrades."
     }
   ],
   "kept_spans": [
