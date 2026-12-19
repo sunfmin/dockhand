@@ -179,6 +179,14 @@
       "commits_90d": 6,
       "commits_total": 6,
       "reason": "Already deep: package-private Manager, manager(), command(), atomic_file(), build_of() and Manager::ctl/state/stage/compatible/unload/install_unit/apply hide the macOS launchd and Linux systemd user-manager boundary (path validation, credential-stripped bounded commands, atomic full-sync writes, pinned binary staging, rollback compatibility checks and convergent activation) behind one seam reused across lifecycle, rex, mac, mapping, gateway, relay_linux and report_store. Its six commits in 90 days were distinct feature additions (scheduler, rollback checks, Mac setup, Rex takeover and signed Rex bundles), and cmd/main/service_wbtest.mbt and rex_wbtest.mbt test strictly through the CLI interface."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/rex_observe.mbt",
+      "prod_lines": 253,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Already deep: Manager::observe_rex, Manager::rex_logs and rex_probe/rex_read hide the entire Rex host-observation boundary (5s decision reads with failing-step names, macOS launchctl / Linux systemd owner discovery, lsof Unix socket verification, SHA-256 endpoint and DNS hashing, session/client/process inspection with post-read consistency recheck and bounded log-level projection) behind one @core.RexView seam reused by rex.mbt, rex_manager.mbt, resources.mbt and gateway.mbt. Pure Rex parsing and safety predicates stay in core/rex.mbt; its five commits in 90 days were distinct feature and hardening steps, and cmd/main/rex_wbtest.mbt and report_wbtest.mbt test strictly through the CLI interface."
     }
   ],
   "kept_spans": [
