@@ -389,6 +389,14 @@
       "end": 116,
       "hash": "4d16c298e1567a25",
       "reason": "run through the built program by cmd/main/service_wbtest.mbt \"incidents starts at a resumable snapshot\" and \"concurrent boots isolate a third failure and reverify only an approved recovery\", and cmd/main/main_wbtest.mbt \"all served commands authenticate and enforce roles on decoded requests\", which spawn main.exe and assert incident listing, single-incident inspect, unknown-incident usage refusal, and reviewed dry-run and confirmed recovery scheduling"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/input.mbt",
+      "start": 7,
+      "end": 107,
+      "hash": "4b361d854236efb2",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt \"versioned files stdin and HTTP reject malformed or unknown inputs before writes\", \"clients refuse external endpoints before optokens and authenticate loopback\" and \"all served commands authenticate and enforce roles on decoded requests\", and cmd/main/backup_wbtest.mbt \"damaged and incompatible restores fail before touching the destination\", \"restore migrates a schema two backup and retries after interruption\" and \"wrong and unavailable backup keys reveal no provider data and leave no store\", which spawn main.exe and assert bounded file/stdin JSON reads, duplicate-key and size-limit refusals, optokens profile reads and bearer token validation"
     }
   ],
   "kept_mutants": [
