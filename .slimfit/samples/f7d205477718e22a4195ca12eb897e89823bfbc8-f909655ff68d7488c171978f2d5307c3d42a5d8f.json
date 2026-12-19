@@ -1,0 +1,14 @@
+{
+  "tip": "f7d205477718e22a4195ca12eb897e89823bfbc8",
+  "from": "f909655ff68d7488c171978f2d5307c3d42a5d8f",
+  "pool": 1,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "jobs/jobs.mbt:507:5: replace true with false in spawn [m-ec650c0fe50f8dce]",
+        "outcome": "killed",
+        "at": "507:5"
+      }
+    ]
+  }
+}
