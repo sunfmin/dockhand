@@ -501,6 +501,14 @@
       "end": 96,
       "hash": "23f43eeb4df40ec1",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt \"all served commands authenticate and enforce roles on decoded requests\", cmd/main/backup_wbtest.mbt \"backup carries only portable intent and verifies without a live store\" and \"restore binds self and archive, retains an encrypted rollback and advances local revisions\", and cmd/main/legacy_wbtest.mbt \"legacy inventory never approves retirement or initializes a store\" (import refused without a store), which assert refusals, archive handling and that no store is opened early"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/relay_derp.mbt",
+      "start": 5,
+      "end": 125,
+      "hash": "530bbd252a87cdf0",
+      "reason": "run through the built program by tests/relay-linux in the disposable VM, against real systemd, derper, ss and openssl: setup refuses a wrong certificate pin, deploys DERP once, observes tls_and_stun and exchanges payloads between two TLS clients; after_boot checks it again after a reboot, then that uninstall leaves no unit or key directory"
     }
   ],
   "kept_mutants": [
