@@ -493,6 +493,14 @@
       "end": 56,
       "hash": "6e1c6fc15343de18",
       "reason": "run through the built program by cmd/main/legacy_wbtest.mbt \"legacy inventory never approves retirement or initializes a store\" (renewers found, null intent, no store written) and \"legacy reads the serving account with owner authority\" (relay units, unread renewers and lease intent from a store)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 47,
+      "end": 96,
+      "hash": "23f43eeb4df40ec1",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt \"all served commands authenticate and enforce roles on decoded requests\", cmd/main/backup_wbtest.mbt \"backup carries only portable intent and verifies without a live store\" and \"restore binds self and archive, retains an encrypted rollback and advances local revisions\", and cmd/main/legacy_wbtest.mbt \"legacy inventory never approves retirement or initializes a store\" (import refused without a store), which assert refusals, archive handling and that no store is opened early"
     }
   ],
   "kept_mutants": [
