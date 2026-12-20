@@ -219,6 +219,14 @@
       "commits_90d": 7,
       "commits_total": 7,
       "reason": "Already deep enough and tide-cli skeleton-managed: package-private helpers (nest, links, sentence, item, joined, heading, lines) hold the Markdown rules help.mbt, parse.mbt and request.mbt share: fences, heading levels, index sentences and list indentation. Nothing is exported, and folding them into help.mbt would only grow it. Tested through the help package interface; every commit that changed it was a skeleton write or upgrade, and an edit here would take the file off tide-cli upgrade."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/proxy_boundary.mbt",
+      "prod_lines": 161,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Already deep: one package-private constant, the Python prelude that proxy_script, the proxy launch script and dev_script share. It holds the account identity check, private path checks, launchd job and port ownership, and proxy credential probes once, so the proxy and the installer (download_proxy) cannot disagree on who owns the listener. Splitting it would duplicate those security checks across embedded programs. service/proxy_wbtest.mbt runs both composed scripts in tests/proxy-lab; its commits were proxy features and hardening behind the same constant."
     }
   ],
   "kept_spans": [
