@@ -485,6 +485,14 @@
       "end": 71,
       "hash": "9cbe1d6840fc3469",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt \"cancel a queued check once and refuse its wait\" (stale plans, dry run, no second change), \"a killed runner resumes after its last checkpoint\" (lost to queued, resume dry run) and \"interruption between enqueue and commit rolls back intent and cursor\", and cmd/main/service_wbtest.mbt \"a process killed during a transient outage resumes its leased check after reboot\" (simulated clock, due work)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/legacy.mbt",
+      "start": 5,
+      "end": 56,
+      "hash": "6e1c6fc15343de18",
+      "reason": "run through the built program by cmd/main/legacy_wbtest.mbt \"legacy inventory never approves retirement or initializes a store\" (renewers found, null intent, no store written) and \"legacy reads the serving account with owner authority\" (relay units, unread renewers and lease intent from a store)"
     }
   ],
   "kept_mutants": [
