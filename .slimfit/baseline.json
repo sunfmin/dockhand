@@ -211,6 +211,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "Already deep: package-private health, checks, sample, supervise and drain hide the entire local check-scheduling boundary (projected rex/tailscale reason codes, transactional due-work enqueueing, crash-replay event checkpoints, runner-checked failure streak backoff via @core.streak, atomic incident opening/resolution at streak 3 and concurrent UDP lease maintenance) behind one seam reused by service.mbt, lifecycle.mbt, report_store.mbt, gateway.mbt and mac.mbt. Patrol observation, lease maintenance, incident queries and unit lifecycle already live in history.mbt, mapping.mbt, incidents.mbt and lifecycle.mbt; its five commits in 90 days were distinct feature additions (initial scheduler, recovery simplification, network patrols, shared dispatch and UDP lease maintenance), and cmd/main/service_wbtest.mbt, report_wbtest.mbt and mapping_wbtest.mbt test strictly through the CLI interface."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/markdown.mbt",
+      "prod_lines": 128,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "Already deep enough and tide-cli skeleton-managed: package-private helpers (nest, links, sentence, item, joined, heading, lines) hold the Markdown rules help.mbt, parse.mbt and request.mbt share: fences, heading levels, index sentences and list indentation. Nothing is exported, and folding them into help.mbt would only grow it. Tested through the help package interface; every commit that changed it was a skeleton write or upgrade, and an edit here would take the file off tide-cli upgrade."
     }
   ],
   "kept_spans": [
