@@ -211,6 +211,30 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "Already deep: package-private health, checks, sample, supervise and drain hide the entire local check-scheduling boundary (projected rex/tailscale reason codes, transactional due-work enqueueing, crash-replay event checkpoints, runner-checked failure streak backoff via @core.streak, atomic incident opening/resolution at streak 3 and concurrent UDP lease maintenance) behind one seam reused by service.mbt, lifecycle.mbt, report_store.mbt, gateway.mbt and mac.mbt. Patrol observation, lease maintenance, incident queries and unit lifecycle already live in history.mbt, mapping.mbt, incidents.mbt and lifecycle.mbt; its five commits in 90 days were distinct feature additions (initial scheduler, recovery simplification, network patrols, shared dispatch and UDP lease maintenance), and cmd/main/service_wbtest.mbt, report_wbtest.mbt and mapping_wbtest.mbt test strictly through the CLI interface."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/markdown.mbt",
+      "prod_lines": 128,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "Already deep enough and tide-cli skeleton-managed: package-private helpers (nest, links, sentence, item, joined, heading, lines) hold the Markdown rules help.mbt, parse.mbt and request.mbt share: fences, heading levels, index sentences and list indentation. Nothing is exported, and folding them into help.mbt would only grow it. Tested through the help package interface; every commit that changed it was a skeleton write or upgrade, and an edit here would take the file off tide-cli upgrade."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/proxy_boundary.mbt",
+      "prod_lines": 161,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Already deep: one package-private constant, the Python prelude that proxy_script, the proxy launch script and dev_script share. It holds the account identity check, private path checks, launchd job and port ownership, and proxy credential probes once, so the proxy and the installer (download_proxy) cannot disagree on who owns the listener. Splitting it would duplicate those security checks across embedded programs. service/proxy_wbtest.mbt runs both composed scripts in tests/proxy-lab; its commits were proxy features and hardening behind the same constant."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/input.mbt",
+      "prod_lines": 160,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Deep enough: read_request and read_input hide bounded, timed, duplicate-refusing decoding of files and stdin; profile_field and bearer hide secret reads that reveal no diagnostics; endpoint and node_at hide the loopback check and tailscale whois agreement on the pinned peer. Each has few parameters and several callers (CLI, client, server, backup key). Input and peer identity could be two files, but that moves lines within one package and changes no interface. Tested by service/peer_wbtest.mbt and, through the built program, cmd/main/main_wbtest.mbt and backup_wbtest.mbt. Its commits added features behind these functions."
     }
   ],
   "kept_spans": [
@@ -477,6 +501,46 @@
       "end": 72,
       "hash": "5eaf079d695193a4",
       "reason": "run through the built program by cmd/main/mapping_wbtest.mbt \"two schedulers follow managed UDP listeners and verify finite router leases\" (driving tests/mapping-contract against main.exe), \"only reviewed handoff enables lease maintenance\" and \"served mapping handoff binds the credential and revision\", which assert verified managed Rex listener resolution (and unavailable on stolen/unverified unit), tailscaled health lookup, macOS and Linux gateway probe invocation, inspect vs renew/redact gateway hashing, and unavailable fallback on malformed probe replies"
+    },
+    {
+      "suite": "moonbit",
+      "file": "jobs/review.mbt",
+      "start": 5,
+      "end": 71,
+      "hash": "9cbe1d6840fc3469",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt \"cancel a queued check once and refuse its wait\" (stale plans, dry run, no second change), \"a killed runner resumes after its last checkpoint\" (lost to queued, resume dry run) and \"interruption between enqueue and commit rolls back intent and cursor\", and cmd/main/service_wbtest.mbt \"a process killed during a transient outage resumes its leased check after reboot\" (simulated clock, due work)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/legacy.mbt",
+      "start": 5,
+      "end": 56,
+      "hash": "6e1c6fc15343de18",
+      "reason": "run through the built program by cmd/main/legacy_wbtest.mbt \"legacy inventory never approves retirement or initializes a store\" (renewers found, null intent, no store written) and \"legacy reads the serving account with owner authority\" (relay units, unread renewers and lease intent from a store)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 47,
+      "end": 96,
+      "hash": "23f43eeb4df40ec1",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt \"all served commands authenticate and enforce roles on decoded requests\", cmd/main/backup_wbtest.mbt \"backup carries only portable intent and verifies without a live store\" and \"restore binds self and archive, retains an encrypted rollback and advances local revisions\", and cmd/main/legacy_wbtest.mbt \"legacy inventory never approves retirement or initializes a store\" (import refused without a store), which assert refusals, archive handling and that no store is opened early"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/relay_derp.mbt",
+      "start": 5,
+      "end": 125,
+      "hash": "530bbd252a87cdf0",
+      "reason": "run through the built program by tests/relay-linux in the disposable VM, against real systemd, derper, ss and openssl: setup refuses a wrong certificate pin, deploys DERP once, observes tls_and_stun and exchanges payloads between two TLS clients; after_boot checks it again after a reboot, then that uninstall leaves no unit or key directory"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/management.mbt",
+      "start": 19,
+      "end": 55,
+      "hash": "8b68583a5337b438",
+      "reason": "run through the built program by cmd/main/management_wbtest.mbt \"grants restrict host duties and environment and revocation ends a pending plan\" (dev and rex by grant and by active duties), cmd/main/user_wbtest.mbt \"served account changes require the reviewing owner and a current reservation\" (a suspended account gets neither) and cmd/main/migrate_wbtest.mbt \"migration binds a new identity and accepts only a verified login and private Rex before switching\" (nor does one not yet switched)"
     }
   ],
   "kept_mutants": [
