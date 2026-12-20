@@ -58,3 +58,112 @@ test "firewall range, source and snapshot validation fail closed" {
     )
   }
 }
+
+///|
+test "relay site manual and capacity project safe readings and fail closed on bad shapes" {
+  let lh : @core.RelaySite = {
+    provider: "lighthouse",
+    public_ip: "11.0.0.1",
+    peer: "personal",
+    instance: "lhins-test",
+    region: "ap-test",
+  }
+  let vmiss : @core.RelaySite = {
+    ..lh,
+    provider: "vmiss",
+    instance: "",
+    region: "",
+  }
+  let other : @core.RelaySite = { ..vmiss, provider: "manual", }
+  assert_true(
+    lh.manual().contains("Open Lighthouse in ap-test and select lhins-test."),
+  )
+  assert_true(vmiss.manual().contains("app.vmiss.com"))
+  assert_true(
+    other
+    .manual()
+    .contains("Open the provider console and select this instance."),
+  )
+  for site in [lh, vmiss, other] {
+    assert_true(site.manual().contains("Do not renew or change access."))
+  }
+  let info : Json = {
+    "ExpiredTime": "2030-01-01T00:00:00Z",
+    "RenewFlag": "NOTIFY_AND_MANUAL_RENEW",
+    "InternetAccessible": { "InternetMaxBandwidthOut": 30 },
+  }
+  let traffic : Json = {
+    "InstanceTrafficPackageSet": [
+      {
+        "InstanceId": "lhins-test",
+        "TrafficPackageSet": [
+          {
+            "TrafficUsed": 0,
+            "TrafficPackageTotal": 9007199254740991.0,
+            "TrafficPackageRemaining": 100,
+            "TrafficOverflow": 0,
+            "StartTime": "2026-01-01",
+            "EndTime": "2026-02-01",
+          },
+          {
+            "TrafficUsed": -1,
+            "TrafficPackageTotal": 1.5,
+            "TrafficPackageRemaining": 9007199254740992.0,
+            "TrafficOverflow": "0",
+            "StartTime": "",
+            "EndTime": 123,
+          },
+        ],
+      },
+    ],
+  }
+  assert_eq(lh.capacity(info, traffic, "4"), {
+    "relay_host": "capacity",
+    "provider": "lighthouse",
+    "traffic": [
+      {
+        "used_bytes": 0,
+        "total_bytes": 9007199254740991.0,
+        "remaining_bytes": 100,
+        "overflow_bytes": 0,
+        "start": "2026-01-01",
+        "end": "2026-02-01",
+      },
+      {
+        "used_bytes": "unknown",
+        "total_bytes": "unknown",
+        "remaining_bytes": "unknown",
+        "overflow_bytes": "unknown",
+        "start": "unknown",
+        "end": "unknown",
+      },
+    ],
+    "expires": "2030-01-01T00:00:00Z",
+    "renewal": "NOTIFY_AND_MANUAL_RENEW",
+    "bandwidth_mbps": 30,
+    "manual": Json::string(lh.manual()),
+    "cursor": "4",
+  })
+  let wrong_id : Json = {
+    "InstanceTrafficPackageSet": [
+      { "InstanceId": "lhins-other", "TrafficPackageSet": [{}] },
+    ],
+  }
+  let empty_rows : Json = {
+    "InstanceTrafficPackageSet": [
+      { "InstanceId": "lhins-test", "TrafficPackageSet": [] },
+    ],
+  }
+  for bad in [wrong_id, empty_rows, Json::object({})] {
+    assert_eq(lh.capacity({}, bad, "5"), {
+      "relay_host": "capacity",
+      "provider": "lighthouse",
+      "traffic": "unknown",
+      "expires": "unknown",
+      "renewal": "unknown",
+      "bandwidth_mbps": "unknown",
+      "manual": Json::string(lh.manual()),
+      "cursor": "5",
+    })
+  }
+}
