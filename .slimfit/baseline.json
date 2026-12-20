@@ -509,6 +509,14 @@
       "end": 125,
       "hash": "530bbd252a87cdf0",
       "reason": "run through the built program by tests/relay-linux in the disposable VM, against real systemd, derper, ss and openssl: setup refuses a wrong certificate pin, deploys DERP once, observes tls_and_stun and exchanges payloads between two TLS clients; after_boot checks it again after a reboot, then that uninstall leaves no unit or key directory"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/management.mbt",
+      "start": 19,
+      "end": 55,
+      "hash": "8b68583a5337b438",
+      "reason": "run through the built program by cmd/main/management_wbtest.mbt \"grants restrict host duties and environment and revocation ends a pending plan\" (dev and rex by grant and by active duties), cmd/main/user_wbtest.mbt \"served account changes require the reviewing owner and a current reservation\" (a suspended account gets neither) and cmd/main/migrate_wbtest.mbt \"migration binds a new identity and accepts only a verified login and private Rex before switching\" (nor does one not yet switched)"
     }
   ],
   "kept_mutants": [
