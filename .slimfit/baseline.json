@@ -227,6 +227,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "Already deep: one package-private constant, the Python prelude that proxy_script, the proxy launch script and dev_script share. It holds the account identity check, private path checks, launchd job and port ownership, and proxy credential probes once, so the proxy and the installer (download_proxy) cannot disagree on who owns the listener. Splitting it would duplicate those security checks across embedded programs. service/proxy_wbtest.mbt runs both composed scripts in tests/proxy-lab; its commits were proxy features and hardening behind the same constant."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/input.mbt",
+      "prod_lines": 160,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Deep enough: read_request and read_input hide bounded, timed, duplicate-refusing decoding of files and stdin; profile_field and bearer hide secret reads that reveal no diagnostics; endpoint and node_at hide the loopback check and tailscale whois agreement on the pinned peer. Each has few parameters and several callers (CLI, client, server, backup key). Input and peer identity could be two files, but that moves lines within one package and changes no interface. Tested by service/peer_wbtest.mbt and, through the built program, cmd/main/main_wbtest.mbt and backup_wbtest.mbt. Its commits added features behind these functions."
     }
   ],
   "kept_spans": [
