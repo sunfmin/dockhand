@@ -195,6 +195,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "Already deep and tide-cli skeleton-managed: FieldType, Help::request_source, Help::request, tagged, nullable and Fields hide typed Request code generation, argv-to-JSON conversion, strict unknown-key rejection and manual field validation (field_faults inside @help.check) behind one cohesive boundary sharing the single Command manual definition. Splitting codegen, CLI decoding and JSON Fields would duplicate verb-scoping and key-tagging rules; help/request_test.mbt tests strictly through the public interface, and all five commits in 90 days were tide-cli skeleton upgrades."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/parse.mbt",
+      "prod_lines": 151,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "Already deep and tide-cli skeleton-managed: exports only Help::parse and Help::command_named (plus package-private named() reused by help/request.mbt), hiding @argparse.Command derivation from the manual, -- boundary handling, --help/-h dispatch, enumerated-value refusal and command-specific help hints behind one narrow seam so the parser and manual never disagree. Tested strictly through Help::parse in help/request_test.mbt and through the CLI in cmd/main/main_wbtest.mbt; all seven commits in 90 days were bootstrap and tide-cli skeleton upgrades."
     }
   ],
   "kept_spans": [
