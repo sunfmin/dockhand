@@ -437,6 +437,14 @@
       "end": 95,
       "hash": "b7c61d4fcf438916",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt \"doctor finds missing dependencies and names fixes without creating a store\", \"preflight preview, retry and follow preserve a single intent and job\", \"retry starts the original preflight after a crash before spawn\", and cmd/main/network_wbtest.mbt \"network commands observe, store, replay and keep local diagnostics read-only\" and \"system UDP combines only verified listeners from successful backend probes\", which spawn main.exe and assert PATH lookup, missing dependency findings and fixes, network doctor findings, and preflight per-dependency events and answers"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/report.mbt",
+      "start": 3,
+      "end": 72,
+      "hash": "ddeb28e6385d1496",
+      "reason": "run through the built program by cmd/main/report_wbtest.mbt \"report keeps a timed reason for missing collectors without creating a store\", \"report projects Mac samples and Rex activity without raw process or network fields\", \"Linux report preserves network and recovery when an account read or process probe fails\", \"served report limits UID details to the owner and requires authentication\" and \"report uses the relay host checks and does not expose the site or probe a provider\", and cmd/main/network_wbtest.mbt \"network commands observe, store, replay and keep local diagnostics read-only\" and \"system UDP combines only verified listeners from successful backend probes\", which spawn main.exe and assert timed gap objects, owner/aggregate scoping, Darwin/Linux OS detection, concurrent collectors and network summary projections"
     }
   ],
   "kept_mutants": [
