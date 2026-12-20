@@ -187,6 +187,30 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "Already deep: Manager::observe_rex, Manager::rex_logs and rex_probe/rex_read hide the entire Rex host-observation boundary (5s decision reads with failing-step names, macOS launchctl / Linux systemd owner discovery, lsof Unix socket verification, SHA-256 endpoint and DNS hashing, session/client/process inspection with post-read consistency recheck and bounded log-level projection) behind one @core.RexView seam reused by rex.mbt, rex_manager.mbt, resources.mbt and gateway.mbt. Pure Rex parsing and safety predicates stay in core/rex.mbt; its five commits in 90 days were distinct feature and hardening steps, and cmd/main/rex_wbtest.mbt and report_wbtest.mbt test strictly through the CLI interface."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/request.mbt",
+      "prod_lines": 410,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Already deep and tide-cli skeleton-managed: FieldType, Help::request_source, Help::request, tagged, nullable and Fields hide typed Request code generation, argv-to-JSON conversion, strict unknown-key rejection and manual field validation (field_faults inside @help.check) behind one cohesive boundary sharing the single Command manual definition. Splitting codegen, CLI decoding and JSON Fields would duplicate verb-scoping and key-tagging rules; help/request_test.mbt tests strictly through the public interface, and all five commits in 90 days were tide-cli skeleton upgrades."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/parse.mbt",
+      "prod_lines": 151,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "Already deep and tide-cli skeleton-managed: exports only Help::parse and Help::command_named (plus package-private named() reused by help/request.mbt), hiding @argparse.Command derivation from the manual, -- boundary handling, --help/-h dispatch, enumerated-value refusal and command-specific help hints behind one narrow seam so the parser and manual never disagree. Tested strictly through Help::parse in help/request_test.mbt and through the CLI in cmd/main/main_wbtest.mbt; all seven commits in 90 days were bootstrap and tide-cli skeleton upgrades."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/schedule.mbt",
+      "prod_lines": 203,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Already deep: package-private health, checks, sample, supervise and drain hide the entire local check-scheduling boundary (projected rex/tailscale reason codes, transactional due-work enqueueing, crash-replay event checkpoints, runner-checked failure streak backoff via @core.streak, atomic incident opening/resolution at streak 3 and concurrent UDP lease maintenance) behind one seam reused by service.mbt, lifecycle.mbt, report_store.mbt, gateway.mbt and mac.mbt. Patrol observation, lease maintenance, incident queries and unit lifecycle already live in history.mbt, mapping.mbt, incidents.mbt and lifecycle.mbt; its five commits in 90 days were distinct feature additions (initial scheduler, recovery simplification, network patrols, shared dispatch and UDP lease maintenance), and cmd/main/service_wbtest.mbt, report_wbtest.mbt and mapping_wbtest.mbt test strictly through the CLI interface."
     }
   ],
   "kept_spans": [
@@ -429,6 +453,30 @@
       "end": 218,
       "hash": "8fd89a2e73919080",
       "reason": "run through the built program by cmd/main/network_wbtest.mbt \"diagnose stays unknown without tools or API access and opens no store\", \"local status projects metadata and counters without disclosing identities or inferring payload\", \"system UDP combines only verified listeners from successful backend probes\", \"a stalled daemon times out without losing independent readings\" and \"a probe drains both full pipes before its deadline\", which spawn main.exe against the local-tools stand-in and assert tailscale_status, rex_status, parallel tailscaled/IPNExtension system_udp probing and collect_host observation across Linux/macOS sysctl, upnpc, conntrack and lsof"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/doctor.mbt",
+      "start": 10,
+      "end": 95,
+      "hash": "b7c61d4fcf438916",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt \"doctor finds missing dependencies and names fixes without creating a store\", \"preflight preview, retry and follow preserve a single intent and job\", \"retry starts the original preflight after a crash before spawn\", and cmd/main/network_wbtest.mbt \"network commands observe, store, replay and keep local diagnostics read-only\" and \"system UDP combines only verified listeners from successful backend probes\", which spawn main.exe and assert PATH lookup, missing dependency findings and fixes, network doctor findings, and preflight per-dependency events and answers"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/report.mbt",
+      "start": 3,
+      "end": 72,
+      "hash": "ddeb28e6385d1496",
+      "reason": "run through the built program by cmd/main/report_wbtest.mbt \"report keeps a timed reason for missing collectors without creating a store\", \"report projects Mac samples and Rex activity without raw process or network fields\", \"Linux report preserves network and recovery when an account read or process probe fails\", \"served report limits UID details to the owner and requires authentication\" and \"report uses the relay host checks and does not expose the site or probe a provider\", and cmd/main/network_wbtest.mbt \"network commands observe, store, replay and keep local diagnostics read-only\" and \"system UDP combines only verified listeners from successful backend probes\", which spawn main.exe and assert timed gap objects, owner/aggregate scoping, Darwin/Linux OS detection, concurrent collectors and network summary projections"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/gateway.mbt",
+      "start": 5,
+      "end": 72,
+      "hash": "5eaf079d695193a4",
+      "reason": "run through the built program by cmd/main/mapping_wbtest.mbt \"two schedulers follow managed UDP listeners and verify finite router leases\" (driving tests/mapping-contract against main.exe), \"only reviewed handoff enables lease maintenance\" and \"served mapping handoff binds the credential and revision\", which assert verified managed Rex listener resolution (and unavailable on stolen/unverified unit), tailscaled health lookup, macOS and Linux gateway probe invocation, inspect vs renew/redact gateway hashing, and unavailable fallback on malformed probe replies"
     }
   ],
   "kept_mutants": [
