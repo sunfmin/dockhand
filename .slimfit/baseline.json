@@ -1,12 +1,12 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 20699,
-      "test_lines": 10712,
-      "tests": 274,
+      "prod_lines": 20712,
+      "test_lines": 10990,
+      "tests": 276,
       "failures": 0,
       "test_seconds": 3.076,
-      "covered_lines": 3197,
+      "covered_lines": 3251,
       "uncovered_lines": 195
     }
   },
@@ -24,6 +24,13 @@
       "from": 0.0,
       "to": 2.0,
       "reason": "dockhand#26: the two surviving picks are scratch/scratch.mbt's Windows-only branches (OS=Windows_NT, no /bin/rm), which no test on macOS or Linux, where the mutants run, can tell from the mutant"
+    },
+    {
+      "suite": "moonbit",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 3.0,
+      "reason": "The three surviving picks are in rm_command of scratch/scratch.mbt, its Windows branch: no test on macOS, where the mutants run, enters it, as setting OS for the process would turn the tests beside it to Windows too, and the file is tide-cli's skeleton, where a seam for the search belongs."
     }
   ],
   "kept": [],
@@ -580,8 +587,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 3842,
-      "test_seconds": 117.579
+      "uncovered_lines": 3794,
+      "test_seconds": 127.18
     }
   }
 }

@@ -1,0 +1,28 @@
+{
+  "tree": "8267763095d822ec586a243c84363b8ab1ed9971+d1fba762150c532c",
+  "picker": "codex:01a2950f-48af-7440-ad9a-8deb13569742:default",
+  "author": "claude-code:2c67732e-fee9-5ac1-a875-3e3311bad975:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "scratch/scratch.mbt:66:6: replace @env.get_env_var(\"OS\") is Some(\"Windows_NT\") with false in rm_command [m-2d6d37e4ae5e16c9]",
+        "why": "POSIX cleanup tests can pass even if Windows always attempts to run /bin/rm.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "scratch/scratch.mbt:69:22: replace && with || in rm_command [m-72c8f6d7c8e6d5cd]",
+        "why": "A Windows PATH whose first nonempty directory lacks rm.exe exposes whether the search skips nonexistent executables.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "scratch/scratch.mbt:69:10: replace entry != \"\" && @fs.exists(exe) with false in rm_command [m-1ac98e7c462c5a5a]",
+        "why": "Falling back to bare rm can pass ordinary Windows cleanup tests while failing when another test replaces PATH after startup.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 14
+}
