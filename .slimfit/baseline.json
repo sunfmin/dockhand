@@ -187,6 +187,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "Already deep: Manager::observe_rex, Manager::rex_logs and rex_probe/rex_read hide the entire Rex host-observation boundary (5s decision reads with failing-step names, macOS launchctl / Linux systemd owner discovery, lsof Unix socket verification, SHA-256 endpoint and DNS hashing, session/client/process inspection with post-read consistency recheck and bounded log-level projection) behind one @core.RexView seam reused by rex.mbt, rex_manager.mbt, resources.mbt and gateway.mbt. Pure Rex parsing and safety predicates stay in core/rex.mbt; its five commits in 90 days were distinct feature and hardening steps, and cmd/main/rex_wbtest.mbt and report_wbtest.mbt test strictly through the CLI interface."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/request.mbt",
+      "prod_lines": 410,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Already deep and tide-cli skeleton-managed: FieldType, Help::request_source, Help::request, tagged, nullable and Fields hide typed Request code generation, argv-to-JSON conversion, strict unknown-key rejection and manual field validation (field_faults inside @help.check) behind one cohesive boundary sharing the single Command manual definition. Splitting codegen, CLI decoding and JSON Fields would duplicate verb-scoping and key-tagging rules; help/request_test.mbt tests strictly through the public interface, and all five commits in 90 days were tide-cli skeleton upgrades."
     }
   ],
   "kept_spans": [
