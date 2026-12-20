@@ -445,6 +445,14 @@
       "end": 72,
       "hash": "ddeb28e6385d1496",
       "reason": "run through the built program by cmd/main/report_wbtest.mbt \"report keeps a timed reason for missing collectors without creating a store\", \"report projects Mac samples and Rex activity without raw process or network fields\", \"Linux report preserves network and recovery when an account read or process probe fails\", \"served report limits UID details to the owner and requires authentication\" and \"report uses the relay host checks and does not expose the site or probe a provider\", and cmd/main/network_wbtest.mbt \"network commands observe, store, replay and keep local diagnostics read-only\" and \"system UDP combines only verified listeners from successful backend probes\", which spawn main.exe and assert timed gap objects, owner/aggregate scoping, Darwin/Linux OS detection, concurrent collectors and network summary projections"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/gateway.mbt",
+      "start": 5,
+      "end": 72,
+      "hash": "5eaf079d695193a4",
+      "reason": "run through the built program by cmd/main/mapping_wbtest.mbt \"two schedulers follow managed UDP listeners and verify finite router leases\" (driving tests/mapping-contract against main.exe), \"only reviewed handoff enables lease maintenance\" and \"served mapping handoff binds the credential and revision\", which assert verified managed Rex listener resolution (and unavailable on stolen/unverified unit), tailscaled health lookup, macOS and Linux gateway probe invocation, inspect vs renew/redact gateway hashing, and unavailable fallback on malformed probe replies"
     }
   ],
   "kept_mutants": [
