@@ -556,6 +556,14 @@
       "end": 140,
       "hash": "cf56df1ceeb73030",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt \"all served commands authenticate and enforce roles on decoded requests\" (dispatching every served request including service check), cmd/main/service_wbtest.mbt \"both user managers require approval and verify lifecycle changes\", \"incidents starts at a resumable snapshot\", \"concurrent boots isolate a third failure and reverify only an approved recovery\" and \"a process killed during a transient outage resumes its leased check after reboot\", and cmd/main/*_wbtest.mbt (relay_host, relay, history, mapping, migrate, dev, user, rex), which spawn main.exe and assert each command dispatch and refusal"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/mac_profile.mbt",
+      "start": 5,
+      "end": 69,
+      "hash": "8de1d68f839e62a4",
+      "reason": "run through the built program by cmd/main/mac_wbtest.mbt \"Mac acceptance requires live screen grants and the current daemon requirement\", which spawns main.exe against the mac stand-in and asserts daemon_signature resolution and refusal, csreq and sqlite3 TCC full_disk verification, and XML-escaped mobileconfig profile generation"
     }
   ],
   "kept_mutants": [
