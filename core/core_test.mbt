@@ -75,6 +75,47 @@ test "a refusal exits with its code, an answer 0" {
 }
 
 ///|
+test "every refusal maps to its HTTP status and answers mirror their first fault" {
+  let cases : Array[(@core.Refusal, Int32)] = [
+    (Usage, 400),
+    (BadStore, 500),
+    (StoreNewer, 409),
+    (CursorExpired, 410),
+    (UnknownPath, 404),
+    (BadRequest, 400),
+    (NotLoopback, 400),
+    (ListenFailed, 500),
+    (NoServer, 502),
+    (NotReady, 503),
+    (TooLarge, 413),
+    (Closed, 499),
+    (BadInput, 400),
+    (UnknownKind, 400),
+    (UnknownVersion, 400),
+    (UnknownField, 400),
+    (CredentialExists, 409),
+    (NoJob, 404),
+    (NotLost, 409),
+    (Canceled, 409),
+    (JobFailed, 500),
+    (NoCredential, 401),
+    (BadCredential, 401),
+    (RoleNeeded, 403),
+    (NoPlan, 404),
+    (PlanUsed, 409),
+    (PlanChanged, 409),
+    (PlanExpired, 410),
+  ]
+  for pair in cases {
+    let (code, status) = pair
+    assert_eq(code.status(), status)
+    assert_eq(@core.Answer::refuse(code, "m", "f").status(), status)
+  }
+  assert_eq(@core.Answer::Doctor(findings=[]).status(), 200)
+  assert_eq(@core.Answer::Refused(error="e", faults=[]).status(), 500)
+}
+
+///|
 /// A variant with an optional field, its JSON written as `Request` and
 /// `Answer` write theirs: by `@core.optional_json` and
 /// `@core.optional_from`.
