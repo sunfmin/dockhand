@@ -548,6 +548,14 @@
       "end": 55,
       "hash": "8b68583a5337b438",
       "reason": "run through the built program by cmd/main/management_wbtest.mbt \"grants restrict host duties and environment and revocation ends a pending plan\" (dev and rex by grant and by active duties), cmd/main/user_wbtest.mbt \"served account changes require the reviewing owner and a current reservation\" (a suspended account gets neither) and cmd/main/migrate_wbtest.mbt \"migration binds a new identity and accepts only a verified login and private Rex before switching\" (nor does one not yet switched)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 112,
+      "end": 140,
+      "hash": "cf56df1ceeb73030",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt \"all served commands authenticate and enforce roles on decoded requests\" (dispatching every served request including service check), cmd/main/service_wbtest.mbt \"both user managers require approval and verify lifecycle changes\", \"incidents starts at a resumable snapshot\", \"concurrent boots isolate a third failure and reverify only an approved recovery\" and \"a process killed during a transient outage resumes its leased check after reboot\", and cmd/main/*_wbtest.mbt (relay_host, relay, history, mapping, migrate, dev, user, rex), which spawn main.exe and assert each command dispatch and refusal"
     }
   ],
   "kept_mutants": [
