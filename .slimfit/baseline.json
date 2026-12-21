@@ -242,6 +242,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "Deep enough: read_request and read_input hide bounded, timed, duplicate-refusing decoding of files and stdin; profile_field and bearer hide secret reads that reveal no diagnostics; endpoint and node_at hide the loopback check and tailscale whois agreement on the pinned peer. Each has few parameters and several callers (CLI, client, server, backup key). Input and peer identity could be two files, but that moves lines within one package and changes no interface. Tested by service/peer_wbtest.mbt and, through the built program, cmd/main/main_wbtest.mbt and backup_wbtest.mbt. Its commits added features behind these functions."
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/workflow.mbt",
+      "prod_lines": 146,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Already deep enough: defines only two package-private functions (onboard_topic and operations_topic) holding the Markdown workflow manuals registered on the single command manual in cmd/main/main.mbt. Keeping workflow prose out of main.mbt avoids growing an already 1300-line file while exposing zero extra seams or logic; all five commits in 90 days refined operator guidance for new features, tested through the CLI manual interface by cmd/main/main_wbtest.mbt and cmd/main/workflow_wbtest.mbt."
     }
   ],
   "kept_spans": [
