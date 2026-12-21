@@ -2,10 +2,13 @@
 # Factorium runs this wrapper. gate.sh remains tide-cli's.
 set -eu
 cd "$(dirname "$0")/.."
-DOCKHAND_GATE=$(mktemp -d)
+DOCKHAND_GATE=$(mktemp -d "${TMPDIR:-/tmp}/dockhand-gate.XXXXXX")
 DOCKHAND_CASES=$DOCKHAND_GATE/answers
 export DOCKHAND_GATE DOCKHAND_CASES
 trap 'rm -f "$DOCKHAND_CASES"; rmdir "$DOCKHAND_GATE"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 : > "$DOCKHAND_CASES"
 unset TRUEFIT_FAULT PYTHONOPTIMIZE
 
