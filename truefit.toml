@@ -5,7 +5,12 @@
 [promises]
 sources = ["docs/adr/*.md"]
 # List the passing MoonBit suite and run the separate release and trial fixtures.
+# Cold standalone scripts/promise-tests (moon test --target native -v plus the
+# release/trial fixtures) measured 125s under `factorium worker exclusive` at
+# load 519%->175% (14 cores; fixtures alone: 40s). 300s gives ~2.4x headroom for
+# standalone `truefit check` / `truefit next --all` under load or background priority.
 tests = "scripts/promise-tests"
+tests_limit = 300
 
 [[promise]]
 name = "observed-payload"
