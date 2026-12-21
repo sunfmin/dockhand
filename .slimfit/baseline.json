@@ -564,6 +564,14 @@
       "end": 69,
       "hash": "8de1d68f839e62a4",
       "reason": "run through the built program by cmd/main/mac_wbtest.mbt \"Mac acceptance requires live screen grants and the current daemon requirement\", which spawns main.exe against the mac stand-in and asserts daemon_signature resolution and refusal, csreq and sqlite3 TCC full_disk verification, and XML-escaped mobileconfig profile generation"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 1081,
+      "end": 1166,
+      "hash": "e9cdffa69915b2cf",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt \"an unknown path is refused unknown_path, 404, its request id echoed and logged\" (replied and turned UnknownPath/BadRequest), \"sent SIGTERM, serve answers readyz not_ready and the request in flight, then ends\" (turned NotReady), \"versioned files stdin and HTTP reject malformed or unknown inputs before writes\" (turned TooLarge), \"serve refuses an address other than loopback: not_loopback, exit 8\" and \"clients refuse external endpoints before optokens and authenticate loopback\" (failed NotLoopback), \"all served commands authenticate and enforce roles on decoded requests\" (failed NoServer and replied), and \"a killed runner resumes after its last checkpoint\" (resume_lost), which spawn main.exe and assert HTTP statuses, refusal codes and job recovery"
     }
   ],
   "kept_mutants": [
