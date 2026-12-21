@@ -250,6 +250,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "Already deep enough: defines only two package-private functions (onboard_topic and operations_topic) holding the Markdown workflow manuals registered on the single command manual in cmd/main/main.mbt. Keeping workflow prose out of main.mbt avoids growing an already 1300-line file while exposing zero extra seams or logic; all five commits in 90 days refined operator guidance for new features, tested through the CLI manual interface by cmd/main/main_wbtest.mbt and cmd/main/workflow_wbtest.mbt."
+    },
+    {
+      "suite": "moonbit",
+      "file": "store/contract.mbt",
+      "prod_lines": 112,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "Already deep and tide-cli skeleton-managed: exports one open trait Contract and seven reusable behavioral checks (dry_run_writes_nothing, write_twice_changes_once, since_misses_none, newer_refused_unwritten, expired_refused, migrates_once_and_exports, makes_other_tables) plus rows so storage backends (db/ SQLite and optional Postgres) are held to a single store specification behind one trait seam. All six commits in 90 days were tide-cli skeleton upgrades, and editing it would take it off tide-cli upgrade."
     }
   ],
   "kept_spans": [
