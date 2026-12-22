@@ -1,0 +1,16 @@
+{
+  "tree": "a4ccd36ece51590cb7aa5013f49cb4d9e6b6b08a+0d42188afc52bf87",
+  "picker": "agy:b2547fbe-3269-41d8-bad7-4cfcbf54e791:default",
+  "author": "codex:6825fad5-8e8c-59d3-8aa6-e169efa23b3b:default",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "jobs/jobs.mbt:524:10: replace @async.is_being_cancelled() with false in launch [m-44effef8d1a6dbaa]",
+        "why": "No test cancels launch or spawn in flight, so wrapping a cancellation error into Unspawned instead of re-raising it should survive.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 17
+}
