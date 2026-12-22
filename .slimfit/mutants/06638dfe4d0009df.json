@@ -1,0 +1,7 @@
+{
+  "tree": "83d265e72d681bc2b14c1424d7904a78bc2bd833+d1fba762150c532c",
+  "picker": "codex:01a29b5a-8148-7c01-801d-f20ccf414986:default",
+  "author": "claude-code:b8a621be-46d1-549e-93ac-e68aa0b480ea:opus",
+  "none": "The new test directly asserts both branches of the only changed decision, including Windows executable selection and fallback, so either constant replacement should fail.",
+  "added_lines": 4
+}
