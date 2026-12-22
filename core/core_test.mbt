@@ -537,6 +537,36 @@ test "only owners review service writes and typed reports survive transport" {
 }
 
 ///|
+test "service plans preserve a stop and offer undo only for reversible changes" {
+  for verb in ["start", "stop", "upgrade"] {
+    assert_eq(@core.target(verb, "absent"), None)
+  }
+  assert_eq(@core.target("uninstall", "absent"), Some("absent"))
+  for
+    (verb, before, after, undo) in [
+      ("install", "absent", "running", "dockhand service uninstall"),
+      ("stop", "running", "stopped", "dockhand service start"),
+      ("start", "stopped", "running", "dockhand service stop"),
+    ] {
+    assert_eq(@core.target(verb, before), Some(after))
+    assert_eq(@core.target(verb, after), Some(after))
+    assert_eq(@core.recovery(verb, before, after), Ok(undo))
+  }
+  for
+    (verb, before, after, reason) in [
+      ("install", "stopped", "stopped", "Repair cannot recreate"),
+      ("upgrade", "stopped", "stopped", "retires the previous service build"),
+      ("uninstall", "running", "absent", "History remains"),
+    ] {
+    assert_eq(@core.target(verb, before), Some(after))
+    assert_true(
+      @core.recovery(verb, before, after) is Err(why) && why.contains(reason),
+      msg=verb,
+    )
+  }
+}
+
+///|
 test "Mac requests share strict labels and owner review across transports" {
   for verb in ["bootstrap", "check", "profile", "apply"] {
     let dry_run = verb == "apply"
