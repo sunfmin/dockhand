@@ -1,4 +1,4 @@
-// tide-cli skeleton 40, 86d81f563c598d49: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+// tide-cli skeleton 42, 86d81f563c598d49: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 
 ///|
 /// Why an operator's credential, or an irreversible command's confirmation,
