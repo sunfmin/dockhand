@@ -425,6 +425,8 @@ pub(all) enum Refusal {
   NoJob
   /// `job resume` names a job that is not lost.
   NotLost
+  /// The job's runner cannot be spawned.
+  NoRunner
   /// The job was canceled.
   Canceled
   /// The job failed.
@@ -468,6 +470,7 @@ pub fn Refusal::all() -> Array[Refusal] {
     CredentialExists,
     NoJob,
     NotLost,
+    NoRunner,
     Canceled,
     JobFailed,
     NoCredential,
@@ -502,6 +505,7 @@ pub impl @help.Table for Refusal with fn code(self) {
     CredentialExists => "credential_exists"
     NoJob => "no_job"
     NotLost => "not_lost"
+    NoRunner => "no_runner"
     Canceled => "canceled"
     JobFailed => "job_failed"
     NoCredential => "no_credential"
@@ -552,6 +556,8 @@ pub impl @help.Table for Refusal with fn help(self) {
     NoJob => "No job has the id: `dockhand job list` lists them."
     NotLost =>
       "`job resume` names a job that is not lost: only a job whose runner stopped beating its lease is resumed."
+    NoRunner =>
+      "The job's runner cannot be spawned: perl, the program that spawns it, is not on PATH or cannot be run. The job is canceled; put perl on PATH, then run its command again."
     Canceled =>
       "The job was canceled by `job cancel`: it stopped at its next step."
     JobFailed =>
@@ -687,6 +693,7 @@ pub fn Refusal::exit_code(
     BadInput => ExitCode::new(14)
     NoJob => ExitCode::new(15)
     NotLost => ExitCode::new(16)
+    NoRunner => ExitCode::new(37)
     Canceled => ExitCode::new(17)
     JobFailed => ExitCode::new(18)
     NoCredential => ExitCode::new(21)
@@ -721,6 +728,7 @@ pub fn Refusal::status(self : Refusal) -> Int32 {
     CredentialExists => 409
     NoJob => 404
     NotLost => 409
+    NoRunner => 500
     Canceled => 409
     JobFailed => 500
     NoCredential | BadCredential => 401

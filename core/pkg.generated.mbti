@@ -373,6 +373,7 @@ pub(all) enum Refusal {
   CredentialExists
   NoJob
   NotLost
+  NoRunner
   Canceled
   JobFailed
   NoCredential
