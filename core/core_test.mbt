@@ -1224,3 +1224,57 @@ test "validate rejects malformed service, operator, network, changes, preflight 
   assert_eq(@core.validate(Job(Wait(id="1", timeout=Some(0)))), None)
   assert_eq(@core.validate(Job(Wait(id="1", timeout=Some(2147483)))), None)
 }
+
+///|
+test "an account change resumes only its pending verb and names its undo" {
+  let add : @core.AccountCommand = {
+    verb: "add",
+    name: "sample",
+    port_base: Some(49000),
+    keep_home: false,
+    dry_run: true,
+    confirm: None,
+  }
+  let suspend = { ..add, verb: "suspend", port_base: None, }
+  let reopen = { ..suspend, verb: "resume", }
+  let remove = { ..suspend, verb: "remove", keep_home: true, }
+  assert_eq(add.line(), "dockhand user add sample --port-base 49000")
+  assert_eq(remove.line(), "dockhand user remove sample --keep-home")
+  for
+    (c, state, pending, want) in [
+      (add, "absent", "", Some("active")),
+      (add, "absent", "add", Some("active")),
+      (add, "absent", "remove", None),
+      (add, "removed", "", None),
+      (reopen, "suspended", "", Some("active")),
+      (reopen, "suspended", "remove", None),
+      (reopen, "absent", "", None),
+      (suspend, "active", "", Some("suspended")),
+      (suspend, "absent", "", None),
+      (remove, "suspended", "", Some("removed")),
+      (remove, "active", "", None),
+    ] {
+    assert_eq(
+      c.target(state, pending),
+      want,
+      msg="\{c.verb} from \{state}, pending \{pending}",
+    )
+  }
+  for
+    (c, undo, irreversible) in [
+      (reopen, Json::string("dockhand user suspend sample"), None),
+      (suspend, Json::string("dockhand user resume sample"), None),
+      (add, Json::null(), Some("UID reservation")),
+      (remove, Json::null(), Some("cannot be restored")),
+    ] {
+    let fields : Map[String, Json] = Map([])
+    c.recovery(fields)
+    assert_eq(fields.get("undo"), Some(undo))
+    match (fields.get("irreversible"), irreversible) {
+      (None, None) => ()
+      (Some(String(why)), Some(part)) =>
+        assert_true(why.contains(part), msg=why)
+      _ => fail("wrong recovery for \{c.verb}")
+    }
+  }
+}
