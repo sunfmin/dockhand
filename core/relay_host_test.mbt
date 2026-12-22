@@ -328,3 +328,94 @@ test "relay site init_line and personal Tailscale identity enforce security boun
     assert_eq(vmiss.identity(clean_status, prefs), "review_preferences")
   }
 }
+
+///|
+test "relay host verbs accept only their own site, listener and review options" {
+  let none : @core.RelaySite = {
+    provider: "",
+    instance: "",
+    region: "",
+    public_ip: "",
+    peer: "",
+  }
+  let op : @core.HostOp = {
+    verb: "check",
+    site: none,
+    port: "",
+    source: "",
+    evidence: None,
+    confirm: None,
+    dry_run: false,
+  }
+  let manual = {
+    ..none,
+    provider: "manual",
+    public_ip: "11.0.0.1",
+    peer: "personal",
+  }
+  let cloud = {
+    ..manual,
+    provider: "lighthouse",
+    instance: "lhins-a1",
+    region: "ap-tokyo",
+  }
+  let init = { ..op, verb: "init", site: manual, }
+  let replace = {
+    ..op,
+    verb: "replace",
+    port: "41000",
+    evidence: Some("trial"),
+  }
+  let retire = { ..op, verb: "retire", }
+  for
+    good in [
+      op,
+      { ..op, verb: "capacity", },
+      init,
+      { ..init, site: { ..manual, provider: "vmiss", }, },
+      { ..init, site: cloud, confirm: Some("p1"), },
+      replace,
+      retire,
+      { ..retire, dry_run: true, },
+      { ..retire, confirm: Some("p1"), },
+    ] {
+    assert_eq(@core.validate(RelayHost(good)), None)
+  }
+  for
+    bad in [
+      // Review options
+      { ..retire, confirm: Some("p1"), dry_run: true, },
+      { ..retire, confirm: Some("bad id"), },
+      { ..op, dry_run: true, },
+      { ..op, verb: "capacity", confirm: Some("p1"), },
+      { ..replace, dry_run: true, },
+      // Onboarding
+      { ..init, port: "41000", },
+      { ..init, source: "0.0.0.0/0", },
+      { ..init, evidence: Some("trial"), },
+      { ..init, site: { ..manual, public_ip: "10.0.0.1", }, },
+      { ..init, site: { ..manual, peer: "bad peer", }, },
+      { ..init, site: { ..manual, provider: "other", }, },
+      { ..init, site: { ..manual, instance: "lhins-a1", }, },
+      { ..init, site: { ..manual, region: "ap-tokyo", }, },
+      { ..init, site: { ..cloud, instance: "lhins-", }, },
+      { ..init, site: { ..cloud, instance: "other-a1", }, },
+      { ..init, site: { ..cloud, instance: "lhins-A1", }, },
+      { ..init, site: { ..cloud, region: "", }, },
+      { ..init, site: { ..cloud, region: "ap_tokyo", }, },
+      // A site belongs to init alone
+      { ..op, site: { ..none, provider: "manual", }, },
+      { ..op, site: { ..none, public_ip: "11.0.0.1", }, },
+      { ..op, site: { ..none, peer: "personal", }, },
+      { ..op, site: { ..none, region: "ap-tokyo", }, },
+      // Listener, source and evidence
+      { ..op, port: "41000", },
+      { ..op, source: "0.0.0.0/0", },
+      { ..op, evidence: Some("trial"), },
+      { ..replace, port: "1023", },
+      { ..replace, evidence: None, },
+      { ..op, verb: "other", },
+    ] {
+    assert_true(@core.validate(RelayHost(bad)) is Some(_), msg="\{bad.verb}")
+  }
+}
