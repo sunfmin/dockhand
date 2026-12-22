@@ -1196,6 +1196,48 @@ test "validate rejects malformed service, operator, network, changes, preflight 
 }
 
 ///|
+test "a service change names its target state and the command that undoes it" {
+  for
+    (verb, before, want) in [
+      ("install", "absent", Some("running")),
+      ("install", "stopped", Some("stopped")),
+      ("install", "running", Some("running")),
+      ("start", "stopped", Some("running")),
+      ("start", "absent", None),
+      ("stop", "running", Some("stopped")),
+      ("stop", "absent", None),
+      ("upgrade", "running", Some("running")),
+      ("upgrade", "absent", None),
+      ("uninstall", "running", Some("absent")),
+      ("uninstall", "absent", Some("absent")),
+    ] {
+    assert_eq(@core.target(verb, before), want, msg="\{verb} from \{before}")
+  }
+  for
+    (verb, before, after, undo) in [
+      ("install", "absent", "running", "uninstall"),
+      ("stop", "running", "stopped", "start"),
+      ("start", "stopped", "running", "stop"),
+    ] {
+    assert_eq(
+      @core.recovery(verb, before, after),
+      Ok("dockhand service " + undo),
+    )
+  }
+  for
+    (verb, before, after, reason) in [
+      ("upgrade", "running", "running", "previous service build"),
+      ("uninstall", "running", "absent", "History remains"),
+      ("start", "running", "running", "failed manager state"),
+    ] {
+    guard @core.recovery(verb, before, after) is Err(why) else {
+      fail("\{verb} has no undo")
+    }
+    assert_true(why.contains(reason), msg=why)
+  }
+}
+
+///|
 test "an account change resumes only its pending verb and names its undo" {
   let add : @core.AccountCommand = {
     verb: "add",
