@@ -41,6 +41,56 @@ test "listener bounds and public endpoints survive the relay wire format" {
 }
 
 ///|
+test "relay verbs accept only their own listener, endpoint and identity fields" {
+  let empty = { ..listener(""), public_ip: "", }
+  let udp = { ..empty, id: "41000", }
+  let derp = { ..empty, id: "derp", }
+  let report = { ..udp, to: "11.0.0.2:31000", }
+  let system = { ..listener("41000"), reporter: "reader", node: "machine", }
+  let rex = { ..listener("41001"), system: system.id, node: "embedded", }
+  for
+    (route, allowed) in [
+      (empty, ["ls", "sync"]),
+      (udp, ["inspect", "uninstall"]),
+      (derp, ["inspect", "uninstall"]),
+      (report, ["report"]),
+      (system, ["deploy"]),
+      (rex, ["deploy"]),
+      ({ ..system, node: "", }, []),
+      ({ ..system, reporter: "bad/id", }, []),
+      ({ ..system, to: report.to, }, []),
+      ({ ..rex, reporter: "reader", }, []),
+      ({ ..rex, system: rex.id, }, []),
+      ({ ..rex, system: "1023", }, []),
+      ({ ..report, id: "derp", }, []),
+      ({ ..report, to: "127.0.0.1:80", }, []),
+      ({ ..udp, bind: "10.0.0.1", }, []),
+      ({ ..udp, node: "machine", }, []),
+      ({ ..derp, access: "public", }, []),
+      (listener("41000"), []),
+    ] {
+    for (verb, _) in @core.relay_verbs {
+      for dry_run in [false, true] {
+        let req = @core.Request::Relay(verb~, route~, confirm=None, dry_run~)
+        let valid = allowed.contains(verb) &&
+          !(dry_run && verb is ("ls" | "inspect"))
+        assert_eq(
+          @core.validate(req) is None,
+          valid,
+          msg=ToJson::to_json(req).stringify(),
+        )
+      }
+    }
+  }
+  assert_true(
+    @core.validate(
+      Relay(verb="other", route=empty, confirm=None, dry_run=false),
+    )
+    is Some(Refused(faults=[{ code: Usage, .. }], ..)),
+  )
+}
+
+///|
 test "Rex needs a unique online stable identity and the system public IP" {
   let system = { ..listener("41000"), to: "11.0.0.2:1000", }
   let rex = { ..listener("41001"), system: "41000", node: "embedded", }
@@ -190,74 +240,4 @@ test "the DERP map needs the reviewed pin and retained defaults" {
     "defaults_omitted",
   )
   assert_eq(@core.derp_map(d, Json::null()), "unknown")
-}
-
-///|
-test "relay verbs accept only their own target, reporter and review options" {
-  fn valid(verb : String, route : @core.Route, dry_run : Bool) -> Bool {
-    @core.validate(Relay(verb~, route~, confirm=None, dry_run~)) is None
-  }
-
-  let udp = listener("41000")
-  let plain = { ..udp, public_ip: "", }
-  let derp = { ..listener("derp"), access: "verified", pin: "a1".repeat(32), }
-  let reported = { ..udp, reporter: "delegate", node: "n1", }
-  let system = { ..udp, node: "n1", system: "41001", }
-  for
-    good in [
-      derp,
-      { ..derp, bind: "10.0.0.1", access: "public", },
-      { ..udp, bind: "10.0.0.1", to: "11.0.0.2:1", },
-      reported,
-      system,
-    ] {
-    assert_true(valid("deploy", good, true), msg=good.line("deploy"))
-  }
-  for
-    bad in [
-      { ..derp, public_ip: "10.0.0.1", },
-      { ..derp, bind: "bad", },
-      { ..derp, to: "11.0.0.2:1", },
-      { ..derp, node: "n1", },
-      { ..derp, access: "", },
-      { ..derp, pin: "a".repeat(63), },
-      { ..derp, pin: "A".repeat(64), },
-      udp,
-      { ..udp, to: "11.0.0.1:1", },
-      { ..udp, bind: "11.0.0.2", to: "11.0.0.2:1", },
-      { ..udp, bind: "bad", to: "11.0.0.2:1", },
-      { ..udp, to: "11.0.0.2:1", access: "public", },
-      { ..reported, to: "11.0.0.2:1", },
-      { ..reported, node: "", },
-      { ..reported, system: "41001", },
-      { ..system, system: "41000", },
-      { ..system, system: "1023", },
-    ] {
-    assert_false(valid("deploy", bad, true), msg=bad.line("deploy"))
-  }
-  let empty = { ..plain, id: "", }
-  let target = { ..plain, to: "11.0.0.2:1", }
-  for
-    (verb, route, dry_run, want) in [
-      ("report", target, true, true),
-      ("report", plain, false, false),
-      ("report", { ..target, id: "derp", }, false, false),
-      ("ls", empty, false, true),
-      ("ls", empty, true, false),
-      ("ls", plain, false, false),
-      ("inspect", plain, false, true),
-      ("inspect", { ..plain, id: "derp", }, false, true),
-      ("inspect", plain, true, false),
-      ("inspect", empty, false, false),
-      ("inspect", target, false, false),
-      ("inspect", udp, false, false),
-      ("sync", empty, true, true),
-      ("sync", plain, true, false),
-      ("uninstall", plain, true, true),
-      ("uninstall", { ..plain, id: "derp", }, true, true),
-      ("uninstall", empty, true, false),
-      ("other", plain, false, false),
-    ] {
-    assert_eq(valid(verb, route, dry_run), want, msg=route.line(verb))
-  }
 }

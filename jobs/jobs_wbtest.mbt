@@ -1,4 +1,4 @@
-// tide-cli skeleton 43, 48c2c2d92376d482: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+// tide-cli skeleton 42, 48c2c2d92376d482: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 
 ///|
 /// A store with the tables of jobs, in a directory of its own, which `body`
