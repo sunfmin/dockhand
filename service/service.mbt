@@ -336,6 +336,12 @@ fn refused(error : Error, db : String) -> @core.Answer {
         "the job `\{id}` is \{status}, not lost",
         "resume only a lost job; `\{@core.binary} job wait \{id}` waits for this one",
       )
+    @jobs.Unspawned(program~, why~) =>
+      @core.Answer::refuse(
+        NoRunner,
+        "the job's runner cannot be spawned: `\{program}`, which spawns it, cannot be run: \{why}; the job is canceled",
+        "put `\{program}` on PATH, then run the canceled job's command again, without `--confirm` for a new plan",
+      )
     @db.Newer(version~, known~) =>
       @core.Answer::refuse(
         StoreNewer,
@@ -647,7 +653,7 @@ async fn queued(
   if !dry_run &&
     answer is Queued(job~, changed~) &&
     (changed || @jobs.state(store, job).status is ("queued" | "lost")) {
-    spawn(job, db)
+    spawn(store, job, db)
   }
   answer
 }
@@ -655,8 +661,30 @@ async fn queued(
 ///|
 /// Spawns the runner of the job `id`, detached: this binary, `job run <id>`
 /// on the store at `db`, the same whether the CLI or `serve` spawns it.
-async fn spawn(id : String, db : String) -> Unit {
-  @jobs.spawn(@env.args()[0], ["job", "run", id, "--db", db])
+/// When it cannot be spawned, cancels the job, so no runner spawned later
+/// runs it unasked, and frees its preflight key for the command run again.
+async fn spawn(store : @db.Store, id : String, db : String) -> Unit {
+  @jobs.spawn(@env.args()[0], ["job", "run", id, "--db", db]) catch {
+    @jobs.Unspawned(_) as error => {
+      store.write(dry_run=false, tx => {
+        let (state, _) = @jobs.snapshot(tx, id)
+        if @jobs.transition(tx, state, false).status == "canceled" &&
+          tx.query("SELECT request_key FROM preflight WHERE job=?", [Text(id)])
+          is [row] {
+          tx.execute("DELETE FROM preflight WHERE job=?", [Text(id)])
+          tx.change(
+            kind="preflight",
+            id=row.text(0),
+            from=Some({ "job": Json::string(id) }),
+            to=None,
+          )
+        }
+      })
+      |> ignore
+      raise error
+    }
+    error => raise error
+  }
 }
 
 ///|
@@ -761,7 +789,7 @@ async fn transition(
     direct=!@jobs.would_change(before, restart),
   )
   if restart && !dry_run && confirm is Some(_) && result is JobState(..) {
-    spawn(id, db)
+    spawn(store, id, db)
   }
   result
 }
@@ -1157,12 +1185,20 @@ fn failed(error : @serve.ServeError) -> @core.Answer {
 
 ///|
 /// Queues again each job lost while no runner ran, and spawns its runner:
-/// Fail startup if this store cannot be opened.
+/// Fail startup if this store cannot be opened, or, once each is tried, if
+/// a runner cannot be spawned.
 async fn resume_lost(db : String) -> Unit {
   let store = open_store(db)
   defer store.close()
   let ids = @jobs.requeue_lost(store)
+  let mut unspawned : Error? = None
   for id in ids {
-    spawn(id, db)
+    spawn(store, id, db) catch {
+      @jobs.Unspawned(_) as error => unspawned = Some(error)
+      error => raise error
+    }
+  }
+  if unspawned is Some(error) {
+    raise error
   }
 }

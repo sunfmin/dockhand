@@ -71,6 +71,7 @@ test "an answer is its fields alone, and reads back" {
 ///|
 test "a refusal exits with its code, an answer 0" {
   assert_eq(@core.Answer::usage("x").exit_code().get(), 2)
+  assert_eq(@core.Answer::refuse(NoRunner, "m", "f").exit_code().get(), 37)
   assert_eq(@core.Answer::Doctor(findings=[]).exit_code().get(), 0)
 }
 
@@ -96,6 +97,7 @@ test "every refusal maps to its HTTP status and answers mirror their first fault
     (CredentialExists, 409),
     (NoJob, 404),
     (NotLost, 409),
+    (NoRunner, 500),
     (Canceled, 409),
     (JobFailed, 500),
     (NoCredential, 401),

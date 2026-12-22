@@ -430,6 +430,57 @@ async test "retry starts the original preflight after a crash before spawn" {
 }
 
 ///|
+/// The refusal of `args` run with no perl on PATH to spawn a runner.
+async fn unspawned(args : Array[String]) -> Unit {
+  let (code, out, _) = run(args, tools=false)
+  assert_eq(code, 37, msg=out)
+  assert_eq(fault_code(@json.parse(out)), "no_runner")
+  assert_true(out.contains("put `perl` on PATH"), msg=out)
+}
+
+///|
+async test "a job whose runner cannot be spawned is refused no_runner and canceled, and its command runs again" {
+  with_store(db => {
+    let args = ["--db", db, "preflight", "again"]
+    unspawned(reviewed_command(args))
+    assert_eq(status(db, "1"), "canceled")
+    let retried = reviewed_command(args)
+    assert_eq(answered([..retried, "--wait", "--timeout", "10"]), {
+      "findings": [],
+    })
+    assert_eq(status(db, "2"), "done")
+    // A lost job resumed is queued too.
+    let store = jobs_store(db)
+    defer store.close()
+    store.write(dry_run=false, tx => {
+      tx.execute("UPDATE jobs SET status='running',lease_until=0 WHERE id=2", [])
+    })
+    |> ignore
+    unspawned(reviewed_command(["--db", db, "job", "resume", "2"]))
+    assert_eq(status(db, "2"), "canceled")
+  })
+}
+
+///|
+async test "serve started where no runner can be spawned is refused no_runner, each lost job canceled" {
+  with_store(db => {
+    let store = jobs_store(db)
+    defer store.close()
+    let ids = [1, 2].map(_ => {
+      @jobs.queue(store, ToJson::to_json(@core.Request::Doctor))
+    })
+    store.write(dry_run=false, tx => {
+      tx.execute("UPDATE jobs SET status='running',lease_until=0", [])
+    })
+    |> ignore
+    unspawned(["serve", "--listen", "127.0.0.1:0", "--db", db])
+    for id in ids {
+      assert_eq(@jobs.state(store, id).status, "canceled")
+    }
+  })
+}
+
+///|
 async test "preflight preview, retry and follow preserve a single intent and job" {
   with_store(db => {
     let root = @tempdir.make("dockhand-probe-")
