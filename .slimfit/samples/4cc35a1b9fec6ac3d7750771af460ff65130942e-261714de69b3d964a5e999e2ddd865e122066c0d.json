@@ -1,0 +1,34 @@
+{
+  "tip": "4cc35a1b9fec6ac3d7750771af460ff65130942e",
+  "from": "261714de69b3d964a5e999e2ddd865e122066c0d",
+  "pool": 7,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/service.mbt:669:27: replace false with true in spawn [m-18b3639b419fab5f]",
+        "outcome": "killed",
+        "at": "669:27"
+      },
+      {
+        "name": "service/service.mbt:671:12: replace @jobs.transition(tx, state, false).status == \"canceled\" && tx.query(\"SELECT request_key FROM preflight WHERE job=?\", [Text(id)]) is [row] with true in spawn [m-ae73661e0a25c902]",
+        "outcome": "unviable",
+        "at": "671:12"
+      },
+      {
+        "name": "service/service.mbt:671:40: replace false with true in spawn [m-dfc26e172f58646c]",
+        "outcome": "killed",
+        "at": "671:40"
+      },
+      {
+        "name": "service/service.mbt:671:12: replace @jobs.transition(tx, state, false).status == \"canceled\" && tx.query(\"SELECT request_key FROM preflight WHERE job=?\", [Text(id)]) is [row] with false in spawn [m-1e7a3a8a9b27f767]",
+        "outcome": "unviable",
+        "at": "671:12"
+      },
+      {
+        "name": "service/service.mbt:1201:6: replace unspawned is Some(error) with true in resume_lost [m-34e861badf39fd18]",
+        "outcome": "unviable",
+        "at": "1201:6"
+      }
+    ]
+  }
+}

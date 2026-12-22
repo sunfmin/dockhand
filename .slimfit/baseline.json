@@ -271,14 +271,6 @@
       "suite": "moonbit"
     },
     {
-      "end": 993,
-      "file": "service/service.mbt",
-      "hash": "137267cf991263de",
-      "reason": "run through the built program by cmd/main/main_wbtest.mbt “operator issue shows its token once and list never…” and “an irreversible command without --confirm…” (listing and reviewed revocation), “preflight preview, retry and follow preserve a single intent and job” (export cursor, job and events), “cancel a queued check once and refuse its wait”, “a killed runner resumes after its last checkpoint” and “all served commands authenticate and enforce roles on decoded requests”",
-      "start": 468,
-      "suite": "moonbit"
-    },
-    {
       "end": 353,
       "file": "service/migrate.mbt",
       "hash": "158c32727cddc717",
@@ -583,27 +575,11 @@
       "suite": "moonbit"
     },
     {
-      "end": 1166,
-      "file": "service/service.mbt",
-      "hash": "e9cdffa69915b2cf",
-      "reason": "run through the built program by cmd/main/main_wbtest.mbt \"an unknown path is refused unknown_path, 404, its request id echoed and logged\" (replied and turned UnknownPath/BadRequest), \"sent SIGTERM, serve answers readyz not_ready and the request in flight, then ends\" (turned NotReady), \"versioned files stdin and HTTP reject malformed or unknown inputs before writes\" (turned TooLarge), \"serve refuses an address other than loopback: not_loopback, exit 8\" and \"clients refuse external endpoints before optokens and authenticate loopback\" (failed NotLoopback), \"all served commands authenticate and enforce roles on decoded requests\" (failed NoServer and replied), and \"a killed runner resumes after its last checkpoint\" (resume_lost), which spawn main.exe and assert HTTP statuses, refusal codes and job recovery",
-      "start": 1081,
-      "suite": "moonbit"
-    },
-    {
       "end": 220,
       "file": "service/service.mbt",
       "hash": "14ab8247eda9bae0",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt \"a --since older than the retention is refused cursor_expired, exit 5\", \"changes --since a cursor answers each change after it once, and db export the store\" (limited and filtered cursors), \"changes --follow prints each change as its write commits, until its reader closes it\" (ordered events and exit 13) and cmd/main/management_wbtest.mbt \"revoking a live credential closes its changes stream\" (bad_credential and exit 23).",
       "start": 163,
-      "suite": "moonbit"
-    },
-    {
-      "end": 101,
-      "file": "core/user.mbt",
-      "hash": "44ccd82a3d9f24a1",
-      "reason": "run through the built program by cmd/main/user_wbtest.mbt tests \"standard accounts isolate homes port blocks and Rex across suspension\", \"retirement rechecks the suspended identity work and home and repairs after deletion\" and \"interrupted provisioning keeps the allocation and resumes only its own identity\". They replay the confirm lines with --keep-home and --port-base, check targets, retries and undo commands, and check the retirement warning.",
-      "start": 64,
       "suite": "moonbit"
     }
   ],
@@ -632,18 +608,18 @@
   ],
   "measured": {
     "moonbit": {
-      "test_seconds": 111.685,
-      "uncovered_lines": 3689
+      "test_seconds": 84.383,
+      "uncovered_lines": 3703
     }
   },
   "suites": {
     "moonbit": {
-      "covered_lines": 3361,
+      "covered_lines": 3366,
       "failures": 0,
-      "prod_lines": 20725,
-      "test_lines": 11428,
+      "prod_lines": 20765,
+      "test_lines": 11499,
       "test_seconds": 3.076,
-      "tests": 284,
+      "tests": 287,
       "uncovered_lines": 195
     }
   }
