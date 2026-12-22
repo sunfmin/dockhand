@@ -51,6 +51,7 @@ pub(all) suberror JobError {
   NotLost(id~ : String, status~ : String)
   Canceled
   Unrepeatable(String)
+  Unspawned(program~ : String, why~ : String)
 }
 
 // Types and methods

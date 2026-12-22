@@ -1,4 +1,4 @@
-// tide-cli skeleton 40, fccc6fdc970bea1a: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+// tide-cli skeleton 43, fe9a192de4bbe420: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 
 ///|
 /// Why a job command refused, or why a job's run stopped: each is a refusal
@@ -13,6 +13,9 @@ pub(all) suberror JobError {
   Canceled
   /// `unrepeatable`: the job was lost in the step that cannot be repeated.
   Unrepeatable(String)
+  /// `no_runner`: the job's runner cannot be spawned, as `program`, which
+  /// spawns it, cannot be run (not on PATH, or not executable).
+  Unspawned(program~ : String, why~ : String)
 }
 
 ///|
@@ -501,12 +504,29 @@ pub async fn run(
 /// It leads a session of its own (setsid(2)), with no controlling terminal,
 /// before this returns: a caller whose process group is killed as it ends,
 /// or whose terminal hangs up, as an agent's tool command is, ends it not.
+/// `Unspawned` when the program that spawns it cannot be run.
 pub async fn spawn(exe : String, args : Array[String]) -> Unit {
   let (program, argv) = spawning(exe, args)
-  @process.run(program, argv, stdin=Empty, stdout=Discard, stderr=Discard, accepted_exit_code=_ => {
-    true
-  })
-  |> ignore
+  launch(program, argv)
+}
+
+///|
+/// Runs `program` on `argv` to its end, whatever it exits with; `Unspawned`
+/// when it cannot be run at all.
+async fn launch(program : String, argv : Array[String]) -> Unit {
+  try
+    @process.run(program, argv, stdin=Empty, stdout=Discard, stderr=Discard, accepted_exit_code=_ => {
+      true
+    })
+    |> ignore
+  catch {
+    error =>
+      if @async.is_being_cancelled() {
+        raise error
+      } else {
+        raise Unspawned(program~, why=error.to_string())
+      }
+  }
 }
 
 ///|
