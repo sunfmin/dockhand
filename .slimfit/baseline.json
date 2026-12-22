@@ -2,11 +2,11 @@
   "suites": {
     "moonbit": {
       "prod_lines": 20725,
-      "test_lines": 11376,
-      "tests": 283,
+      "test_lines": 11428,
+      "tests": 284,
       "failures": 0,
       "test_seconds": 3.076,
-      "covered_lines": 3345,
+      "covered_lines": 3361,
       "uncovered_lines": 195
     }
   },
@@ -591,14 +591,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "core/user.mbt",
-      "start": 64,
-      "end": 101,
-      "hash": "44ccd82a3d9f24a1",
-      "reason": "run through the built program by cmd/main/user_wbtest.mbt tests \"standard accounts isolate homes port blocks and Rex across suspension\", \"retirement rechecks the suspended identity work and home and repairs after deletion\" and \"interrupted provisioning keeps the allocation and resumes only its own identity\". They replay the confirm lines with --keep-home and --port-base, check targets, retries and undo commands, and check the retirement warning."
-    },
-    {
-      "suite": "moonbit",
       "file": "service/service.mbt",
       "start": 163,
       "end": 220,
@@ -643,8 +635,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 3705,
-      "test_seconds": 89.121
+      "uncovered_lines": 3689,
+      "test_seconds": 111.685
     }
   }
 }
