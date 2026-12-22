@@ -1,0 +1,28 @@
+{
+  "tree": "4cc35a1b9fec6ac3d7750771af460ff65130942e+d1fba762150c532c",
+  "picker": "codex:01a29fa9-98d5-72d1-a798-06c454ce11b2:default",
+  "author": "claude-code:85ed4d6e-3b57-5070-8105-57d6f0240449:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/service.mbt:671:54: replace == with != in spawn [m-dc8bf498fb6db656]",
+        "why": "Cancellation can still succeed while leaving the preflight key behind, so the retry must detect stale request ownership.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "service/service.mbt:671:40: replace false with true in spawn [m-dfc26e172f58646c]",
+        "why": "Requesting a restart instead of cancellation probes whether failed spawning leaves a job runnable across both entry points.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "service/service.mbt:1201:6: replace unspawned is Some(error) with false in resume_lost [m-80f1958759163ebd]",
+        "why": "All lost jobs could be canceled while startup silently discards the accumulated runner failure.",
+        "outcome": "unviable",
+        "first_outcome": "unviable"
+      }
+    ]
+  },
+  "added_lines": 45
+}
