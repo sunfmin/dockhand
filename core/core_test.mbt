@@ -75,6 +75,47 @@ test "a refusal exits with its code, an answer 0" {
 }
 
 ///|
+test "every refusal maps to its HTTP status and answers mirror their first fault" {
+  let cases : Array[(@core.Refusal, Int32)] = [
+    (Usage, 400),
+    (BadStore, 500),
+    (StoreNewer, 409),
+    (CursorExpired, 410),
+    (UnknownPath, 404),
+    (BadRequest, 400),
+    (NotLoopback, 400),
+    (ListenFailed, 500),
+    (NoServer, 502),
+    (NotReady, 503),
+    (TooLarge, 413),
+    (Closed, 499),
+    (BadInput, 400),
+    (UnknownKind, 400),
+    (UnknownVersion, 400),
+    (UnknownField, 400),
+    (CredentialExists, 409),
+    (NoJob, 404),
+    (NotLost, 409),
+    (Canceled, 409),
+    (JobFailed, 500),
+    (NoCredential, 401),
+    (BadCredential, 401),
+    (RoleNeeded, 403),
+    (NoPlan, 404),
+    (PlanUsed, 409),
+    (PlanChanged, 409),
+    (PlanExpired, 410),
+  ]
+  for pair in cases {
+    let (code, status) = pair
+    assert_eq(code.status(), status)
+    assert_eq(@core.Answer::refuse(code, "m", "f").status(), status)
+  }
+  assert_eq(@core.Answer::Doctor(findings=[]).status(), 200)
+  assert_eq(@core.Answer::Refused(error="e", faults=[]).status(), 500)
+}
+
+///|
 /// A variant with an optional field, its JSON written as `Request` and
 /// `Answer` write theirs: by `@core.optional_json` and
 /// `@core.optional_from`.
@@ -946,4 +987,210 @@ test "a request's contract names its preview and job" {
   )
   assert_contract(preview, Editor, audited=true, preview=true, job=true)
   assert_false(preview.needs_audit())
+}
+
+///|
+test "validate rejects malformed service, operator, network, changes, preflight and job requests" {
+  fn assert_usage(req : @core.Request, needle : String) -> Unit raise {
+    guard @core.validate(req)
+      is Some(Refused(error~, faults=[{ code: Usage, .. }])) else {
+      fail("expected usage refusal for \{ToJson::to_json(req).stringify()}")
+    }
+    assert_true(error.contains(needle), msg=error)
+  }
+  let empty_grant : @core.Grant = { host: "", duties: "", peer: "", }
+  // Service
+  assert_usage(
+    Service(verb="install", id=None, confirm=Some("p1"), dry_run=true),
+    "dockhand service --help",
+  )
+  assert_usage(
+    Service(verb="check", id=None, confirm=None, dry_run=false),
+    "dockhand service --help",
+  )
+  assert_eq(
+    @core.validate(
+      Service(verb="check", id=Some("rex"), confirm=None, dry_run=false),
+    ),
+    None,
+  )
+  // Operator issue grant and contact
+  assert_usage(
+    Operator(
+      Issue(
+        operator="op1",
+        role=Viewer,
+        contact="",
+        grant={ host: "net/self", duties: "dev", peer: "", },
+        dry_run=false,
+      ),
+    ),
+    "dockhand operator --help",
+  )
+  assert_usage(
+    Operator(
+      Issue(
+        operator="op1",
+        role=Owner,
+        contact="not-an-email",
+        grant=empty_grant,
+        dry_run=false,
+      ),
+    ),
+    "dockhand operator --help",
+  )
+  assert_eq(
+    @core.validate(
+      Operator(
+        Issue(
+          operator="op1",
+          role=Owner,
+          contact="op1@example.com",
+          grant=empty_grant,
+          dry_run=false,
+        ),
+      ),
+    ),
+    None,
+  )
+  // Throughput
+  for
+    bad in [
+      @core.Request::Throughput(
+        node="bad",
+        key="k1",
+        confirm=None,
+        dry_run=false,
+      ),
+      Throughput(node="net/n1", key="bad key", confirm=None, dry_run=false),
+      Throughput(node="net/n1", key="k1", confirm=Some("p1"), dry_run=true),
+    ] {
+    assert_usage(bad, "network throughput")
+  }
+  assert_eq(
+    @core.validate(
+      Throughput(node="net/n1", key="k1", confirm=None, dry_run=true),
+    ),
+    None,
+  )
+  // History
+  let valid_history : @core.History = {
+    node: "all",
+    path: "all",
+    view: "hourly",
+    from_ms: 0L,
+    to_ms: 3600000L,
+    compare_ms: Some(3600000L),
+  }
+  assert_eq(@core.validate(History(valid_history)), None)
+  for
+    bad in [
+      { ..valid_history, to_ms: 0L, },
+      { ..valid_history, from_ms: 1000L, },
+      { ..valid_history, node: "bad", },
+      { ..valid_history, path: "bad", },
+      { ..valid_history, view: "bad", },
+    ] {
+    assert_usage(History(bad), "network history")
+  }
+  // Diagnose
+  for
+    bad in [
+      @core.Request::Diagnose(peer="   ", side="a", relay_port=None),
+      Diagnose(peer="a".repeat(256), side="a", relay_port=None),
+      Diagnose(peer="p1", side="c", relay_port=None),
+      Diagnose(peer="p1", side="a", relay_port=Some(0)),
+      Diagnose(peer="p1", side="b", relay_port=Some(65536)),
+    ] {
+    assert_usage(bad, "--relay-port")
+  }
+  assert_eq(
+    @core.validate(Diagnose(peer="p1", side="b", relay_port=Some(65535))),
+    None,
+  )
+  // Changes
+  assert_usage(
+    Changes(since=None, follow=false, change_kind=None, limit=0),
+    "--limit",
+  )
+  assert_eq(
+    @core.validate(Changes(since=None, follow=false, change_kind=None, limit=1)),
+    None,
+  )
+  // Preflight key
+  assert_usage(
+    Preflight(key="bad key", confirm=None, dry_run=false),
+    "preflight key",
+  )
+  // Operator name and credential ID
+  assert_usage(
+    Operator(
+      Issue(
+        operator="bad op",
+        role=Owner,
+        contact="",
+        grant=empty_grant,
+        dry_run=false,
+      ),
+    ),
+    "operator name",
+  )
+  assert_usage(
+    Operator(
+      Revoke(operator="bad op", credential=None, confirm=None, dry_run=false),
+    ),
+    "operator name",
+  )
+  assert_usage(
+    Operator(
+      Revoke(
+        operator="op1",
+        credential=Some("bad cred"),
+        confirm=None,
+        dry_run=false,
+      ),
+    ),
+    "credential ID",
+  )
+  assert_eq(
+    @core.validate(
+      Operator(
+        Revoke(
+          operator="op1",
+          credential=Some("c1"),
+          confirm=None,
+          dry_run=false,
+        ),
+      ),
+    ),
+    None,
+  )
+  // Conflicting --confirm and --dry-run
+  for
+    bad in [
+      @core.Request::Restore(
+        archive="a",
+        host="net/self",
+        confirm=Some("p1"),
+        dry_run=true,
+      ),
+      Preflight(key="k1", confirm=Some("p1"), dry_run=true),
+      Job(Cancel(id="1", confirm=Some("p1"), dry_run=true)),
+      Job(Resume(id="1", confirm=Some("p1"), dry_run=true)),
+      Operator(
+        Revoke(
+          operator="op1",
+          credential=None,
+          confirm=Some("p1"),
+          dry_run=true,
+        ),
+      ),
+    ] {
+    assert_usage(bad, "Remove --confirm for a dry run.")
+  }
+  // Job wait timeout bounds
+  assert_usage(Job(Wait(id="1", timeout=Some(-1))), "2147483")
+  assert_usage(Job(Wait(id="1", timeout=Some(2147484))), "2147483")
+  assert_eq(@core.validate(Job(Wait(id="1", timeout=Some(0)))), None)
+  assert_eq(@core.validate(Job(Wait(id="1", timeout=Some(2147483)))), None)
 }

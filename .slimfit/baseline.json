@@ -2,11 +2,11 @@
   "suites": {
     "moonbit": {
       "prod_lines": 20712,
-      "test_lines": 10990,
-      "tests": 276,
+      "test_lines": 11239,
+      "tests": 279,
       "failures": 0,
       "test_seconds": 3.076,
-      "covered_lines": 3251,
+      "covered_lines": 3297,
       "uncovered_lines": 195
     }
   },
@@ -242,6 +242,22 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "Deep enough: read_request and read_input hide bounded, timed, duplicate-refusing decoding of files and stdin; profile_field and bearer hide secret reads that reveal no diagnostics; endpoint and node_at hide the loopback check and tailscale whois agreement on the pinned peer. Each has few parameters and several callers (CLI, client, server, backup key). Input and peer identity could be two files, but that moves lines within one package and changes no interface. Tested by service/peer_wbtest.mbt and, through the built program, cmd/main/main_wbtest.mbt and backup_wbtest.mbt. Its commits added features behind these functions."
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/workflow.mbt",
+      "prod_lines": 146,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Already deep enough: defines only two package-private functions (onboard_topic and operations_topic) holding the Markdown workflow manuals registered on the single command manual in cmd/main/main.mbt. Keeping workflow prose out of main.mbt avoids growing an already 1300-line file while exposing zero extra seams or logic; all five commits in 90 days refined operator guidance for new features, tested through the CLI manual interface by cmd/main/main_wbtest.mbt and cmd/main/workflow_wbtest.mbt."
+    },
+    {
+      "suite": "moonbit",
+      "file": "store/contract.mbt",
+      "prod_lines": 112,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "Already deep and tide-cli skeleton-managed: exports one open trait Contract and seven reusable behavioral checks (dry_run_writes_nothing, write_twice_changes_once, since_misses_none, newer_refused_unwritten, expired_refused, migrates_once_and_exports, makes_other_tables) plus rows so storage backends (db/ SQLite and optional Postgres) are held to a single store specification behind one trait seam. All six commits in 90 days were tide-cli skeleton upgrades, and editing it would take it off tide-cli upgrade."
     }
   ],
   "kept_spans": [
@@ -548,6 +564,30 @@
       "end": 55,
       "hash": "8b68583a5337b438",
       "reason": "run through the built program by cmd/main/management_wbtest.mbt \"grants restrict host duties and environment and revocation ends a pending plan\" (dev and rex by grant and by active duties), cmd/main/user_wbtest.mbt \"served account changes require the reviewing owner and a current reservation\" (a suspended account gets neither) and cmd/main/migrate_wbtest.mbt \"migration binds a new identity and accepts only a verified login and private Rex before switching\" (nor does one not yet switched)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 112,
+      "end": 140,
+      "hash": "cf56df1ceeb73030",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt \"all served commands authenticate and enforce roles on decoded requests\" (dispatching every served request including service check), cmd/main/service_wbtest.mbt \"both user managers require approval and verify lifecycle changes\", \"incidents starts at a resumable snapshot\", \"concurrent boots isolate a third failure and reverify only an approved recovery\" and \"a process killed during a transient outage resumes its leased check after reboot\", and cmd/main/*_wbtest.mbt (relay_host, relay, history, mapping, migrate, dev, user, rex), which spawn main.exe and assert each command dispatch and refusal"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/mac_profile.mbt",
+      "start": 5,
+      "end": 69,
+      "hash": "8de1d68f839e62a4",
+      "reason": "run through the built program by cmd/main/mac_wbtest.mbt \"Mac acceptance requires live screen grants and the current daemon requirement\", which spawns main.exe against the mac stand-in and asserts daemon_signature resolution and refusal, csreq and sqlite3 TCC full_disk verification, and XML-escaped mobileconfig profile generation"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 1081,
+      "end": 1166,
+      "hash": "e9cdffa69915b2cf",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt \"an unknown path is refused unknown_path, 404, its request id echoed and logged\" (replied and turned UnknownPath/BadRequest), \"sent SIGTERM, serve answers readyz not_ready and the request in flight, then ends\" (turned NotReady), \"versioned files stdin and HTTP reject malformed or unknown inputs before writes\" (turned TooLarge), \"serve refuses an address other than loopback: not_loopback, exit 8\" and \"clients refuse external endpoints before optokens and authenticate loopback\" (failed NotLoopback), \"all served commands authenticate and enforce roles on decoded requests\" (failed NoServer and replied), and \"a killed runner resumes after its last checkpoint\" (resume_lost), which spawn main.exe and assert HTTP statuses, refusal codes and job recovery"
     }
   ],
   "kept_mutants": [
@@ -587,8 +627,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 3794,
-      "test_seconds": 127.18
+      "uncovered_lines": 3748,
+      "test_seconds": 90.537
     }
   }
 }
