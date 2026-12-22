@@ -41,6 +41,56 @@ test "listener bounds and public endpoints survive the relay wire format" {
 }
 
 ///|
+test "relay verbs accept only their own listener, endpoint and identity fields" {
+  let empty = { ..listener(""), public_ip: "", }
+  let udp = { ..empty, id: "41000", }
+  let derp = { ..empty, id: "derp", }
+  let report = { ..udp, to: "11.0.0.2:31000", }
+  let system = { ..listener("41000"), reporter: "reader", node: "machine", }
+  let rex = { ..listener("41001"), system: system.id, node: "embedded", }
+  for
+    (route, allowed) in [
+      (empty, ["ls", "sync"]),
+      (udp, ["inspect", "uninstall"]),
+      (derp, ["inspect", "uninstall"]),
+      (report, ["report"]),
+      (system, ["deploy"]),
+      (rex, ["deploy"]),
+      ({ ..system, node: "", }, []),
+      ({ ..system, reporter: "bad/id", }, []),
+      ({ ..system, to: report.to, }, []),
+      ({ ..rex, reporter: "reader", }, []),
+      ({ ..rex, system: rex.id, }, []),
+      ({ ..rex, system: "1023", }, []),
+      ({ ..report, id: "derp", }, []),
+      ({ ..report, to: "127.0.0.1:80", }, []),
+      ({ ..udp, bind: "10.0.0.1", }, []),
+      ({ ..udp, node: "machine", }, []),
+      ({ ..derp, access: "public", }, []),
+      (listener("41000"), []),
+    ] {
+    for (verb, _) in @core.relay_verbs {
+      for dry_run in [false, true] {
+        let req = @core.Request::Relay(verb~, route~, confirm=None, dry_run~)
+        let valid = allowed.contains(verb) &&
+          !(dry_run && verb is ("ls" | "inspect"))
+        assert_eq(
+          @core.validate(req) is None,
+          valid,
+          msg=ToJson::to_json(req).stringify(),
+        )
+      }
+    }
+  }
+  assert_true(
+    @core.validate(
+      Relay(verb="other", route=empty, confirm=None, dry_run=false),
+    )
+    is Some(Refused(faults=[{ code: Usage, .. }], ..)),
+  )
+}
+
+///|
 test "Rex needs a unique online stable identity and the system public IP" {
   let system = { ..listener("41000"), to: "11.0.0.2:1000", }
   let rex = { ..listener("41001"), system: "41000", node: "embedded", }

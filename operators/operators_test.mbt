@@ -1,4 +1,4 @@
-// tide-cli skeleton 40, 62ff86dbfb44db5e: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+// tide-cli skeleton 42, 62ff86dbfb44db5e: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 
 ///|
 /// A store with the tables of operators, in a directory of its own, which

@@ -1,4 +1,4 @@
-// tide-cli skeleton 40, 67be8239d7d3dbb6: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+// tide-cli skeleton 42, 48c2c2d92376d482: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 
 ///|
 /// A store with the tables of jobs, in a directory of its own, which `body`
@@ -247,4 +247,16 @@ async test "spawn returns once its runner is started, and the runner runs" {
     spawn("/bin/sh", ["-c", "touch \"$1\"", "runner", ran])
     until("the runner ran", async fn() { @fs.exists(ran) })
   })
+}
+
+///|
+async test "a runner whose spawning program cannot be run is refused naming that program" {
+  let refused = try {
+    launch("no-such-perl-tide-cli", ["-e", "exit 0"])
+    None
+  } catch {
+    Unspawned(program~, why~) => Some((program, why != ""))
+    error => fail("not Unspawned: \{error}")
+  }
+  assert_eq(refused, Some(("no-such-perl-tide-cli", true)))
 }

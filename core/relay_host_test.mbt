@@ -1,10 +1,19 @@
 ///|
+let empty_site : @core.RelaySite = {
+  provider: "",
+  instance: "",
+  region: "",
+  public_ip: "",
+  peer: "",
+}
+
+///|
 test "firewall range, source and snapshot validation fail closed" {
   let op : @core.HostOp = {
     verb: "firewall",
     port: "41000",
     source: "11.0.0.3/32",
-    site: { provider: "", instance: "", region: "", public_ip: "", peer: "", },
+    site: empty_site,
     evidence: None,
     dry_run: false,
     confirm: None,
@@ -60,23 +69,86 @@ test "firewall range, source and snapshot validation fail closed" {
 }
 
 ///|
+let vmiss : @core.RelaySite = {
+  provider: "vmiss",
+  public_ip: "11.0.0.1",
+  peer: "personal",
+  instance: "",
+  region: "",
+}
+
+///|
+let lighthouse : @core.RelaySite = {
+  ..vmiss,
+  provider: "lighthouse",
+  region: "ap-test",
+  instance: "lhins-test",
+}
+
+///|
+test "relay host init restricts site fields by provider and separates review from confirmation" {
+  let init : @core.HostOp = {
+    verb: "init",
+    site: lighthouse,
+    port: "",
+    source: "",
+    evidence: None,
+    dry_run: false,
+    confirm: Some("plan-1"),
+  }
+  let manual = { ..vmiss, provider: "manual", }
+  for site in [lighthouse, vmiss, manual] {
+    assert_eq(@core.validate(RelayHost({ ..init, site, })), None)
+  }
+  fn refused(op : @core.HostOp) -> Unit raise {
+    let req = @core.Request::RelayHost(op)
+    assert_true(
+      @core.validate(req) is Some(Refused(faults=[{ code: Usage, .. }], ..)),
+      msg=ToJson::to_json(req).stringify(),
+    )
+  }
+  refused({ ..init, confirm: Some("bad/id"), })
+  refused({ ..init, dry_run: true, })
+  refused({ ..init, port: "41000", })
+  refused({ ..init, source: "11.0.0.3/32", })
+  refused({ ..init, evidence: Some("{}"), })
+  for
+    site in [
+      { ..vmiss, public_ip: "10.0.0.1", },
+      { ..vmiss, peer: "", },
+      { ..vmiss, provider: "unknown", },
+      { ..vmiss, region: lighthouse.region, },
+      { ..manual, instance: lighthouse.instance, },
+      { ..lighthouse, instance: "other-test", },
+      { ..lighthouse, instance: "lhins-", },
+      { ..lighthouse, instance: "lhins-TEST", },
+      { ..lighthouse, region: "", },
+      { ..lighthouse, region: "-test", },
+      { ..lighthouse, region: "ap_test", },
+    ] {
+    refused({ ..init, site, })
+  }
+  let check = { ..init, verb: "check", site: empty_site, confirm: None, }
+  assert_eq(@core.validate(RelayHost(check)), None)
+  for
+    site in [
+      { ..empty_site, peer: lighthouse.peer, },
+      { ..empty_site, provider: lighthouse.provider, },
+      { ..empty_site, public_ip: lighthouse.public_ip, },
+      { ..empty_site, instance: lighthouse.instance, },
+      { ..empty_site, region: lighthouse.region, },
+    ] {
+    refused({ ..check, site, })
+  }
+}
+
+///|
 test "relay site manual and capacity project safe readings and fail closed on bad shapes" {
-  let lh : @core.RelaySite = {
-    provider: "lighthouse",
-    public_ip: "11.0.0.1",
-    peer: "personal",
-    instance: "lhins-test",
-    region: "ap-test",
-  }
-  let vmiss : @core.RelaySite = {
-    ..lh,
-    provider: "vmiss",
-    instance: "",
-    region: "",
-  }
   let other : @core.RelaySite = { ..vmiss, provider: "manual", }
   assert_true(
-    lh.manual().contains("Open Lighthouse in ap-test and select lhins-test."),
+    lighthouse
+    .manual()
+    .contains("Open Lighthouse in ap-test and select lhins-test."),
   )
   assert_true(vmiss.manual().contains("app.vmiss.com"))
   assert_true(
@@ -84,7 +156,7 @@ test "relay site manual and capacity project safe readings and fail closed on ba
     .manual()
     .contains("Open the provider console and select this instance."),
   )
-  for site in [lh, vmiss, other] {
+  for site in [lighthouse, vmiss, other] {
     assert_true(site.manual().contains("Do not renew or change access."))
   }
   let info : Json = {
@@ -117,7 +189,7 @@ test "relay site manual and capacity project safe readings and fail closed on ba
       },
     ],
   }
-  assert_eq(lh.capacity(info, traffic, "4"), {
+  assert_eq(lighthouse.capacity(info, traffic, "4"), {
     "relay_host": "capacity",
     "provider": "lighthouse",
     "traffic": [
@@ -141,7 +213,7 @@ test "relay site manual and capacity project safe readings and fail closed on ba
     "expires": "2030-01-01T00:00:00Z",
     "renewal": "NOTIFY_AND_MANUAL_RENEW",
     "bandwidth_mbps": 30,
-    "manual": Json::string(lh.manual()),
+    "manual": Json::string(lighthouse.manual()),
     "cursor": "4",
   })
   let wrong_id : Json = {
@@ -155,14 +227,14 @@ test "relay site manual and capacity project safe readings and fail closed on ba
     ],
   }
   for bad in [wrong_id, empty_rows, Json::object({})] {
-    assert_eq(lh.capacity({}, bad, "5"), {
+    assert_eq(lighthouse.capacity({}, bad, "5"), {
       "relay_host": "capacity",
       "provider": "lighthouse",
       "traffic": "unknown",
       "expires": "unknown",
       "renewal": "unknown",
       "bandwidth_mbps": "unknown",
-      "manual": Json::string(lh.manual()),
+      "manual": Json::string(lighthouse.manual()),
       "cursor": "5",
     })
   }
@@ -170,25 +242,12 @@ test "relay site manual and capacity project safe readings and fail closed on ba
 
 ///|
 test "relay site init_line and personal Tailscale identity enforce security bounds" {
-  let vmiss : @core.RelaySite = {
-    provider: "vmiss",
-    public_ip: "11.0.0.1",
-    peer: "personal",
-    instance: "",
-    region: "",
-  }
-  let lh : @core.RelaySite = {
-    ..vmiss,
-    provider: "lighthouse",
-    region: "ap-test",
-    instance: "lhins-test",
-  }
   assert_eq(
     vmiss.init_line(),
     "dockhand relay-host init --provider vmiss --public 11.0.0.1 --peer personal",
   )
   assert_eq(
-    lh.init_line(),
+    lighthouse.init_line(),
     "dockhand relay-host init --provider lighthouse --public 11.0.0.1 --peer personal --region ap-test --instance lhins-test",
   )
   let clean_prefs : Json = {
