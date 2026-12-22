@@ -596,6 +596,14 @@
       "end": 101,
       "hash": "44ccd82a3d9f24a1",
       "reason": "run through the built program by cmd/main/user_wbtest.mbt tests \"standard accounts isolate homes port blocks and Rex across suspension\", \"retirement rechecks the suspended identity work and home and repairs after deletion\" and \"interrupted provisioning keeps the allocation and resumes only its own identity\". They replay the confirm lines with --keep-home and --port-base, check targets, retries and undo commands, and check the retirement warning."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 163,
+      "end": 220,
+      "hash": "14ab8247eda9bae0",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt \"a --since older than the retention is refused cursor_expired, exit 5\", \"changes --since a cursor answers each change after it once, and db export the store\" (limited and filtered cursors), \"changes --follow prints each change as its write commits, until its reader closes it\" (ordered events and exit 13) and cmd/main/management_wbtest.mbt \"revoking a live credential closes its changes stream\" (bad_credential and exit 23)."
     }
   ],
   "kept_mutants": [
