@@ -156,22 +156,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "help/help.mbt",
-      "prod_lines": 580,
-      "commits_90d": 5,
-      "commits_total": 5,
-      "reason": "One command manual drives argument parsing, help pages and the paths Dockhand filters for serving. Help keeps Markdown layout, link checks and verb expansion together. Dockhand can exclude internal runners without duplicating the command list. help_test checks faults and rendered text through the public interface, and cmd/main checks the served paths. Three of five commits changed only the tide-cli header."
-    },
-    {
-      "suite": "moonbit",
-      "file": "jobs/jobs.mbt",
-      "prod_lines": 380,
-      "commits_90d": 5,
-      "commits_total": 5,
-      "reason": "run handles capacity, claims and lease renewal for the scheduler and preflight. Job::step hides cancellation and checkpoint recovery from preflight. jobs/review.mbt keeps enqueue in the intent transaction required by ADR 0003. White-box tests use claim and beat to simulate lost leases, while CLI tests verify recovery after killing a runner. All four upgrades changed only the tide-cli header."
-    },
-    {
-      "suite": "moonbit",
       "file": "operators/operators.mbt",
       "prod_lines": 313,
       "commits_90d": 5,
@@ -201,14 +185,6 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "Already deep: Manager::observe_rex, Manager::rex_logs and rex_probe/rex_read hide the entire Rex host-observation boundary (5s decision reads with failing-step names, macOS launchctl / Linux systemd owner discovery, lsof Unix socket verification, SHA-256 endpoint and DNS hashing, session/client/process inspection with post-read consistency recheck and bounded log-level projection) behind one @core.RexView seam reused by rex.mbt, rex_manager.mbt, resources.mbt and gateway.mbt. Pure Rex parsing and safety predicates stay in core/rex.mbt; its five commits in 90 days were distinct feature and hardening steps, and cmd/main/rex_wbtest.mbt and report_wbtest.mbt test strictly through the CLI interface."
-    },
-    {
-      "suite": "moonbit",
-      "file": "help/request.mbt",
-      "prod_lines": 410,
-      "commits_90d": 5,
-      "commits_total": 5,
-      "reason": "Already deep and tide-cli skeleton-managed: FieldType, Help::request_source, Help::request, tagged, nullable and Fields hide typed Request code generation, argv-to-JSON conversion, strict unknown-key rejection and manual field validation (field_faults inside @help.check) behind one cohesive boundary sharing the single Command manual definition. Splitting codegen, CLI decoding and JSON Fields would duplicate verb-scoping and key-tagging rules; help/request_test.mbt tests strictly through the public interface, and all five commits in 90 days were tide-cli skeleton upgrades."
     },
     {
       "suite": "moonbit",
@@ -265,6 +241,30 @@
       "commits_90d": 6,
       "commits_total": 6,
       "reason": "Already deep and tide-cli skeleton-managed: exports one open trait Contract and seven reusable behavioral checks (dry_run_writes_nothing, write_twice_changes_once, since_misses_none, newer_refused_unwritten, expired_refused, migrates_once_and_exports, makes_other_tables) plus rows so storage backends (db/ SQLite and optional Postgres) are held to a single store specification behind one trait seam. All six commits in 90 days were tide-cli skeleton upgrades, and editing it would take it off tide-cli upgrade."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/help.mbt",
+      "prod_lines": 580,
+      "commits_90d": 12,
+      "commits_total": 12,
+      "reason": "Verbatim tide-cli skeleton 44 file (all 13 commits in 90d are tide-cli skeleton upgrades 25..44; its skeleton hash still holds). Already deep: Help[C], Command, Table, Arg, CommandHelp and Topic hide placeholder expansion, help: link validation, heading nesting, manual/index rendering, HTTP path derivation (Help::paths) and whole-manual check() behind an opaque public interface tested through help_test.mbt and cmd/main/main_wbtest.mbt. Splitting or editing it here would scatter Help[C] and fork it from tide-cli upgrade."
+    },
+    {
+      "suite": "moonbit",
+      "file": "jobs/jobs.mbt",
+      "prod_lines": 403,
+      "commits_90d": 12,
+      "commits_total": 12,
+      "reason": "Verbatim tide-cli skeleton 44 file (all 13 commits in 90d are tide-cli skeleton upgrades; its skeleton hash still holds). Already deep: queue, state, list, cancel, requeue, requeue_lost, events, Job::step/emit, run and spawn hide the entire SQLite job queue, simulated/wall clock lease expiry, step checkpointing and repeatability, concurrency limits, heartbeats and runner claiming behind one small interface (State, Job, JobError). Dockhand-specific review transitions already live separately in jobs/review.mbt; editing jobs/jobs.mbt would fork it from tide-cli upgrade."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/request.mbt",
+      "prod_lines": 410,
+      "commits_90d": 10,
+      "commits_total": 10,
+      "reason": "Verbatim tide-cli skeleton 44 file (all 11 commits in 90d are tide-cli skeleton upgrades; its skeleton hash still holds). Already deep: FieldType, Help::request_source, Help::request, tagged, nullable and the strict key-tracking Fields decoder hide the single-source mapping from manual argument declarations to generated Request types, JSON codecs and argv-to-JSON conversion, tested through help/request_test.mbt. Editing it here would fork it from tide-cli upgrade without deepening any seam."
     }
   ],
   "kept_spans": [
@@ -547,6 +547,38 @@
       "end": 220,
       "hash": "14ab8247eda9bae0",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt \"a --since older than the retention is refused cursor_expired, exit 5\", \"changes --since a cursor answers each change after it once, and db export the store\" (limited and filtered cursors), \"changes --follow prints each change as its write commits, until its reader closes it\" (ordered events and exit 13) and cmd/main/management_wbtest.mbt \"revoking a live credential closes its changes stream\" (bad_credential and exit 23)."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 474,
+      "end": 1021,
+      "hash": "695b955d2b0d4f29",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt (\"operator issue shows its token once and list never; a contact is masked unless an admin reveals it, and the reveal is audited\", \"an irreversible command without --confirm answers its plan and changes nothing; a plan unknown, another's, used or changed is refused and nothing runs; its plan runs it once\", \"changes --since a cursor answers each change after it once, and db export the store\", \"preflight preview, retry and follow preserve a single intent and job\", \"retry starts the original preflight after a crash before spawn\", \"a job whose runner cannot be spawned is refused no_runner and canceled, and its command runs again\", \"a killed runner resumes after its last checkpoint\", \"cancel a queued check once and refuse its wait\", \"all served commands authenticate and enforce roles on decoded requests\", \"serve refuses an address other than loopback: not_loopback, exit 8\", \"sent SIGTERM, serve answers readyz not_ready and the request in flight, then ends\", \"through --server changes --follow prints each change as it commits, and the server's stream ends once its client left\", \"clients refuse external endpoints before optokens and authenticate loopback\", \"a caller below a command's role is refused role_needed, 403, and the audit keeps the call; one with no credential, no_credential\"), cmd/main/management_wbtest.mbt (\"grants restrict host duties and environment and revocation ends a pending plan\", \"revoking a live credential closes its changes stream\") and cmd/main/service_wbtest.mbt (\"an interrupted upgrade reserves the queue until the owner retries\", \"concurrent boots isolate a third failure and reverify only an approved recovery\"), which assert operator list/revoke, db export cursor, preflight queuing and rollback, job transitions/wait/follow/run, HTTP serve/call/call_stream and bearer authentication"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/user.mbt",
+      "start": 22,
+      "end": 367,
+      "hash": "000b212001fcec67",
+      "reason": "run through the built program by cmd/main/user_wbtest.mbt (\"user add dry-run checks both Mac UIDs and rejects incomplete process lists\", \"standard accounts isolate homes port blocks and Rex across suspension\", \"account creation rejects name UID and port collisions and privilege drift\", \"retirement rechecks the suspended identity work and home and repairs after deletion\", \"interrupted provisioning keeps the allocation and resumes only its own identity\", \"served account changes require the reviewing owner and a current reservation\", \"killed account confirmation is repaired once under competing retries\", \"activation requires trusted shared Rex before reserving a UID or creating a home\", \"missing Rex blocks resume but leaves inspection retirement and completed verbs available\") and cmd/main/migrate_wbtest.mbt (\"migration binds a new identity and accepts only a verified login and private Rex before switching\", \"a corrupt or conflicting move is refused and an interrupted import resumes without overwrites\"), which assert reservation allocation, users_lock serialization, Rex/UID/port checks, reviewed transitions, home staging, apply/probe verification and migration account state"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/resources.mbt",
+      "start": 9,
+      "end": 226,
+      "hash": "0aa6914a9ddc30bb",
+      "reason": "run through the built program by cmd/main/report_wbtest.mbt (\"report keeps a timed reason for missing collectors without creating a store\", \"report projects Mac samples and Rex activity without raw process or network fields\", \"Linux report preserves network and recovery when an account read or process probe fails\", \"served report limits UID details to the owner and requires authentication\", \"report keeps screen booleans and timed gaps without personal desktop fields\"), which assert hostvitals/sysctl/proc/df/ps resource collection and fallbacks, Mac TCC screen/full_disk permission status and gaps, Rex activity summary and OS/tailscale/rex version parsing"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/permission.mbt",
+      "start": 12,
+      "end": 208,
+      "hash": "abd7bca85787161d",
+      "reason": "run through the built program by cmd/main/permission_wbtest.mbt (\"Mac checks prefer scoped tccutil answers to stale database grants\", \"a Mac permission query binds the service and bundle to the exit and output\", \"agent permissions are scoped by bundle and cannot establish daemon full disk access\", \"reset-only Macs read plain SQLite values and never guess at unrelated apps\", \"TCC timeouts, errors and malformed capabilities cannot reuse a grant\"), cmd/main/settings_wbtest.mbt (\"Settings restricts navigation and changes to a reviewed Dock control\", \"privacy handoff rereads one bundle without inferring consent from a visit or cancellation\", \"path targets and Remote Desktop never borrow a bundle answer\"), cmd/main/mac_wbtest.mbt (\"Mac acceptance requires live screen grants and the current daemon requirement\") and cmd/main/report_wbtest.mbt (\"report keeps screen booleans and timed gaps without personal desktop fields\"), which assert tccutil --info/list vs sqlite source detection, bundle and path validation, RemoteDesktop/handoff page guidance and timeout/error refusals"
     }
   ],
   "kept_mutants": [
