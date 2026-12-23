@@ -47,3 +47,8 @@ async test "SSH desktop separates login and foreground from a locked on-demand d
 async test "screen sharing checks the chosen RFB path and closes the one local connection" {
   holder_lab("here", lab="tests/screen-lab")
 }
+
+///|
+async test "Rex opens one viewer for the named live client in the verified block" {
+  holder_lab("here", lab="tests/viewer-lab")
+}

@@ -3,7 +3,7 @@ let holder_bridge : String =
   #|import select, socket
   #|loopback = '127.0.0.1'
   #|
-  #|def bridge(conn,reader,writer):
+  #|def bridge(conn,reader,writer,ws=None):
   #|    # Backpressure in either direction must still let the other side drain.
   #|    sock = conn.fileno()
   #|    for fd in (sock,reader,writer):
@@ -12,19 +12,31 @@ let holder_bridge : String =
   #|    buffers = {writer:b'',sock:b''}
   #|    while paths or any(buffers.values()):
   #|        reads = [fd for fd,out in paths.items() if not buffers[out]]
+  #|        # Bound queued pong replies without stopping input during a display update.
+  #|        if ws and len(buffers[sock])>65536 and sock in reads:
+  #|            reads.remove(sock)
   #|        writes = [fd for fd,b in buffers.items() if b]
   #|        ready,writable,_ = select.select(reads,writes,[])
   #|        for fd in writable:
   #|            buffers[fd] = buffers[fd][os.write(fd,buffers[fd]):]
   #|        for fd in ready:
   #|            block = os.read(fd,65536)
-  #|            if block:
-  #|                buffers[paths[fd]] = block
+  #|            if block and ws and fd==sock:
+  #|                ws.receive_data(block)
+  #|                for event in ws.events():
+  #|                    if isinstance(event,events.BytesMessage):
+  #|                        buffers[writer] += event.data
+  #|                    elif isinstance(event,events.Ping):
+  #|                        buffers[sock] += ws.send(event.response())
+  #|                    elif not isinstance(event,events.Pong):
+  #|                        return
+  #|            elif block:
+  #|                buffers[paths[fd]] += ws.send(events.BytesMessage(data=block)) if ws else block
   #|            else:
   #|                paths.clear()
   #|                break
   #|
-  #|def caller(conn):
+  #|def caller(conn,pid=None):
   #|    # Verify the connecting side, not our own accepted descriptor.
   #|    peer,here = conn.getpeername()[1],conn.getsockname()[1]
   #|    lines = subprocess.check_output(['/usr/sbin/lsof','-nP','-a','-iTCP:'+str(peer),
@@ -33,10 +45,11 @@ let holder_bridge : String =
   #|    for line in lines:
   #|        if line.startswith('p'):
   #|            owner = None
+  #|            process = line[1:]
   #|        if line.startswith('u'):
   #|            owner = line[1:]
   #|        if line=='n%s:%d->%s:%d'%(loopback,peer,loopback,here):
-  #|            return owner==str(uid)
+  #|            return owner==str(uid) and (pid is None or process==str(pid))
   #|    return False
 
 ///|

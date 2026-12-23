@@ -1,0 +1,287 @@
+"""A background pane, two synthetic Rex apps, a mock browser and loopback peers."""
+import base64, hashlib, http.client, json, os, re, select, shutil, signal, socket, subprocess, sys, zipfile
+from contextlib import contextmanager
+from pathlib import Path
+from urllib.parse import urlsplit
+
+work = Path(sys.argv[1]).resolve()
+source = (work/'client').read_text()
+phone = 'client:00000000-0000-7000-8000-000000000001'
+other = 'client:00000000-0000-7000-8000-000000000003'
+pane = 'block:00000000-0000-7000-8000-000000000002'
+old = 'block:00000000-0000-7000-8000-000000000004'
+target = 'mini.family.ts.net'
+delivery = ['--client',phone,'--block',pane]
+loop = '127.0.0.1'
+limit = 20
+# Pass the invitation only on a private pipe, like Rex would. Record no URLs.
+fixture = '''
+holder = lambda:'alice'
+mode,pipe,phone,other,pane,old = sys.argv[2:]
+parent = os.getppid()
+opened = False
+def call(argv,**kw):
+    global opened
+    if argv[0]=='/usr/sbin/lsof':
+        return original(argv,**kw)
+    assert argv[:2]==['rex','--autostart=false']
+    assert kw['stderr']==subprocess.DEVNULL and 'REX_CLIENT' not in kw['env']
+    assert 'REX_SERVER' not in kw['env'] and kw['env'].get('REX_BLOCK',pane)==pane
+    args = argv[2:]
+    if args==['server','status','--json']:
+        return json.dumps(dict(pid=parent+int(mode=='wrong-pid'),you=dict(uid=uid,transport='unix')))
+    if args==['block','ls','--quiet','--short=false','-s',pane]:
+        return pane+'\\n'
+    if args==['block','ls','--quiet','--short=false','-s',old]:
+        return old+'\\n'
+    if args[:3]==['client','ls','--json'] and args[3:] in (['-s',pane],['-s',old]):
+        app = dict(client_id=phone,connection_state='connected',info=dict(kind='app',label='same'))
+        if mode=='lost' or mode=='gone' and opened:
+            app['connection_state']='lost'
+        if mode=='cli':
+            app['info']['kind']='cli'
+        rows = [dict(app,client_id=other)]
+        if args[-1]==pane:
+            rows.append(app)
+        if mode=='duplicate':
+            rows.append(app)
+        return json.dumps(dict(clients=rows))
+    assert args[:-1]==['--client',phone,'open','--'] and not opened
+    opened = True
+    os.write(int(pipe),args[-1].encode()+b'\\n')
+    if mode=='decline':
+        raise subprocess.CalledProcessError(1,argv,stderr=b'private')
+    return ''
+original = subprocess.check_output
+subprocess.check_output = call
+if sys.platform!='darwin' or mode in ('foreign','proxy-uid'):
+    caller = lambda sock,pid=None: mode!='foreign' and (mode!='proxy-uid' if pid is None else pid==parent)
+'''
+script = source.replace("if __name__ == '__main__':",fixture+"\nif __name__ == '__main__':")
+assets = work/'.dockhand'/'viewer'
+assets.mkdir(mode=0o700,parents=True)
+archive = assets/'noVNC-1.7.0.zip'
+host = 'localhost:43210' # The phone can choose a different port.
+origin = 'http://'+host
+
+@contextmanager
+def command(*args,mode='ok'):
+    r,w = os.pipe()
+    env = dict(HOME=str(work),REX_CLIENT=other,REX_BLOCK=old,REX_SERVER='incorrect',PATH='/nonexistent')
+    with os.fdopen(r,'rb') as reader, subprocess.Popen(
+        [sys.executable,'-IS','-c',script,json.dumps(['screen',*args]),mode,str(w),phone,other,pane,old],
+        pass_fds=(w,),env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,bufsize=0) as proc:
+        os.close(w)
+        try:
+            yield proc,reader
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+
+def finish(proc,code=0):
+    out,err = proc.communicate(timeout=limit)
+    assert proc.returncode==code and not err,(proc.returncode,err[:100])
+    assert all(item not in out for item in (b'http:',b'private',b'websockify',phone.encode(),b'RFB 003'))
+    return [json.loads(line) for line in out.splitlines()]
+
+def refuse(*args,mode='ok',hint=''):
+    with command(*args,mode=mode) as (proc,pipe):
+        answer, = finish(proc,1)
+        assert not pipe.read() and hint in answer['fix'],answer
+        assert answer['error']=='holder_unavailable'
+
+refuse('--check-viewer',hint='noVNC')
+refuse(target,'--direct',*delivery,hint='--check-viewer')
+# Stand in for the large upstream distribution. The transport wheels are the
+# real unmodified archives with their licenses. An optional local replay uses
+# the official viewer and the production digest too.
+for wheel in Path('tests/viewer').glob('*.whl'):
+    shutil.copy(wheel,assets)
+if len(sys.argv)>3:
+    shutil.copy(sys.argv[3],archive)
+else:
+    with zipfile.ZipFile(archive,'w') as z:
+        z.writestr('noVNC-1.7.0/vnc.html','<script type="module">UI.start({ settings: { mandatory: mandatory } });</script>')
+        z.writestr('noVNC-1.7.0/app/ui.js','// UI.start')
+        z.writestr('noVNC-1.7.0/tests/private.js','private')
+    script = script.replace('d55e9cce9a611294df33c7200f32f35108652de2d86a468bebcfc6f2a1c9a196',
+                            hashlib.sha256(archive.read_bytes()).hexdigest())
+for path in assets.iterdir():
+    data = path.read_bytes()
+    path.write_bytes(data+b'tamper')
+    refuse('--check-viewer',hint='--check-viewer')
+    path.write_bytes(data)
+with command('--check-viewer') as (proc,pipe):
+    assert finish(proc)==[dict(stage='verified',viewer='noVNC 1.7.0')]
+    assert not pipe.read()
+
+def event(proc,stage):
+    assert select.select([proc.stdout],[],[],limit)[0]
+    line = proc.stdout.readline()
+    assert line and json.loads(line)==dict(stage=stage),stage
+
+@contextmanager
+def opened(mode='ok',direct=False):
+    with command(target,*(['--direct'] if direct else route),*delivery,mode=mode) as (proc,pipe):
+        assert select.select([pipe],[],[],limit)[0]
+        url = urlsplit(pipe.readline().decode().strip())
+        assert url.scheme=='http' and url.hostname=='localhost' and not url.query and not url.fragment
+        assert len(url.path)>=33
+        addr = (loop,url.port)
+        if mode!='decline':
+            event(proc,'requested')
+        yield proc,addr,url.path
+    with socket.socket() as s:
+        s.settimeout(limit)
+        assert s.connect_ex(addr)!=0
+
+def page(addr,path,authority=host,headers={},code=200):
+    h = http.client.HTTPConnection(*addr,timeout=limit)
+    try:
+        h.request('GET',path,headers=dict(Host=authority,**headers))
+        resp = h.getresponse()
+        assert resp.status==code,resp.status
+        data = resp.read()
+        if code==200:
+            assert resp.getheader('Cache-Control')=='no-store'
+            assert resp.getheader('Referrer-Policy')=='no-referrer'
+            assert "frame-ancestors 'none'" in resp.getheader('Content-Security-Policy')
+        else:
+            assert not data
+        return data
+    finally:
+        h.close()
+
+def load(proc,addr,path):
+    html = page(addr,path)
+    assert b'UI.start' in html and b'private' not in html
+    event(proc,'page')
+    match = re.search(rb'"path":\s*"([^"]+)"',html)
+    assert match and b'"autoconnect": true' in html and b'"reconnect": false' in html
+    return '/'+match[1].decode()
+
+def upgrade(addr,path,site=origin,authority=host):
+    s = socket.create_connection(addr,timeout=limit)
+    s.sendall(('GET '+path+' HTTP/1.1\r\nHost: '+authority+'\r\nConnection: Upgrade\r\n'
+               'Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: '
+               +base64.b64encode(os.urandom(16)).decode()+'\r\n'
+               +('Origin: '+site+'\r\n' if site else '')+'\r\n').encode())
+    return s
+
+def exact(s,n):
+    b = b''
+    while len(b)<n:
+        part = s.recv(n-len(b))
+        assert part
+        b += part
+    return b
+
+with socket.socket() as proxy:
+    proxy.bind((loop,0))
+    proxy.listen()
+    proxy.settimeout(limit)
+    config = work/'tailhopper.json'
+    config.write_text(json.dumps([dict(user_enabled=True,claimed_magic_dns_suffix='family.ts.net',
+                                     socks_port=proxy.getsockname()[1])]))
+    route = ['--tailhopper',str(config)]
+    for bad in [delivery[:2],delivery[2:],['--client',phone[-8:],'--block',pane],
+                ['--client',phone,'--block',pane[-8:]],['--client',phone,'--block',old],
+                ['--client',phone[:-1]+'6','--block',pane],delivery+['--password','private']]:
+        refuse(target,*route,*bad)
+    for mode in ('lost','cli','duplicate'):
+        refuse(target,*route,*delivery,mode=mode)
+    for name in ['mini.other.ts.net','127.0.0.1',target+':22','private@'+target]:
+        refuse(name,*route,*delivery)
+    for mode in ('decline','interrupt','timeout','foreign','wrong-pid'):
+        with opened(mode,direct=True) as (proc,addr,path):
+            if mode in ('foreign','wrong-pid'):
+                with socket.create_connection(addr,timeout=limit) as conn:
+                    assert not conn.recv(1)
+            if mode in ('interrupt','timeout'):
+                proc.send_signal(signal.SIGINT if mode=='interrupt' else signal.SIGALRM)
+            if mode=='interrupt':
+                assert finish(proc)==[dict(stage='stopped')]
+            else:
+                assert 'error' in finish(proc,1)[-1]
+    for mode in ('origin','absent','duplicate-origin','authority','replay','gone','path'):
+        with opened(mode) as (proc,addr,path):
+            ws = load(proc,addr,path)
+            if mode=='replay':
+                page(addr,path,code=404)
+                proc.send_signal(signal.SIGINT)
+                finish(proc)
+                continue
+            site = {'origin':'http://example.org','absent':'','duplicate-origin':origin+'\r\nOrigin: '+origin}.get(mode,origin)
+            with upgrade(addr,ws+'/22' if mode=='path' else ws,site,
+                         'localhost:43211' if mode=='authority' else host) as app:
+                assert not app.recv(100).startswith(b'HTTP/1.1 101')
+            assert 'error' in finish(proc,1)[-1]
+    assert not select.select([proxy],[],[],0)[0]
+    with opened() as (p1,a1,t1),opened() as (p2,a2,t2):
+        page(a2,t1,code=404)
+        first,second = load(p1,a1,t1),load(p2,a2,t2)
+        assert first!=second
+        with upgrade(a2,first) as crossed:
+            assert not crossed.recv(1)
+        assert 'error' in finish(p2,1)[-1]
+        p1.terminate()
+        assert finish(p1)==[dict(stage='stopped')]
+    assert not select.select([proxy],[],[],0)[0]
+    for mode in ('close','interrupt','remote','banner','proxy-uid','duration'):
+        with opened(mode) as (proc,addr,path):
+            page(addr,'/../client',code=404)
+            page(addr,path,authority='example.org',code=404)
+            page(addr,path,headers={'Sec-Fetch-Site':'cross-site'},code=404)
+            page(addr,path+'?password=private',code=404)
+            ws = load(proc,addr,path)
+            assert b'UI' in page(addr,'/app/ui.js')
+            page(addr,'/tests/private.js',code=404)
+            page(addr,'/app/../client',code=404)
+            with upgrade(addr,ws) as app:
+                reply = b''
+                while not reply.endswith(b'\r\n\r\n'):
+                    reply += exact(app,1)
+                assert reply.startswith(b'HTTP/1.1 101')
+                event(proc,'websocket')
+                with socket.socket() as second:
+                    assert second.connect_ex(addr)!=0
+                with proxy.accept()[0] as peer:
+                    peer.settimeout(limit)
+                    assert exact(peer,3)==b'\x05\x01\x00'
+                    peer.sendall(b'\x05\x00')
+                    if mode=='proxy-uid':
+                        assert not peer.recv(1)
+                        assert 'SOCKS5 peer' in finish(proc,1)[-1]['fix']
+                        continue
+                    want = b'\x05\x01\x00\x03'+bytes([len(target)])+target.encode()+b'\x17\x0c'
+                    assert exact(peer,len(want))==want
+                    greeting = b'RFB 003.889\n'
+                    peer.sendall(b'\x05\x00\x00\x01'+bytes(6)+(b'wrong banner' if mode=='banner' else greeting))
+                    if mode=='banner':
+                        assert 'RFB' in finish(proc,1)[-1]['fix']
+                        continue
+                    event(proc,'rfb')
+                    assert exact(app,14)==b'\x82\x0c'+greeting
+                    if mode=='duration':
+                        proc.send_signal(signal.SIGALRM)
+                        assert 'Timeout' in finish(proc,1)[-1]['fix']
+                        assert not peer.recv(1) and not app.recv(1)
+                        continue
+                    app.sendall(b'\x89\x80'+bytes(4))
+                    assert exact(app,2)==b'\x8a\x00'
+                    app.sendall(b'\x82\x87'+bytes(4)+b'private')
+                    assert exact(peer,7)==b'private'
+                    peer.sendall(b'test')
+                    assert exact(app,6)==b'\x82\x04test'
+                    if mode=='interrupt':
+                        proc.send_signal(signal.SIGINT)
+                    elif mode=='close':
+                        app.close()
+                    else:
+                        peer.close()
+                    assert finish(proc)==[dict(stage='stopped' if mode=='interrupt' else 'closed')]
+                    if mode!='remote':
+                        assert not peer.recv(1)
+                    if mode!='close':
+                        assert not app.recv(1)
+print('passed')

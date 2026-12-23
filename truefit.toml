@@ -787,3 +787,12 @@ name = "screen-manual"
 says = "For manual use on the same Mac, --url-only skips launch."
 source = "docs/adr/0028-screen-sharing.md:9"
 check = ["test screen sharing checks the chosen RFB path and closes the one local connection"]
+
+[[promise]]
+name = "screen-rex"
+says = "Require a full block and a unique connected app in its session at delivery and again before forwarding."
+source = "docs/adr/0030-rex-screen.md:3"
+check = [
+  "test Rex opens one viewer for the named live client in the verified block",
+  "test screen sharing is documented and stays outside the operator API",
+]
