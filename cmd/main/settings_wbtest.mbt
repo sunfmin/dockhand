@@ -48,6 +48,17 @@ async test "Settings restricts navigation and changes to a reviewed Dock control
     }
     let token = "1234." + "a".repeat(64)
     for
+      op in [
+        ["view", "dock"],
+        ["set", "dock", "animate", "on", token],
+        ["set", "dock", "animate", "off", token, "--dry-run"],
+      ] {
+      assert_eq(
+        field(invoke(exe, env, [..settings, ..op]), "status"),
+        "unsupported",
+      )
+    }
+    for
       bad in [
         ["set", "dock", "animate", "on"],
         ["set", "dock", "animate", "on", "--server"],
@@ -148,7 +159,7 @@ async test "path targets and Remote Desktop never borrow a bundle answer" {
         "dockhand mac settings open remote-desktop",
       )
     }
-    for bad in ["../sender", "/tmp/bad\nname", "--server"] {
+    for bad in ["../sender", "/tmp/../sender", "/tmp/bad\nname", "--server"] {
       invoke(exe, env, [..prefix, "ScreenCapture", bad], code=2) |> ignore
     }
   }

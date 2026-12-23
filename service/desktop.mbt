@@ -1,23 +1,37 @@
 ///|
+async fn mac_platform() -> Result[Unit, String] {
+  match inspect_local("uname", ["-s"]) {
+    Ok(os) if os.trim() == "Darwin" => Ok(())
+    Ok(_) => Err("unsupported")
+    Err(reason) => Err(reason)
+  }
+}
+
+///|
+fn desktop_failure(
+  command : String,
+  fix : String,
+  reason~ : String = "unavailable",
+) -> @core.Answer {
+  report({
+    "mac": Json::string(command),
+    "status": if reason == "unsupported" {
+      "unsupported"
+    } else {
+      "unavailable"
+    },
+    "fix": Json::string(fix),
+  })
+}
+
+///|
 /// Keep stdout on the original terminal for the exact same foreground test
 /// as here. The isolated reader returns its projection on a private pipe.
 /// No holder observations enter a Request or the machine report.
 pub async fn mac_desktop() -> @core.Answer {
   let retry = "Run dockhand mac desktop status as the signed-in account with its own home and /usr/bin/python3 on the target Mac."
-  let absent : Json = {
-    "mac": "desktop",
-    "status": "unavailable",
-    "fix": Json::string(retry),
-  }
-  match inspect_local("uname", ["-s"]) {
-    Ok(os) if os.trim() == "Darwin" => ()
-    Ok(_) =>
-      return report({
-        "mac": "desktop",
-        "status": "unsupported",
-        "fix": Json::string(retry),
-      })
-    Err(_) => return report(absent)
+  if mac_platform() is Err(reason) {
+    return desktop_failure("desktop", retry, reason~)
   }
   let result = @async.with_timeout_opt(20000, () => {
     @process.run(
@@ -35,7 +49,7 @@ pub async fn mac_desktop() -> @core.Answer {
     p.exit_code == 0 &&
     (@json.parse(p.stderr_text()) catch { _ => Json::null() }) is Object(fields) &&
     fields.get("next") is Some(Array(steps)) else {
-    return report(absent)
+    return desktop_failure("desktop", retry)
   }
   let mdm = mdm_status()
   fields["mdm"] = Json::string(mdm)

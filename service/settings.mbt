@@ -13,24 +13,15 @@ pub async fn mac_settings(args : Array[String]) -> @core.Answer {
       stamp.length() > 0 &&
       stamp.length() <= 12 &&
       stamp.iter().all(c => c is ('0'..<='9')) &&
-      hash.length() == 64 &&
-      hash.iter().all(c => c is ('0'..<='9' | 'a'..<='f'))
+      @core.checksum(hash.to_owned())
     _ => false
   }
   guard valid else {
     return @core.Answer::usage("See dockhand mac settings --help.")
   }
-  let failure = fn(status : String) {
-    report({
-      "mac": "settings",
-      "status": Json::string(status),
-      "fix": "Check your own login and /usr/bin/python3 with dockhand mac desktop status. Verify the screen before retrying.",
-    })
-  }
-  match inspect_local("uname", ["-s"]) {
-    Ok(os) if os.trim() == "Darwin" => ()
-    Ok(_) => return failure("unsupported")
-    Err(_) => return failure("unavailable")
+  let retry = "Check your own login and /usr/bin/python3 with dockhand mac desktop status. Verify the screen before retrying."
+  if mac_platform() is Err(reason) {
+    return desktop_failure("settings", retry, reason~)
   }
   guard inspect_local(
       "/usr/bin/python3",
@@ -39,7 +30,7 @@ pub async fn mac_settings(args : Array[String]) -> @core.Answer {
     )
     is Ok(out) &&
     (@json.parse(out) catch { _ => Json::null() }) is Object(fields) else {
-    return failure("unavailable")
+    return desktop_failure("settings", retry)
   }
   report(Json::object(fields))
 }
