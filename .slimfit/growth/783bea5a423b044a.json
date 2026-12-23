@@ -1,0 +1,10 @@
+{
+  "tree": "e4a84a776042e50947f318ceb31d58125eaddad4+d1fba762150c532c",
+  "lines": 715,
+  "serves": "dockhand#80",
+  "considered": "Reused the holder boundary, console, SOCKS, Rex viewer and path verification. Delegated authentication uses the same pinned noVNC in an isolated Chromium process, and the native form and GUI exit need separate bounded lifetimes.",
+  "reviewer": "agy:fcef22a0-44a5-4e3e-936d-ff366bcd6fe9:default",
+  "author": "codex:70797118-b38f-543b-ae15-3dd45b50d2de:default",
+  "cut": "service/screen_owner.mbt: use subprocess.Popen as a context manager in child to drop manual wait/pipe cleanup, reuse settings_session's session() in identity() (adding settings_session to here in service/holder.mbt) instead of repeating console/gui checks, and delete the dead initial lock='unknown' in after_close; service/screen_secret.mbt: factor the repeated local-desktop/rex_live check in enroll into one helper and fold sorted(item['fields'])==['Host','Password','Username'] into matches() in credential; service/screen_client.mbt: inline start into html's module script to drop /start.js routing and loop the process.on/page.on stop handlers.",
+  "answer": "Applied all cuts. Popen owns its streams, session checks and Secret validation are shared, the unused lock assignment and script route are gone and the client reuses stop handlers. The holder tests and both isolated Chromium challenges still pass."
+}
