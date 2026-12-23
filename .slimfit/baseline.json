@@ -156,14 +156,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "jobs/jobs.mbt",
-      "prod_lines": 380,
-      "commits_90d": 5,
-      "commits_total": 5,
-      "reason": "run handles capacity, claims and lease renewal for the scheduler and preflight. Job::step hides cancellation and checkpoint recovery from preflight. jobs/review.mbt keeps enqueue in the intent transaction required by ADR 0003. White-box tests use claim and beat to simulate lost leases, while CLI tests verify recovery after killing a runner. All four upgrades changed only the tide-cli header."
-    },
-    {
-      "suite": "moonbit",
       "file": "operators/operators.mbt",
       "prod_lines": 313,
       "commits_90d": 5,
@@ -265,6 +257,14 @@
       "commits_90d": 12,
       "commits_total": 12,
       "reason": "Verbatim tide-cli skeleton 44 file (all 13 commits in 90d are tide-cli skeleton upgrades 25..44; its skeleton hash still holds). Already deep: Help[C], Command, Table, Arg, CommandHelp and Topic hide placeholder expansion, help: link validation, heading nesting, manual/index rendering, HTTP path derivation (Help::paths) and whole-manual check() behind an opaque public interface tested through help_test.mbt and cmd/main/main_wbtest.mbt. Splitting or editing it here would scatter Help[C] and fork it from tide-cli upgrade."
+    },
+    {
+      "suite": "moonbit",
+      "file": "jobs/jobs.mbt",
+      "prod_lines": 403,
+      "commits_90d": 12,
+      "commits_total": 12,
+      "reason": "Verbatim tide-cli skeleton 44 file (all 13 commits in 90d are tide-cli skeleton upgrades; its skeleton hash still holds). Already deep: queue, state, list, cancel, requeue, requeue_lost, events, Job::step/emit, run and spawn hide the entire SQLite job queue, simulated/wall clock lease expiry, step checkpointing and repeatability, concurrency limits, heartbeats and runner claiming behind one small interface (State, Job, JobError). Dockhand-specific review transitions already live separately in jobs/review.mbt; editing jobs/jobs.mbt would fork it from tide-cli upgrade."
     }
   ],
   "kept_spans": [
