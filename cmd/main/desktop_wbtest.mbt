@@ -42,3 +42,53 @@ async test "local desktop and permission commands give full help and reject serv
     }
   }
 }
+
+///|
+/// The isolated reader accepts only the account's own home, so this one runs
+/// under the real HOME. Its tools write nothing, and only their answers are
+/// asserted, never what the host's own session shows.
+async test "observed desktop status names each missing enrollment and grant with its recovery step" {
+  let root = @tempdir.make("dockhand-desktop-")
+  defer @fs.remove(root, recursive=true)
+  let env = { "HOME": @env.get_env_var("HOME").unwrap(), "PATH": root }
+  let exe = binary()
+  async fn tool(name : String, script : String) {
+    @fs.write_text(root + "/" + name, "#!/bin/sh\n" + script, permission=0o700)
+  }
+  tool("uname", "echo Darwin\n")
+  tool(
+    "tccutil",
+    (
+      #|case "$*" in
+      #|  --info) echo 'list -s SERVICE -b BUNDLE_ID' >&2; exit 64 ;;
+      #|  'list -s ScreenCapture -b com.apple.screensharing.agent') echo granted ;;
+      #|  *) echo denied; exit 1 ;;
+      #|esac
+      #|
+    ),
+  )
+  for
+    (reply, mdm) in [
+      ("MDM enrollment: No", "not_enrolled"),
+      ("private", "unknown"),
+      ("MDM enrollment: Yes (User Approved)", "enrolled"),
+    ] {
+    tool("profiles", "echo '\{reply}'\n")
+    let data = invoke(exe, env, ["mac", "desktop", "status"])
+    guard data
+      is {
+        "status": "observed",
+        "mdm": String(found),
+        "permissions": { "recording": "granted", "control": "not_granted", .. },
+        "next": steps,
+        ..
+      } else {
+      fail(data.stringify())
+    }
+    assert_eq(found, mdm)
+    let steps = steps.stringify()
+    assert_eq(steps.contains("Finish Hexnode enrollment"), mdm != "enrolled")
+    assert_true(steps.contains("dockhand mac permission PostEvent"))
+    assert_false(steps.contains("dockhand mac permission ScreenCapture"))
+  }
+}
