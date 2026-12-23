@@ -1,6 +1,6 @@
 # Bind one login to the original console
 
-One holder invocation authorizes one attempt on the registered route. Pin the full DNS name, SSH Ed25519 key, platform and directory UUIDs, UID and short account. Carry the viewer through that same verified SSH connection to system Screen Sharing. Recheck the console during forwarding. A second connection to an address that answered a greeting could reach a different machine. Remove the registration for manual use only.
+One holder invocation authorizes one attempt on the registered route. Pin the full DNS name, SSH Ed25519 key, platform and directory UUIDs, UID and short account. Carry the viewer through that same verified SSH connection to system Screen Sharing. Recheck the console during forwarding. A second connection to an address that answered a greeting could reach a different machine. Remove the registration to revoke this option.
 
 ## Native entry
 
@@ -16,6 +16,6 @@ The controller saw false over SSH and twice saw true with protocol 2 and exit 0 
 
 ## Replay
 
-Run `. scripts/moon-path && moon test --target native service/holder_wbtest.mbt cmd/main/holder_wbtest.mbt`. With the optional viewer installed run `tests/login-browser "$HOME/.dockhand/viewer"`. Chromium 1255 requested credentials for ARD and stopped for password-only authentication.
+Run `. scripts/moon-path && moon test --target native service/holder_wbtest.mbt cmd/main/holder_wbtest.mbt`. With the optional viewer installed run `tests/login-browser "$HOME/.dockhand/viewer"`. Chromium 1255 requested credentials for ARD and stopped for legacy password authentication.
 
-Only the controller repeats `dockhand here screen "$FQDN" --tailhopper "$CONFIG" --login-once --hold 660` and `~/.local/bin/dockhand mac settings diagnose "$EXE" "$SHA256"`. Recheck the application records per ADR 0029 and the lock separately with `~/.local/bin/dockhand here screen-id`. No device trial gates a release under ADR 0023.
+Reserve the live replay for the controller. Repeat `dockhand here screen "$FQDN" --tailhopper "$CONFIG" --login-once --hold 660` and `~/.local/bin/dockhand mac settings diagnose "$EXE" "$SHA256"`. Recheck the application records per ADR 0029 and the lock separately with `~/.local/bin/dockhand here screen-id`. No device trial gates a release under ADR 0023.

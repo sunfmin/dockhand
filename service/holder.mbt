@@ -18,8 +18,8 @@ fn holder_script(name : String) -> String {
   let action = match name {
     "here" =>
       [
-        here_session, desktop_session, holder_bridge, screen_action, viewer_action,
-        screen_owner, screen_secret, screen_client, here_action,
+        here_session, desktop_session, settings_session, holder_bridge, screen_action,
+        viewer_action, screen_owner, screen_secret, screen_client, here_action,
       ].join("\n")
     "sender" =>
       [

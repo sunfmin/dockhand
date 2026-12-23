@@ -6,11 +6,10 @@ let screen_owner : String =
   #|    return hashlib.sha256(text.encode()).hexdigest()
   #|
   #|def identity():
-  #|    account = holder()
-  #|    require(status()['console']=='self' and launch(f'gui/{uid}')=='present')
-  #|    row = console_session(strict=True)
-  #|    session = row.get('kCGSSessionIDKey')
-  #|    require(type(session) is int and session>0 and row.get('kCGSSessionUserNameKey',account)==account)
+  #|    row = session()
+  #|    account = pwd.getpwuid(uid).pw_name
+  #|    number = row.get('kCGSSessionIDKey')
+  #|    require(type(number) is int and number>0 and row.get('kCGSSessionUserNameKey',account)==account)
   #|    def identifier(field,*cmd):
   #|        code,data = read(*cmd)
   #|        require(code==0)
@@ -20,7 +19,7 @@ let screen_owner : String =
   #|    guid = identifier('','/usr/bin/dsmemberutil','getuuid','-u',str(uid))
   #|    pin = digest(f'{machine}/{guid}/{uid}/{account}')
   #|    boot = identifier('','/usr/sbin/sysctl','-n','kern.bootsessionuuid')
-  #|    return dict(pin=pin,uid=uid,user=digest(account),session=digest(f'{boot}/{session}'),lock=lock_state(row))
+  #|    return dict(pin=pin,uid=uid,user=digest(account),session=digest(f'{boot}/{number}'),lock=lock_state(row))
   #|
   #|def own_screen(action):
   #|    global fix
@@ -93,21 +92,17 @@ let screen_owner : String =
   #|
   #|@contextmanager
   #|def child(args,env=clean,**kw):
-  #|    proc = subprocess.Popen(args,env=env,stdout=subprocess.PIPE,bufsize=0,
-  #|                            stderr=kw.pop('stderr',subprocess.DEVNULL),**kw)
-  #|    try:
-  #|        yield proc
-  #|    finally:
-  #|        if proc.poll() is None:
-  #|            proc.terminate()
-  #|            try:
-  #|                proc.wait(timeout=2)
-  #|            except subprocess.TimeoutExpired:
-  #|                proc.kill()
-  #|        proc.wait()
-  #|        for pipe in (proc.stdin,proc.stdout,proc.stderr):
-  #|            if pipe:
-  #|                pipe.close()
+  #|    with subprocess.Popen(args,env=env,stdout=subprocess.PIPE,bufsize=0,
+  #|                          stderr=kw.pop('stderr',subprocess.DEVNULL),**kw) as proc:
+  #|        try:
+  #|            yield proc
+  #|        finally:
+  #|            if proc.poll() is None:
+  #|                proc.terminate()
+  #|                try:
+  #|                    proc.wait(timeout=2)
+  #|                except subprocess.TimeoutExpired:
+  #|                    proc.kill()
   #|
   #|trusted = dict(clean,PATH=os.getenv('PATH',system))
   #|
@@ -172,7 +167,6 @@ let screen_owner : String =
   #|            'Confirm the original Mac and user before any input.')
   #|
   #|def after_close(ssh,entry,initial):
-  #|    lock = 'unknown'
   #|    try:
   #|        lock = observe_peer(ssh,entry,initial)['lock']
   #|        if lock!='locked':

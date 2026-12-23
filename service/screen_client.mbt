@@ -17,9 +17,7 @@ let screen_client : String =
   #|    finally { process.exit(0); }
   #|}
   #|lines.on('close', stop);
-  #|process.on('SIGTERM', stop);
-  #|process.on('unhandledRejection', stop);
-  #|process.on('uncaughtException', stop);
+  #|for (const event of ['SIGTERM','unhandledRejection','uncaughtException']) process.on(event,stop);
   #|(async () => {
   #|    const assets = await read();
   #|    const [rx, tx] = process.argv.slice(1).map(Number);
@@ -28,8 +26,7 @@ let screen_client : String =
   #|    browser = await chromium.launch({chromiumSandbox:true, args:['--disable-breakpad','--disable-crash-reporter']});
   #|    const page = await browser.newPage({serviceWorkers:'block',acceptDownloads:false});
   #|    const site = 'https://screen.invalid/';
-  #|    const html = '<!doctype html><body><script type="module" src="/start.js"></script>';
-  #|    const start = `
+  #|    const html = `<!doctype html><body><script type="module">
   #|        import RFB from '/core/rfb.js';
   #|        // Expose the routed socket's inherited properties on the raw channel.
   #|        const socket = new WebSocket('wss://screen.invalid/stream');
@@ -49,13 +46,12 @@ let screen_client : String =
   #|            client.sendCredentials(await window.credentials());
   #|        });
   #|        client.addEventListener('connect', () => sent ? window.connected() : window.finish());
-  #|    `;
+  #|    </script>`;
   #|    await page.route('**/*', route => {
   #|        const url = route.request().url();
   #|        if (url === site) return route.fulfill({contentType:'text/html',body:html});
   #|        if (!url.startsWith(site)) return route.abort();
-  #|        const path = url.slice(site.length-1);
-  #|        const body = path === '/start.js' ? start : assets[path];
+  #|        const body = assets[url.slice(site.length-1)];
   #|        return body ? route.fulfill({contentType:'text/javascript',body}) : route.abort();
   #|    });
   #|    let asked = false, opened = false;
@@ -67,8 +63,7 @@ let screen_client : String =
   #|    });
   #|    await page.exposeFunction('connected', () => console.log('connected'));
   #|    await page.exposeFunction('finish', () => { void stop(); });
-  #|    page.on('pageerror', stop);
-  #|    page.on('crash', stop);
+  #|    for (const event of ['pageerror','crash']) page.on(event,stop);
   #|    await page.routeWebSocket('**/*', ws => {
   #|        if (opened || ws.url() !== 'wss://screen.invalid/stream') return stop();
   #|        opened = true;

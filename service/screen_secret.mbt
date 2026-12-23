@@ -68,13 +68,14 @@ let screen_secret : String =
   #|    global fix
   #|    fix = 'For a missing Secret select --local in foreground Terminal or --client FULL_ID --block FULL_BLOCK_ID in Rex.'
   #|    local = delivery==['--local']
-  #|    if local:
-  #|        require(status()['desktop'])
-  #|        pid = None
-  #|    else:
-  #|        app = destination(delivery)
-  #|        pid = rex_pid()
-  #|        rex_live(*app)
+  #|    app = None if local else destination(delivery)
+  #|    pid = None if local else rex_pid()
+  #|    def check():
+  #|        if local:
+  #|            require(status()['desktop'])
+  #|        else:
+  #|            rex_live(*app)
+  #|    check()
   #|    fix = 'Check optokens doctor, the native one-time form and the chosen device. Check optokens list before starting again.'
   #|    signal.alarm(600)
   #|    try:
@@ -93,7 +94,7 @@ let screen_secret : String =
   #|            server.listen(2)
   #|            location = 'http://localhost:'+str(server.getsockname()[1])+'/'
   #|            if local:
-  #|                require(status()['desktop'])
+  #|                check()
   #|                subprocess.run(['/usr/bin/open',location],check=True,timeout=5,env=clean,
   #|                               stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
   #|            else:
@@ -104,10 +105,7 @@ let screen_secret : String =
   #|            for _ in range(6):
   #|                with server.accept()[0] as conn:
   #|                    require(caller(conn,pid))
-  #|                    if local:
-  #|                        require(status()['desktop'])
-  #|                    else:
-  #|                        rex_live(*app)
+  #|                    check()
   #|                    seen = form_request(conn,url,proc,authority,cookie)
   #|                    if seen and authority:
   #|                        break
@@ -132,13 +130,14 @@ let screen_secret : String =
   #|    name,account = entry['service'],entry['account']
   #|    args = [name,'--account',account]
   #|    def matches(item):
-  #|        return item['service']==name and item['account']==account and item['kind']=='static'
+  #|        return (item['service']==name and item['account']==account and item['kind']=='static'
+  #|                and sorted(item['fields'])==['Host','Password','Username'])
   #|    def listed(env):
   #|        rows = tokens('list',offline=env is trusted,env=env)
   #|        found = [r for r in rows['secrets'] if r['service']==name and r['account']==account]
   #|        if found:
   #|            item, = found
-  #|            require(matches(item) and sorted(item['fields'])==['Host','Password','Username'])
+  #|            require(matches(item))
   #|        return bool(found)
   #|    lock = os.open(root,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
   #|    try:
@@ -167,7 +166,7 @@ let screen_secret : String =
   #|        os.close(lock)
   #|    fix = 'Stop. Verify the exact Host, Username and Password in your registered static Secret. No login was attempted.'
   #|    fields = item['fields']
-  #|    require(matches(item) and sorted(fields)==['Host','Password','Username'] and fields['Host']==host
+  #|    require(matches(item) and fields['Host']==host
   #|            and digest(fields['Username'])==initial['user'])
   #|    for key in ('Username','Password'):
   #|        require(0<len(fields[key].encode())<=63 and '\0' not in fields[key])
