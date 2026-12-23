@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Only the controller repeats the paired trial with `dockhand here screen \"$FQDN\" --tailhopper \"$CONFIG\" --client \"$CLIENT\" --block \"$BLOCK\"`. Observe request, page, WebSocket and greeting separately.",
+  "source": "docs/adr/0030-rex-screen.md:19",
+  "why": "This names who conducts the paired-device acceptance trial. The offline suite exercises only simulated clients."
+}
