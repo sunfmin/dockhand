@@ -156,14 +156,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "help/help.mbt",
-      "prod_lines": 580,
-      "commits_90d": 5,
-      "commits_total": 5,
-      "reason": "One command manual drives argument parsing, help pages and the paths Dockhand filters for serving. Help keeps Markdown layout, link checks and verb expansion together. Dockhand can exclude internal runners without duplicating the command list. help_test checks faults and rendered text through the public interface, and cmd/main checks the served paths. Three of five commits changed only the tide-cli header."
-    },
-    {
-      "suite": "moonbit",
       "file": "jobs/jobs.mbt",
       "prod_lines": 380,
       "commits_90d": 5,
@@ -265,6 +257,14 @@
       "commits_90d": 6,
       "commits_total": 6,
       "reason": "Already deep and tide-cli skeleton-managed: exports one open trait Contract and seven reusable behavioral checks (dry_run_writes_nothing, write_twice_changes_once, since_misses_none, newer_refused_unwritten, expired_refused, migrates_once_and_exports, makes_other_tables) plus rows so storage backends (db/ SQLite and optional Postgres) are held to a single store specification behind one trait seam. All six commits in 90 days were tide-cli skeleton upgrades, and editing it would take it off tide-cli upgrade."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/help.mbt",
+      "prod_lines": 580,
+      "commits_90d": 12,
+      "commits_total": 12,
+      "reason": "Verbatim tide-cli skeleton 44 file (all 13 commits in 90d are tide-cli skeleton upgrades 25..44; its skeleton hash still holds). Already deep: Help[C], Command, Table, Arg, CommandHelp and Topic hide placeholder expansion, help: link validation, heading nesting, manual/index rendering, HTTP path derivation (Help::paths) and whole-manual check() behind an opaque public interface tested through help_test.mbt and cmd/main/main_wbtest.mbt. Splitting or editing it here would scatter Help[C] and fork it from tide-cli upgrade."
     }
   ],
   "kept_spans": [
