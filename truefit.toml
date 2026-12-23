@@ -768,7 +768,7 @@ check = ["test SSH desktop separates login and foreground from a locked on-deman
 
 [[promise]]
 name = "settings-handoff"
-says = "A locked holder can queue navigation without a bridge."
+says = "A locked holder can request only a fixed destination without a bridge."
 source = "docs/adr/0028-settings.md:7"
 check = ["test only a completed console login can receive a locked Settings handoff", "test settings uses only the holder login and a fixed page on this Mac"]
 
