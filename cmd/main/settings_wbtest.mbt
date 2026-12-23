@@ -31,3 +31,32 @@ async test "settings uses only the holder login and a fixed page on this Mac" {
     assert_true(help.contains("Screen Sharing") && help.contains("unlock"))
   })
 }
+
+///|
+async test "Settings restricts navigation and changes to a reviewed Dock control" {
+  service_fixture("Linux", (exe, _, env) => {
+    let settings = ["mac", "settings"]
+    for
+      page in [
+        "screen-recording", "remote-desktop", "accessibility", "automation", "full-disk-access",
+        "dock",
+      ] {
+      assert_eq(
+        field(invoke(exe, env, [..settings, "open", page]), "status"),
+        "unsupported",
+      )
+    }
+    let token = "1234." + "a".repeat(64)
+    for
+      bad in [
+        ["set", "dock", "animate", "on"],
+        ["set", "dock", "animate", "on", "--server"],
+        ["set", "dock", "allow", "on", token],
+        ["set", "dock", "animate", "on", token, "--server", "invalid"],
+        ["set", "accessibility", "animate", "on", token],
+        ["set", "dock", "animate", "click", token],
+      ] {
+      invoke(exe, env, [..settings, ..bad], code=2) |> ignore
+    }
+  })
+}

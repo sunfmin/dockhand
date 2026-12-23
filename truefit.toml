@@ -771,3 +771,9 @@ name = "settings-handoff"
 says = "A locked holder can queue navigation without a bridge."
 source = "docs/adr/0028-settings.md:7"
 check = ["test only a completed console login can receive a locked Settings handoff", "test settings uses only the holder login and a fixed page on this Mac"]
+
+[[promise]]
+name = "settings-control"
+says = "Press only the unique exposed Dock animation switch in the focused system window."
+source = "docs/adr/0028-settings.md:13"
+check = ["test Settings restricts navigation and changes to a reviewed Dock control", "test only a completed console login can receive a locked Settings handoff"]

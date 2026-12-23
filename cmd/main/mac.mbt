@@ -30,6 +30,16 @@ fn mac_help() -> @help.CommandHelp {
       #|
       #|On a trusted Mac client open Screen Sharing, choose New Connection, check the host against your SSH destination and use Standard sharing. Sign in as the same registered user, verify the desktop and unlock it yourself. Stop on another user or an unexpected prompt. If unavailable, arrange local login and ask the administrator to check allowed users. Keep passwords and Touch ID in the native UI.
       #|
+      #|Choose open with sharing, dock, screen-recording, remote-desktop, accessibility (app control), automation or full-disk-access. Check the page title, especially on older systems. Sharing and privacy pages are for manual operation only.
+      #|
+      #|## Review and restore a Dock setting
+      #|
+      #|Run dockhand mac settings open dock. Keep one Desktop & Dock window frontmost and Animate opening applications visible. Run dockhand mac settings view dock for {"mac":"settings","page":"dock","control":"animate","status":"observed","value":"off","snapshot":"…"}. This is the only automated control. Supports matching English and Simplified Chinese layouts. Requires existing native Accessibility access from the isolated /usr/bin/python3 caller. A bundle grant or Peekaboo status cannot establish this. On unavailable follow fix or operate manually via Screen Sharing. Never give SSH, Rex, a shell, terminal or interpreter blanket access.
+      #|
+      #|For off, substitute the returned snapshot in dockhand mac settings set dock animate on SNAPSHOT --dry-run. Expect preview with the current value and changed indicating a difference. Within one minute omit --dry-run to apply. For on reverse the values. Keep the desktop still. A stale review, focus change or covered switch calls for a new view. No screenshots, coordinate clicks or automatic focusing.
+      #|
+      #|Expect unchanged with changed false or verified with changed true, the observed value, fresh snapshot and undo such as dockhand mac settings set dock animate off SNAPSHOT. Run view dock again, then run undo and view dock to verify restoration. If the snapshot expires, review again and set the original value. On unverified (changed null), interruption or timeout, inspect before retrying. A press may have taken effect.
+      #|
       #|## Read one app locally
       #|
       #|On the target Mac with a trusted PATH run dockhand mac permission ScreenCapture com.apple.screensharing.agent or dockhand mac permission PostEvent com.apple.screensharing.agent. Replace the bundle ID with the app to check. Choose one of {const:APP_SERVICES}. The bundle query for SystemPolicyAllFiles cannot verify the running daemon's signature.
