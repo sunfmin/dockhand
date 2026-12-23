@@ -1,0 +1,29 @@
+{
+  "tip": "0fdfb9d0817e93328ea2aa846156a8c20486ae8a",
+  "from": "a643028033b0757329ea5e1443fc3f7a9d73f5df",
+  "pool": 4,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/settings.mbt:8:26: replace && with || in mac_settings [m-2a120825c174f2ad]",
+        "outcome": "unviable",
+        "at": "8:26"
+      },
+      {
+        "name": "service/settings.mbt:7:6: replace args is [\"diagnose\", path, hash] && path.has_prefix(\"/\") && path.has_suffix(\"/boltdisplay\") && @core.checksum(hash) with true in mac_settings [m-239722603e828aa3]",
+        "outcome": "killed",
+        "at": "7:6"
+      },
+      {
+        "name": "service/settings.mbt:7:39: replace && with || in mac_settings [m-9e1c0055d3302285]",
+        "outcome": "unviable",
+        "at": "7:39"
+      },
+      {
+        "name": "service/settings.mbt:9:37: replace && with || in mac_settings [m-73a47ad785bbb059]",
+        "outcome": "unviable",
+        "at": "9:37"
+      }
+    ]
+  }
+}

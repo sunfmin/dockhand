@@ -1,0 +1,16 @@
+{
+  "tree": "0fdfb9d0817e93328ea2aa846156a8c20486ae8a+dd4beb4c4fc4fd60",
+  "picker": "codex:01a2a216-bea4-7e50-8700-a4ffd5e20d68:default",
+  "author": "claude-code:5017605f-edc8-5ed4-ac2d-f037cb5aaab2:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/settings.mbt:7:6: replace args is [\"diagnose\", path, hash] && path.has_prefix(\"/\") && path.has_suffix(\"/boltdisplay\") && @core.checksum(hash) with false in mac_settings [m-ddbf0d1c1c036678]",
+        "why": "The CLI tests exercise only rejected diagnose invocations, while sender-lab bypasses mac_settings, so disabling valid dispatch could survive.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 754
+}
