@@ -1,6 +1,6 @@
 # Keep System Settings in the holder’s session
 
-Keep ADR 0022 foreground delivery unchanged. Over SSH, check the real and effective UID, home, console, GUI domain and completed login from ADR 0027. Require a single active console row. Keep all actions outside HTTP and the store. Address the system app by absolute path after checking its bundle and executable.
+Keep ADR 0022 foreground delivery unchanged. Refer the viewing Mac to ADR 0028 for Screen Sharing. Over SSH, check the real and effective UID, home, console, GUI domain and completed login from ADR 0027. Require a single active console row. Keep all actions outside HTTP and the store. Address the system app by absolute path after checking its bundle and executable.
 
 ## Handoff
 

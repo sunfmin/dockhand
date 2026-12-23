@@ -1,0 +1,227 @@
+"""Exercise the embedded holder command as a process, using only loopback peers."""
+import json, select, signal, socket, subprocess, sys
+from contextlib import contextmanager
+from pathlib import Path
+
+work = Path(sys.argv[1]).resolve()
+host = 'mini.family.ts.net'
+banner = b'RFB 003.889\n'
+observed = dict(stage='rfb',banner='RFB 003.889')
+loopback = '127.0.0.1'
+limit = 30
+
+# Give the subprocess a synthetic Mac account, GUI and clock. For direct
+# probes map exactly the expected DNS lookup to our ephemeral RFB socket.
+fixture = '''
+mode = sys.argv[2]
+holder = lambda:'alice'
+status = lambda:dict(desktop=mode in ('gui','failure'))
+if mode=='foreign' or sys.platform!='darwin':
+    caller = lambda client:mode!='foreign'
+resolve = socket.getaddrinfo
+def lookup(name,port,*args):
+    if name!=loopback:
+        assert mode=='direct' and (name,port)==('mini.family.ts.net',5900)
+        name,port = loopback,int(sys.argv[3])
+    assert port==int(sys.argv[3])
+    return resolve(name,port,*args)
+socket.getaddrinfo = lookup
+real_run = subprocess.run
+def launch_app(argv,**kw):
+    if argv[0]=='/usr/sbin/lsof':
+        return real_run(argv,**kw)
+    assert argv[:-1]==['/usr/bin/open','-a','/System/Applications/Utilities/Screen Sharing.app']
+    assert kw['check'] and not kw.get('shell') and kw['env']==clean
+    print(argv[-1],file=sys.stderr,flush=True)
+    if mode=='failure':
+        raise subprocess.CalledProcessError(1,argv)
+subprocess.run = launch_app
+if mode=='idle':
+    class Idle(socket.socket):
+        def accept(self):
+            assert self.gettimeout()==60
+            raise socket.timeout()
+    socket.socket = Idle
+'''
+script = (work/'client').read_text().replace("if __name__ == '__main__':",fixture+"\nif __name__ == '__main__':")
+
+@contextmanager
+def command(*args,mode='probe'):
+    with subprocess.Popen([sys.executable,'-IS','-c',script,json.dumps(['screen',*args]),mode,port],
+                          env=dict(HOME=str(work)),bufsize=0,stdout=subprocess.PIPE,stderr=subprocess.PIPE) as proc:
+        try:
+            yield proc
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+
+def finish(proc,code=0,opened=''):
+    out,err = proc.communicate(timeout=limit)
+    assert proc.returncode==code and err.decode().strip()==opened, (out,err)
+    return json.loads(out)
+
+def refused(*args,reason=''):
+    with command(*args) as proc:
+        reply = finish(proc,1)
+        assert reply['error']=='holder_unavailable' and reason in reply['fix'],reply
+        assert 'secret' not in str(reply) and 'vnc://' not in str(reply)
+
+def exact(conn,n):
+    data = b''
+    while len(data)<n:
+        part = conn.recv(n-len(data))
+        assert part
+        data += part
+    return data
+
+def connect(proc):
+    ready = select.select([proxy,proc.stdout],[],[],limit)[0]
+    assert proxy in ready,proc.communicate(timeout=1) if proc.stdout in ready else 'no connection'
+    remote,addr = proxy.accept()
+    assert addr[0]==loopback
+    remote.settimeout(limit)
+    return remote
+
+def handshake(remote,reply=b'\x05\x00\x00\x01'+bytes(6)):
+    assert exact(remote,3)==b'\x05\x01\x00'
+    remote.sendall(b'\x05\x00')
+    request = b'\x05\x01\x00\x03'+bytes([len(host)])+host.encode()+b'\x17\x0c'
+    assert exact(remote,len(request))==request
+    remote.sendall(reply)
+
+def listening(proc):
+    assert select.select([proc.stdout],[],[],limit)[0]
+    event = json.loads(proc.stdout.readline())
+    assert event['stage']=='listening' and event['wait_seconds']==60 and 'Ctrl-C' in event['stop']
+    assert event['scope']=='same Mac and account only'
+    return event['url']
+
+def endpoint(url):
+    prefix = 'vnc://127.0.0.1:'
+    assert url.startswith(prefix)
+    return loopback,int(url[len(prefix):])
+
+def closed(url):
+    with socket.socket() as check:
+        check.settimeout(limit)
+        assert check.connect_ex(endpoint(url))!=0
+
+with socket.socket() as proxy:
+    proxy.bind((loopback,0))
+    proxy.listen()
+    proxy.settimeout(limit)
+    port = str(proxy.getsockname()[1])
+    route = ['--socks-port',port]
+    config = work/'tailhopper.json'
+    config_args = ['--tailhopper',str(config)]
+    row = dict(user_enabled=True,claimed_magic_dns_suffix='FAMILY.ts.net.',socks_port=int(port),
+               hostname='viewer',id='secret',state_dir='private')
+    config.write_text(json.dumps([dict(row,user_enabled=False),dict(row,claimed_magic_dns_suffix='ily.ts.net'),row]))
+    config.chmod(0o600)
+    for args in [route,config_args,['--direct']]:
+        direct = args==['--direct']
+        with command(host,*args,'--probe',mode='direct' if direct else 'probe') as proc:
+            with connect(proc) as remote:
+                if not direct:
+                    handshake(remote)
+                remote.sendall(banner[:4])
+                remote.sendall(banner[4:])
+                assert not remote.recv(1)
+            assert finish(proc)==observed
+    for invalid in [row,[],[dict(row,user_enabled=False)],[dict(row,claimed_magic_dns_suffix='ily.ts.net')],
+                    [dict(enabled=True,claimed_magic_dns_suffix='family.ts.net',socks_port=int(port))],
+                    [row,row],[row,dict(row,claimed_magic_dns_suffix='ts.net')],
+                    [dict(row,socks_port=True)],[dict(row,socks_port=65536)],[dict(row,user_enabled='true')]]:
+        config.write_text(json.dumps(invalid))
+        refused(host,*config_args,'--probe')
+    for value in ['-x','a..net','a-.net','mini','127.0.0.1','vnc://mini.ts.net','secret@mini.ts.net',
+                  'mini.ts.net:22','mini.ts.net/','mini.ts.net\n','a.b#secret','$(secret).ts.net']:
+        refused(value,*route,'--probe')
+    for args in [[],['--socks-port','0'],['--socks-port','65536'],['--socks-port','+1080'],
+                 ['--socks-port','remote:1080'],['--direct',*route],[*route,'--client','secret'],
+                 ['--server','secret'],[*route,'--local']]:
+        refused(host,*args,'--probe')
+    assert not select.select([proxy],[],[],0)[0]
+
+    for data in [b'SSH-2.0-test',b'RFB 003x889\n',b'RFB 003.889 ',banner[:-1]]:
+        with command(host,*route,'--probe') as proc:
+            with connect(proc) as remote:
+                handshake(remote)
+                remote.sendall(data)
+            assert 'RFB' in finish(proc,1)['fix']
+    with command(host,*route,'--probe') as proc:
+        with connect(proc) as remote:
+            assert exact(remote,3)==b'\x05\x01\x00'
+            remote.sendall(b'\x05\x02')
+            assert not remote.recv(1)
+        assert 'SOCKS5 greeting' in finish(proc,1)['fix']
+    for reply in [b'\x05\x05\x00\x01',b'\x05\x00\x00\x09']:
+        with command(host,*route,'--probe') as proc:
+            with connect(proc) as remote:
+                handshake(remote,reply)
+            assert 'SOCKS5 CONNECT' in finish(proc,1)['fix']
+    with command(host,*route,'--probe') as proc:
+        with connect(proc) as remote:
+            handshake(remote)
+            # Interrupt network setup without waiting for the ten-second deadline.
+            remote.sendall(banner[:4])
+            proc.send_signal(signal.SIGALRM)
+            assert 'Timeout' in finish(proc,1)['fix']
+
+    for target,authority in [(host,host),('192.0.2.2','192.0.2.2'),('2001:db8::1','[2001:db8::1]')]:
+        with command(target,'--direct','--local',mode='gui') as proc:
+            url = 'vnc://'+authority+':5900'
+            assert finish(proc,opened=url)==dict(stage='requested',url=url)
+    refused(host,*route,'--local',reason='foreground Terminal')
+    refused(host,'--direct','--url-only')
+    with command(host,*route,'--local',mode='failure') as proc:
+        url = proc.stderr.readline().decode().strip()
+        assert 'Apple Screen Sharing' in finish(proc,1)['fix']
+        closed(url)
+    for mode in ['idle','foreign','interrupt','terminate']:
+        with command(host,*route,'--url-only',mode=mode) as proc:
+            url = listening(proc)
+            if mode=='interrupt':
+                proc.send_signal(signal.SIGINT)
+                assert finish(proc)==dict(stage='stopped')
+            elif mode=='terminate':
+                proc.terminate()
+                assert proc.wait(timeout=limit)==-signal.SIGTERM
+            elif mode=='foreign':
+                with socket.create_connection(endpoint(url),timeout=limit) as app:
+                    assert not app.recv(1)
+                assert 'lsof' in finish(proc,1)['fix']
+            else:
+                assert 'Timeout' in finish(proc,1)['fix']
+            closed(url)
+    assert not select.select([proxy],[],[],0)[0]
+
+    for mode in ['gui','manual','interrupt','wrong']:
+        auto = mode=='gui'
+        with command(host,*route,'--local' if auto else '--url-only',mode=mode) as proc:
+            url = listening(proc)
+            with socket.create_connection(endpoint(url),timeout=limit) as app, connect(proc) as remote:
+                closed(url)
+                handshake(remote,b'\x05\x00\x00\x03\x03foo\x00\x00')
+                if mode=='wrong':
+                    remote.sendall(b'SSH-2.0-test')
+                    assert not app.recv(1)
+                    assert 'RFB' in finish(proc,1)['fix']
+                    continue
+                remote.sendall(banner+b'tail')
+                assert exact(app,16)==banner+b'tail'
+                assert json.loads(proc.stdout.readline())==observed
+                app.sendall(b'client')
+                assert exact(remote,6)==b'client'
+                if mode=='interrupt':
+                    proc.send_signal(signal.SIGINT)
+                    assert not remote.recv(1) and not app.recv(1)
+                elif auto:
+                    remote.close()
+                    assert not app.recv(1)
+                else:
+                    app.close()
+                    assert not remote.recv(1)
+            assert finish(proc,opened=url if auto else '')==dict(stage='stopped' if mode=='interrupt' else 'closed')
+            closed(url)
+print('passed')

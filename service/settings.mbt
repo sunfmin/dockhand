@@ -62,7 +62,7 @@ let settings_pages : Map[String, String] = {
 ///|
 let settings_action : String =
   #|settings = Path('/System/Applications/System Settings.app')
-  #|handoff = 'Use Standard Screen Sharing on the verified host as yourself. Unlock your session and verify the page in System Settings.'
+  #|handoff = 'On the viewing Mac see dockhand here --help. Connect to the verified host as yourself with Standard Screen Sharing. Unlock your session and verify the page in System Settings.'
   #|
   #|def session():
   #|    holder()

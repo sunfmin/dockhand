@@ -188,7 +188,7 @@ async fn app_permission(
     } else if handoff {
       fields["open"] = Json::string("dockhand mac settings open \{page}")
       [
-        "Use Standard Screen Sharing as yourself on the verified Mac. Unlock and check the named page and target. Opening it proves no grant.",
+        "See dockhand here --help on the viewing Mac. Use Standard Screen Sharing as yourself on the verified host. Unlock and check the named page and target. Opening it proves no grant.",
         if path {
           "Verify this exact executable and its build. Where available use Add and Go to Folder to select that file. Never substitute a bundle, SSH, Rex, shell or terminal."
         } else {

@@ -1,6 +1,6 @@
 ///|
-let back_action : String =
-  #|import errno, secrets, select, signal, socket, time
+let holder_bridge : String =
+  #|import select, socket
   #|loopback = '127.0.0.1'
   #|
   #|def bridge(conn,reader,writer):
@@ -38,6 +38,10 @@ let back_action : String =
   #|        if line=='n%s:%d->%s:%d'%(loopback,peer,loopback,here):
   #|            return owner==str(uid)
   #|    return False
+
+///|
+let back_action : String =
+  #|import errno, secrets, signal, time
   #|
   #|def receive(port):
   #|    # Fixed SSH peer command. Bind explicitly, independent of GatewayPorts.

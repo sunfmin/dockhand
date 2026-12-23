@@ -1,5 +1,5 @@
 ///|
-async fn holder_lab(name : String) -> Unit {
+async fn holder_lab(name : String, lab~ : String = "tests/holder-lab") -> Unit {
   let root = @tempdir.make("holder-")
   defer @fs.remove(root, recursive=true)
   @fs.write_text(
@@ -18,7 +18,7 @@ async fn holder_lab(name : String) -> Unit {
   defer test_path_lock.release()
   let result = @process.run(
     "python3",
-    ["-I", "-S", "tests/holder-lab", root, name],
+    ["-I", "-S", lab, root, name],
     stdout=Collect,
     stderr=Collect,
     accepted_exit_code=_ => true,
@@ -45,6 +45,11 @@ async test "return SSH verifies the peer, retries loss and drains connections be
 ///|
 async test "SSH desktop separates login and foreground from a locked on-demand display" {
   holder_lab("desktop")
+}
+
+///|
+async test "screen sharing checks the chosen RFB path and closes the one local connection" {
+  holder_lab("here", lab="tests/screen-lab")
 }
 
 ///|

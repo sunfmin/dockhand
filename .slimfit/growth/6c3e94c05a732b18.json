@@ -1,0 +1,9 @@
+{
+  "tree": "0e5b0f6ff74de68fe5c91190e133e91c7b5ddfae+23a35cea1221395c",
+  "lines": 168,
+  "serves": "Connect a holder to standard Mac Screen Sharing directly or via Tailhopper",
+  "considered": "Reused the holder account and foreground checks, the existing UID check and byte bridge, and one SOCKS5 and RFB setup for probes and forwarding. Kept VNC separate from the file and web opener.",
+  "reviewer": "agy:018b3fd8-fb1a-466b-970a-da4c878b6006:default",
+  "author": "codex:91e87935-d786-543a-ac31-cfc81e7c7fd1:default",
+  "as_is": "The change already extracts and reuses holder_bridge (bridge and caller) from service/back.mbt, shares screen_peer across --probe and forwarding and launch across direct and proxied --local, and keeps service/screen.mbt and cmd/main/here.mbt to compact, non-duplicative logic for Tailhopper config validation, SOCKS5/RFB handling, single-connection loopback forwarding, and CLI help."
+}

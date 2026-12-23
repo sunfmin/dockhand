@@ -28,6 +28,9 @@ async test "settings uses only the holder login and a fixed page on this Mac" {
     let (code, help, _) = run(["mac", "settings", "--help"], tools=false)
     assert_eq(code, 0)
     assert_true(help.contains("dockhand mac settings open sharing"))
+    assert_true(
+      help.contains("dockhand here screen") && help.contains("Tailhopper"),
+    )
     assert_true(help.contains("Screen Sharing") && help.contains("unlock"))
   })
 }
@@ -91,6 +94,7 @@ async test "privacy handoff rereads one bundle without inferring consent from a 
   )
   assert_eq(field(pending, "resume"), "dockhand " + recheck.join(" "))
   assert_true(pending.stringify().contains("Screen Sharing"))
+  assert_true(pending.stringify().contains("dockhand here --help"))
   // No response, or closing the sheet, leaves the same observation.
   assert_eq(invoke(exe, env, args), pending)
   assert_eq(field(invoke(exe, env, recheck), "status"), "not_granted")
