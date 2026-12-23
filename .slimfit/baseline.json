@@ -571,6 +571,14 @@
       "end": 226,
       "hash": "0aa6914a9ddc30bb",
       "reason": "run through the built program by cmd/main/report_wbtest.mbt (\"report keeps a timed reason for missing collectors without creating a store\", \"report projects Mac samples and Rex activity without raw process or network fields\", \"Linux report preserves network and recovery when an account read or process probe fails\", \"served report limits UID details to the owner and requires authentication\", \"report keeps screen booleans and timed gaps without personal desktop fields\"), which assert hostvitals/sysctl/proc/df/ps resource collection and fallbacks, Mac TCC screen/full_disk permission status and gaps, Rex activity summary and OS/tailscale/rex version parsing"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/permission.mbt",
+      "start": 12,
+      "end": 208,
+      "hash": "abd7bca85787161d",
+      "reason": "run through the built program by cmd/main/permission_wbtest.mbt (\"Mac checks prefer scoped tccutil answers to stale database grants\", \"a Mac permission query binds the service and bundle to the exit and output\", \"agent permissions are scoped by bundle and cannot establish daemon full disk access\", \"reset-only Macs read plain SQLite values and never guess at unrelated apps\", \"TCC timeouts, errors and malformed capabilities cannot reuse a grant\"), cmd/main/settings_wbtest.mbt (\"Settings restricts navigation and changes to a reviewed Dock control\", \"privacy handoff rereads one bundle without inferring consent from a visit or cancellation\", \"path targets and Remote Desktop never borrow a bundle answer\"), cmd/main/mac_wbtest.mbt (\"Mac acceptance requires live screen grants and the current daemon requirement\") and cmd/main/report_wbtest.mbt (\"report keeps screen booleans and timed gaps without personal desktop fields\"), which assert tccutil --info/list vs sqlite source detection, bundle and path validation, RemoteDesktop/handoff page guidance and timeout/error refusals"
     }
   ],
   "kept_mutants": [
