@@ -2,16 +2,32 @@
 let sender_action : String =
   #|import secrets, signal
   #|
+  #|def temporary_sender(directory):
+  #|    code,data = read('/usr/bin/getconf','DARWIN_USER_TEMP_DIR')
+  #|    require(code==0)
+  #|    base = Path(data.decode().rstrip('\n'))
+  #|    if base.is_relative_to('/var/folders'):
+  #|        base = Path('/private')/base.relative_to('/')
+  #|    require(base.is_relative_to('/private/var/folders') and base.name=='T' and base.resolve(strict=True)==base
+  #|            and directory.parent==base and re.fullmatch(r'BoltDisplay-check\.[A-Za-z0-9]{6}',directory.name))
+  #|    for part in (base,directory):
+  #|        info = part.lstat()
+  #|        require(stat.S_ISDIR(info.st_mode) and info.st_uid==uid and stat.S_IMODE(info.st_mode)==0o700)
+  #|    return base
+  #|
   #|def sender(name,expected):
   #|    global fix
   #|    fix = 'Verify your canonical private boltdisplay executable, signature and independently approved SHA-256. Stop on any change.'
   #|    path,info = owned_file(name)
-  #|    require(path.name=='boltdisplay' and path.is_relative_to(home) and info.st_nlink==1
+  #|    require(path.name=='boltdisplay' and info.st_nlink==1
   #|            and all(c.isprintable() for c in name) and not info.st_mode & 0o6000)
+  #|    base = home if path.is_relative_to(home) else temporary_sender(path.parent)
+  #|    parents = []
   #|    for parent in path.parents:
   #|        meta = parent.stat()
   #|        require(meta.st_uid in (0,uid) and not meta.st_mode & 0o022)
-  #|        if parent==home:
+  #|        parents.append((meta.st_dev,meta.st_ino))
+  #|        if parent==base:
   #|            break
   #|    with path.open('rb') as f:
   #|        data = f.read(128*1024*1024+1)
@@ -20,7 +36,7 @@ let sender_action : String =
   #|    require(read('/usr/bin/codesign','--verify','--strict',name)[0]==0)
   #|    current = path.lstat()
   #|    require(current.st_ino==info.st_ino and current.st_ctime_ns==info.st_ctime_ns)
-  #|    return info.st_dev,info.st_ino,info.st_ctime_ns
+  #|    return info.st_dev,info.st_ino,info.st_ctime_ns,parents
   #|
   #|def observation(code,data):
   #|    result = dict(exit=code)
@@ -72,12 +88,14 @@ let sender_action : String =
   #|                require(read(ctl,'bootstrap',domain,str(path))[0]==0)
   #|                end = time.monotonic()+8
   #|                fix = 'The GUI diagnostic did not confirm one numeric exit in time. Inspect the verified build before repeating.'
+  #|                output = b''
   #|                while time.monotonic()<end:
   #|                    code,data = read(ctl,'print',target)
   #|                    require(code==0)
+  #|                    output += stream.read(65537-len(output)) or b''
   #|                    status = finished(data,target,name)
   #|                    if status is not None:
-  #|                        return observation(status,stream.read(65537) or b'')
+  #|                        return observation(status,output)
   #|                    time.sleep(0.2)
   #|                raise TimeoutError()
   #|            finally:
