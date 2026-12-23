@@ -1,0 +1,7 @@
+{
+  "tree": "60fe9b491e42f3f4af058ed20b56dea83e7853a2+d1fba762150c532c",
+  "picker": "codex:01a2a198-bb19-74b1-9980-4997fd17c669:default",
+  "author": "claude-code:236f9917-19dd-5a2a-b2f2-2c81333d5f3a:opus",
+  "none": "The change only updates type visibility, generated interfaces and skeleton metadata, with no executable decisions changed, tests removed or mutants listed.",
+  "added_lines": 39
+}
