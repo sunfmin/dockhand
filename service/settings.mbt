@@ -4,6 +4,13 @@ pub async fn mac_settings(args : Array[String]) -> @core.Answer {
   if args is ["handoff", service, target] {
     return app_permission(service, target, handoff=true)
   }
+  if args is ["diagnose", path, hash] &&
+    path.has_prefix("/") &&
+    path.has_suffix("/boltdisplay") &&
+    @core.checksum(hash) {
+    holder("sender", args)
+    return @core.Answer::usage("Check /usr/bin/python3 on the target Mac.")
+  }
   let valid = match args {
     ["open", page] => settings_pages.contains(page)
     ["view", "dock"] => true
@@ -42,6 +49,7 @@ fn settings_script() -> String {
     here_session,
     desktop_session,
     "pages = " + ToJson::to_json(settings_pages).stringify(),
+    settings_session,
     settings_ax,
     settings_dock,
     settings_action,
@@ -60,10 +68,7 @@ let settings_pages : Map[String, String] = {
 }
 
 ///|
-let settings_action : String =
-  #|settings = Path('/System/Applications/System Settings.app')
-  #|handoff = 'On the viewing Mac see dockhand here --help. Connect to the verified host as yourself with Standard Screen Sharing. Unlock your session and verify the page in System Settings.'
-  #|
+let settings_session : String =
   #|def session():
   #|    holder()
   #|    require(status()['console']=='self', 'Check the console with dockhand mac desktop status. Switch to your own login at the Mac.')
@@ -71,6 +76,11 @@ let settings_action : String =
   #|    row = console_session(strict=True)
   #|    require(row, 'Verify a single completed login on your console with dockhand mac desktop status.')
   #|    return row
+
+///|
+let settings_action : String =
+  #|settings = Path('/System/Applications/System Settings.app')
+  #|handoff = 'On the viewing Mac see dockhand here --help. Connect to the verified host as yourself with Standard Screen Sharing. Unlock your session and verify the page in System Settings.'
   #|
   #|def verify_settings():
   #|    info = plistlib.loads((settings/'Contents/Info.plist').read_bytes())

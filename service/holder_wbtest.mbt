@@ -7,7 +7,7 @@ async fn holder_lab(name : String, lab~ : String = "tests/holder-lab") -> Unit {
     if name == "desktop" {
       desktop_script()
     } else if name == "permissions" {
-      holder_boundary + "\n" + path_reader
+      [holder_boundary, owned_executable, path_reader].join("\n")
     } else if name == "settings" {
       settings_script()
     } else {
@@ -70,4 +70,9 @@ async test "Rex opens one viewer for the named live client in the verified block
 ///|
 async test "only the registered SSH stream and matching static account get one native login" {
   holder_lab("here", lab="tests/login-lab")
+}
+
+///|
+async test "the pinned sender runs only diagnose and needs a real GUI exit and confirmed removal" {
+  holder_lab("sender", lab="tests/sender-lab")
 }
