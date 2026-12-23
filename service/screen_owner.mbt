@@ -125,7 +125,8 @@ let screen_owner : String =
   #|    for sig in (signal.SIGTERM,signal.SIGHUP,signal.SIGINT):
   #|        signal.signal(sig,signal.default_int_handler)
   #|    signal.signal(signal.SIGALRM,expired)
-  #|    require(manual or not os.getenv('OP_SERVICE_ACCOUNT_TOKEN') and not os.getenv('XDG_CONFIG_HOME'),
+  #|    require(manual or not os.getenv('OP_SERVICE_ACCOUNT_TOKEN') and
+  #|            os.getenv('XDG_CONFIG_HOME',str(home/'.config'))==str(home/'.config'),
   #|            'Use the holder’s default optokens configuration in ~/.config/optokens. Check optokens doctor.')
   #|    entry = registration(host,route)
   #|    with tempfile.TemporaryDirectory() as folder:
@@ -157,11 +158,13 @@ let screen_owner : String =
   #|            result = dict(stage='stopped')
   #|        finally:
   #|            saved = fix
-  #|            after_close(ssh,entry,initial)
+  #|            disconnected = after_close(ssh,entry,initial)
   #|            fix = saved
   #|        if result.get('reason')=='lost' or result.get('lock') in ('locked','unknown','relocked'):
   #|            result['next'] = takeover(reference)
-  #|        return result
+  #|        if 'lock' in result:
+  #|            result['last_connected'] = result.pop('lock')
+  #|        return dict(result,lock=disconnected)
   #|
   #|def takeover(reference):
   #|    return ('Verify the desktop yourself. For a separate lock or hardware prompt use the console or repeat '
@@ -178,6 +181,7 @@ let screen_owner : String =
   #|    except (Exception,KeyboardInterrupt):
   #|        lock = 'unknown'
   #|    print(json.dumps(dict(stage='disconnected',lock=lock)),flush=True)
+  #|    return lock
   #|
   #|def watch_desktop(client,peer,ssh,entry,live,hold):
   #|    previous = None

@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Relay the native form only to the selected live app. No real optokens or Rex."""
+import http.client, io, json, os, socket, sys
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager, redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+work = Path(sys.argv[1]).resolve()
+os.environ.clear()
+os.environ.update(HOME=str(work),PATH='/nonexistent')
+c = dict(__name__='lab')
+exec((work/'client').read_text(),c)
+client = 'client:00000000-0000-7000-8000-000000000001'
+block = 'block:00000000-0000-7000-8000-000000000002'
+delivery = ['--client',client,'--block',block]
+loop = '127.0.0.1'
+token = '/once-'+os.urandom(16).hex()
+private = os.urandom(16).hex().encode()
+authority = 'localhost:43122'
+address = []
+events = []
+
+def native(listener):
+    for method in (('GET','POST') if mode=='ok' else ('GET',)):
+        with listener.accept()[0] as conn, conn.makefile('rb') as stream:
+            conn.settimeout(5)
+            assert stream.readline().decode().split()==[method,token,'HTTP/1.1']
+            headers = http.client.parse_headers(stream)
+            assert not headers.get('Cookie')
+            if method=='POST':
+                assert stream.read(int(headers['Content-Length']))==private
+            events.append(method)
+            conn.sendall(b'HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\nnative')
+
+def browser(location):
+    url = c['urlsplit'](location)
+    assert url.hostname=='localhost' and url.path=='/' and token not in location
+    address.append((loop,url.port))
+    def request(method,path,headers,body=None):
+        h = http.client.HTTPConnection(*address[-1],timeout=5)
+        try:
+            h.request(method,path,headers=dict(headers,Host=authority),body=body)
+            response = h.getresponse()
+            assert response.getheader('Cache-Control')=='no-store' and response.read()==b'native'
+            return response.getheader('Set-Cookie').split(';')[0]
+        finally:
+            h.close()
+    try:
+        cookie = request('GET','/',{})
+        site = 'http://'+(authority if mode!='cross' else 'example.invalid')
+        request('POST','/',{'Origin':site,'Cookie':cookie,
+                'Content-Type':'application/x-www-form-urlencoded'},private)
+    except (ConnectionError,http.client.RemoteDisconnected):
+        assert mode!='ok'
+
+def opened(location,who,pane,viewer):
+    global phone
+    assert (who,pane,viewer)==(client,block,True)
+    phone = pool.submit(browser,location)
+
+def live(who,pane):
+    assert (who,pane)==(client,block)
+    events.append('live')
+    if mode=='gone' and 'GET' in events:
+        raise ValueError()
+
+@contextmanager
+def child(args,*a,**kw):
+    assert args==['optokens','put','screen','--account','mini','--fields','Host,Username,Password']
+    link = 'http://127.0.0.1:'+str(listener.getsockname()[1])+token
+    try:
+        yield SimpleNamespace(pid=411,stderr=io.BytesIO((link+'\n').encode()),poll=lambda:None,
+                              communicate=lambda **kw:(b'{"secret":"screen/mini"}',b''),returncode=0)
+    finally:
+        events.append('closed')
+
+for mode in ('ok','foreign','cross','gone'):
+    events.clear()
+    out = io.StringIO()
+    with ThreadPoolExecutor(2) as pool, socket.socket() as listener, redirect_stdout(out), \
+         patch.dict(c,child=child,rex_pid=lambda:123,rex_open=opened,rex_live=live,
+                    caller=lambda sock,pid:pid==123 and mode!='foreign',form_address=lambda url,pid:loop):
+        listener.bind((loop,0))
+        listener.listen()
+        listener.settimeout(5)
+        if mode!='foreign':
+            job = pool.submit(native,listener)
+        try:
+            c['enroll'](['screen','--account','mini'],delivery)
+        except ValueError:
+            assert mode!='ok'
+        else:
+            assert mode=='ok'
+        phone.result(timeout=6)
+        if mode!='foreign':
+            job.result(timeout=6)
+        assert events[-1]=='closed' and events.count('POST')==int(mode=='ok')
+        assert events.count('GET')==int(mode!='foreign')
+        with socket.socket() as sock:
+            assert sock.connect_ex(address[-1])!=0
+        assert token not in out.getvalue()+c['fix'] and private.decode() not in out.getvalue()+c['fix']
+print('passed')

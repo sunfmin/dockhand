@@ -157,4 +157,26 @@ answer,events = timeline(['unlocked','locked'])
 assert [e['lock'] for e in events]==['unlocked','relocked'] and answer['reason']=='handoff'
 answer,events = timeline([c['lock_state']({})],True)
 assert answer['reason']=='lost' and events[0]['lock']=='unknown' and reference in events[0]['next']
+
+# A pre-close observation must never survive a failed or changed console check.
+for second in (dict(lock='locked'),ValueError()):
+    with patch.dict(c),patch('time.sleep') as sleep,redirect_stdout(io.StringIO()):
+        from unittest.mock import Mock
+        c['observe_peer'] = Mock(side_effect=[dict(lock='unlocked'),second])
+        assert c['after_close']([],registered,row)==('unknown' if isinstance(second,ValueError) else 'locked')
+        sleep.assert_called_once_with(6)
+
+# Only the selected SOCKS peer can receive the DNS name and SSH port.
+import socket
+for allowed in (False,True):
+    a,b = socket.socketpair()
+    with a,b,patch.dict(c,caller=lambda peer:allowed):
+        b.sendall(b'\x05\x00\x05\x00\x00\x01'+bytes(6))
+        try:
+            c['socks'](a,host,True,22)
+        except ValueError:
+            assert not allowed
+        a.shutdown(socket.SHUT_WR)
+        target = b'\x05\x01\x00\x03'+bytes([len(host)])+host.encode()+b'\x00\x16'
+        assert b.recv(512)==b'\x05\x01\x00'+(target if allowed else b'')
 print('passed')

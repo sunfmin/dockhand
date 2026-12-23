@@ -76,3 +76,8 @@ async test "only the registered SSH stream and matching static account get one n
 async test "the pinned sender runs only diagnose and needs a real GUI exit and confirmed removal" {
   holder_lab("sender", lab="tests/sender-lab")
 }
+
+///|
+async test "the native form stays with one live Rex app and a single same-origin submission" {
+  holder_lab("here", lab="tests/enrollment-lab")
+}

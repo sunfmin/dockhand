@@ -60,7 +60,7 @@ let screen_secret : String =
   #|                      'Connection: close\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\n'
   #|                      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; "
   #|                      "form-action 'self'; base-uri 'none'; frame-ancestors 'none'\r\n"
-  #|                      'Set-Cookie: '+cookie+'; HttpOnly; SameSite=Strict; Max-Age='+('0' if length else '600')+
+  #|                      'Set-Cookie: '+cookie+'; HttpOnly; SameSite=Strict'+('; Max-Age=0' if length else '')+
   #|                      '\r\nContent-Length: '+str(len(body))+'\r\n\r\n').encode()+body)
   #|        return host
   #|

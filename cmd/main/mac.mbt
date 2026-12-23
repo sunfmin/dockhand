@@ -50,13 +50,25 @@ fn mac_help() -> @help.CommandHelp {
       #|
       #|Start with dockhand mac settings handoff ScreenCapture org.example.App on the target. Handoff reads the same evidence as permission. It never opens a page or approves anything. Use ScreenCapture, Accessibility, AppleEvents, SystemPolicyAllFiles, RemoteDesktop or PostEvent for com.apple.screensharing.agent. RemoteDesktop has its own page and no direct query here. Its list can be empty with no Add button.
       #|
-      #|For an unbundled executable run dockhand mac settings handoff ScreenCapture '/Users/me/work/my sender'. Use the verified absolute path of each executable separately, even for temporary builds. The file must belong to you, be executable, have no links in the path and deny group and other writes. Check again after replacement. Dockhand never runs the target. Use only nonsecret paths in arguments and reports.
+      #|For an unbundled executable run dockhand mac settings handoff ScreenCapture '/Users/me/work/my sender'. Use the verified absolute path of each executable separately, even for temporary builds. The file must belong to you, be executable, have no links in the path and deny group and other writes. Check again after replacement. Handoff and permission never run the target. Use only nonsecret paths in arguments and reports.
       #|
       #|Example {"mac":"settings","service":"ScreenCapture","path":"/Users/me/work/sender","source":"path","status":"unavailable","reason":"unreadable","effective":"unknown","open":"dockhand mac settings open screen-recording","next":["…"],"resume":"dockhand mac permission ScreenCapture '/Users/me/work/sender'"}. Source path reads only a matching system ScreenCapture record in read-only mode. An unreadable, missing or ambiguous path record stays unavailable. Other path services are unsupported for direct inquiry. Do not expand access to inspect the database.
       #|
       #|For a granted record, skip Settings. Otherwise review next, run open if supplied and verify the destination on Standard Screen Sharing. For an app check its bundle and the exact service. For a file use Add if offered, then Command-Shift-G and its exact path. If missing, use the app’s own request flow. Check the receiving app for app control. Decide in the native UI yourself, including any protected button, password or Touch ID. Restart the app if prompted. Run resume even if you did nothing or cancelled. Only a new observation can report a change. Limited remains partial. Unavailable requires manual verification.
       #|
       #|Effective access remains unknown from a record alone. Run the target’s own diagnostic again from the same path in the intended GUI login. A launch from SSH can be attributed to a different responsible process. Do not grant access to an entire terminal or substitute a bundle for an executable.
+      #|
+      #|## Compare the exact BoltDisplay sender
+      #|
+      #|On the target as the console holder, verify the signed native boltdisplay build and its approved SHA-256 independently. Set EXE to the exact canonical path, SHA256 to the reviewed lowercase digest. Keep the same executable in place. Use an owned, protected path under your home or the private BoltDisplay-check.XXXXXX directory immediately under the system Darwin user temp root. Check that root with getconf DARWIN_USER_TEMP_DIR and resolve /var to /private/var. Both temporary directories need mode 700.
+      #|
+      #|    ~/.local/bin/dockhand mac settings handoff ScreenCapture "$EXE"
+      #|    ~/.local/bin/dockhand mac permission ScreenCapture "$EXE"
+      #|    ~/.local/bin/dockhand mac settings diagnose "$EXE" "$SHA256"
+      #|
+      #|Use handoff first, follow the native consent and cancellation steps above, then read back with permission. Only diagnose runs the executable, once for the caller and once in a temporary gui/UID job. The only argument is diagnose. The older URL launcher is unsupported. For a refusal test substitute /bin/sh for "$EXE". Expect usage and exit 2.
+      #|
+      #|An observed result can have caller {"exit":0,"screenRecording":false,"sessionProtocol":2} and gui {"exit":0,"screenRecording":true,"sessionProtocol":2}. An SSH or Rex false alone is no reason to repeat consent. Never grant to tailscaled, SSH or Rex. On unavailable compare the exits and verify the approved build. On holder_unavailable follow fix, including any cleanup check. Verify pairing, activation, displays and actual frames separately in an authorized control session.
       #|
       #|## Installed Mac
       #|
