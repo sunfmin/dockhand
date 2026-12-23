@@ -96,7 +96,7 @@ fn here_help() -> @help.CommandHelp {
       #|
       #|    dockhand here screen "$FQDN" --tailhopper "$CONFIG" --login-once --hold 660 --client "$CLIENT" --block "$BLOCK"
       #|
-      #|Only a missing entry needs delivery. The holder fills the native optokens form within ten minutes. Enter all three fields. Existing local entries work with unrelated pending changes. A local miss needs an empty pending list before a separate vault check. Resolve pending changes independently. A new entry stays staged. Review optokens status. Dockhand never pushes. If delivery fails recheck the name and list before authorizing anything else.
+      #|Only a missing entry needs delivery. The holder fills the native optokens form within ten minutes. Enter all three fields. Unrelated pending changes stay staged. A local miss triggers a separate vault check. Resolve a conflicting staged change or deletion independently. A new entry stays staged. Review optokens status. Dockhand never pushes. If delivery fails recheck the name and list before authorizing anything else.
       #|
       #|Expect connected after one native authentication. A desktop event reports locked, unlocked, relocked or unknown. An absent lock flag on 27.2 stays unknown. Verify the screen before acting. The operating Mac holds the view-only connection even if the phone switches apps. Keep the process running until work ends, at most 1 to 900 seconds as specified by --hold. Ctrl-C closes it early. The disconnected event rechecks the original console. Check again at the Mac on unknown. Automatic locking remains enabled.
       #|

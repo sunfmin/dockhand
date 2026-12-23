@@ -132,6 +132,13 @@ let screen_secret : String =
   #|    def matches(item):
   #|        return (item['service']==name and item['account']==account and item['kind']=='static'
   #|                and sorted(item['fields'])==['Host','Password','Username'])
+  #|    def check_pending():
+  #|        # A staged deletion disappears from list and loses its Secret name.
+  #|        # Reject ambiguous titles as well as exact service/account matches.
+  #|        ref = name+'/'+account
+  #|        title = name if account=='default' else name+'.'+account
+  #|        for change in tokens('status')['pending']:
+  #|            require(change['secret']!=ref and change['item'] not in (title,ref))
   #|    def listed(env):
   #|        rows = tokens('list',offline=env is trusted,env=env)
   #|        found = [r for r in rows['secrets'] if r['service']==name and r['account']==account]
@@ -146,7 +153,7 @@ let screen_secret : String =
   #|            env = trusted
   #|            if not listed(env):
   #|                require(delivery,'Missing Secret. Check the registered name. For enrollment select --local or a full Rex client and block.')
-  #|                require(tokens('status')['pending']==[])
+  #|                check_pending()
   #|                # Check the vault from a separate empty Copy. Even a concurrent
   #|                # writer's pending changes cannot ride along on this sync.
   #|                config = Path(tmp)/'optokens'
@@ -158,7 +165,8 @@ let screen_secret : String =
   #|                env = dict(trusted,XDG_CONFIG_HOME=tmp)
   #|                if not listed(env):
   #|                    env = trusted
-  #|                    require(tokens('status')['pending']==[] and not listed(env))
+  #|                    check_pending()
+  #|                    require(not listed(env))
   #|                    enroll(args,delivery)
   #|                    require(listed(env))
   #|            item = tokens('get',*args,'--json',offline=True,env=env)

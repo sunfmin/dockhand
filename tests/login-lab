@@ -70,8 +70,14 @@ def output(args,**kw):
     command,*options = args[args.index('optokens')+1:]
     calls.append(command)
     if command=='status':
-        return json.dumps(dict(pending=['other'] if mode=='pending' else []))
+        pending = dict(secret=None,item='screen.mini') if mode=='pending' else dict(secret='other/default',item='other')
+        return json.dumps(dict(pending=[pending]))
     if command=='list':
+        if args[0]=='optokens':
+            config = Path(kw['env']['XDG_CONFIG_HOME'])/'optokens'
+            assert config.is_dir() and not (config/'copy.pending').exists()
+        else:
+            assert 'deny network' in args[2]
         if mode in ('missing','pending') and 'put' not in calls or mode=='stale' and 'XDG_CONFIG_HOME' not in kw['env']:
             return '{"secrets":[]}'
         return json.dumps(dict(secrets=[dict(item,fields=list(fields))]*(2 if mode=='ambiguous' else 1)))

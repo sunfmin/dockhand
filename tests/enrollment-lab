@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Relay the native form only to the selected live app. No real optokens or Rex."""
-import http.client, io, json, os, socket, sys
+import http.client, io, json, os, signal, socket, sys
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, redirect_stdout
 from pathlib import Path
@@ -68,6 +68,7 @@ def live(who,pane):
 
 @contextmanager
 def child(args,*a,**kw):
+    assert 0<signal.getitimer(signal.ITIMER_REAL)[0]<=600
     assert args==['optokens','put','screen','--account','mini','--fields','Host,Username,Password']
     link = 'http://127.0.0.1:'+str(listener.getsockname()[1])+token
     try:
@@ -93,6 +94,7 @@ for mode in ('ok','foreign','cross','gone'):
             assert mode!='ok'
         else:
             assert mode=='ok'
+        assert signal.getitimer(signal.ITIMER_REAL)[0]==0
         phone.result(timeout=6)
         if mode!='foreign':
             job.result(timeout=6)

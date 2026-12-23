@@ -4,7 +4,7 @@ One holder invocation authorizes one attempt on the registered route. Pin the fu
 
 ## Native entry
 
-List before get and deny network access to both local reads. optokens 0.1.158 can sync a miss and push unrelated pending changes. Check an empty queue before consulting a separate empty Copy. Stage just the named Secret. Forward the native form for at most 600 seconds through the selected holder or live Rex app under ADR 0030. Keep the link upstream. Never log the link or fields.
+List before get and deny network access to both local reads. optokens 0.1.158 can sync a miss and push unrelated pending changes. Reject a conflicting staged change and check a local miss against a separate empty Copy. Stage just the named Secret. Forward the native form for at most 600 seconds through the selected holder or live Rex app under ADR 0030. Keep the link upstream. Never log the link or fields.
 
 Use the pinned [noVNC client](https://novnc.com/noVNC/docs/API.html) with Node 22+ and Apache-2.0 [Playwright Core 1.65.1](https://playwright.dev/docs/api/class-websocketroute). The latter connects an isolated Chromium page directly to inherited pipes. The existing viewer needs a human and a live browser. Accept only the Apple credential request once. Limit each field to 63 encoded bytes to prevent client truncation. Never type into a lock screen.
 
