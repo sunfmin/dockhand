@@ -876,6 +876,12 @@ source = "docs/adr/0031-owner-login.md:9"
 check = ["test only the registered SSH stream and matching static account get one native login"]
 
 [[promise]]
+name = "pending-apple-credentials"
+says = "Coalesce identical notifications only until submission on that stream."
+source = "docs/adr/0031-owner-login.md:9"
+check = ["test only the registered SSH stream and matching static account get one native login"]
+
+[[promise]]
 name = "screen-resume"
 says = "Permit manual takeover only for the same boot and console."
 source = "docs/adr/0031-owner-login.md:13"
