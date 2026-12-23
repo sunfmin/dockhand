@@ -24,6 +24,8 @@ pub async fn handle(version? : String, @core.Request, caller~ : @core.Caller, db
 
 pub fn holder(String, Array[String]) -> Unit
 
+pub async fn mac_desktop() -> @core.Answer
+
 pub async fn mac_permission(Array[String]) -> @core.Answer
 
 pub async fn read_input(String, timed? : Bool) -> Result[@json.Json, @core.Answer]

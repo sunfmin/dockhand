@@ -244,12 +244,7 @@ async fn mac_check(name : String, observed : Array[Json]) -> @core.Answer {
   )
   check(
     "mdm",
-    inspect_local("profiles", ["status", "-type", "enrollment"]) is Ok(status) &&
-    status
-    .split("\n")
-    .any(line => {
-      line == "MDM enrollment: Yes" || line.has_prefix("MDM enrollment: Yes (")
-    }),
+    mdm_status() == "enrolled",
     "Finish Hexnode MDM enrollment and approve management in System Settings.",
   )
   check(
@@ -287,4 +282,21 @@ async fn mac_check(name : String, observed : Array[Json]) -> @core.Answer {
     "ready": Json::boolean(steps.all(row => row is { "status": "ready", .. })),
     "steps": Json::array(steps),
   })
+}
+
+///|
+async fn mdm_status() -> String {
+  guard inspect_local("profiles", ["status", "-type", "enrollment"])
+    is Ok(status) else {
+    return "unknown"
+  }
+  for line in status.split("\n") {
+    if line == "MDM enrollment: Yes" || line.has_prefix("MDM enrollment: Yes (") {
+      return "enrolled"
+    }
+    if line == "MDM enrollment: No" {
+      return "not_enrolled"
+    }
+  }
+  "unknown"
 }
