@@ -17,6 +17,7 @@ case "${0##*/} $*" in
   'ps -ax -o uid=,pcpu=,rss=,comm=')
     [ ! -f "$HOME/bad" ] || { echo 'denied private' >&2; exit 1; }
     printf '  803  1.2  10 /private/claude\n  702  3.0  11 private\n  803  0.0  20 claude\n' ;;
+  'tccutil --info') echo 'Usage: tccutil reset service [bundle_id]' >&2; exit 64 ;;
   'sqlite3 -readonly '*) echo 'access denied private' >&2; exit 1 ;;
   'sysctl -n kern.memorystatus_level') echo 42 ;;
   'sysctl -n hw.memsize') echo 1024 ;;

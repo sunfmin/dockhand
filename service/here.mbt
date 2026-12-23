@@ -1,7 +1,5 @@
 ///|
-let here_action : String =
-  #|from urllib.parse import urlsplit
-  #|
+let here_session : String =
   #|def terminal():
   #|    try:
   #|        if os.tcgetpgrp(1) != os.getpgrp():
@@ -34,6 +32,10 @@ let here_action : String =
   #|             console if console in ('empty','other') else 'unknown')
   #|    return dict(account=pwd.getpwuid(uid).pw_name,uid=uid,role=role(),console=console,
   #|                ssh=ssh,rex=rex,location=where,desktop=local)
+
+///|
+let here_action : String =
+  #|from urllib.parse import urlsplit
   #|
   #|def target(value):
   #|    if value.startswith(('http://','https://')):

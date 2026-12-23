@@ -13,6 +13,7 @@ os.environ['HOME'] = str(home)
 source = (work/'client').read_text()
 c = dict(__name__='lab')
 exec(source,c)
+real_holder = c['holder']
 c.update(uid=os.getuid(),holder=lambda:'alice')
 run = c['command']
 
@@ -74,6 +75,109 @@ def here():
             assert log[-2][-2:]==['-s','mine']
             assert log[-1]==['rex','--autostart=false','--client','client-two','open','--',want]
 
+
+
+def desktop():
+    import plistlib, socket
+    from unittest.mock import MagicMock
+    # SSH underneath Rex. No process receives either device or login details.
+    os.environ.update(SSH_CLIENT='private', REX_BLOCK='private', DOCKHAND_OPERATOR_TOKEN='private')
+    c.update(uid=600, pwd=SimpleNamespace(getpwuid=lambda _:SimpleNamespace(pw_name='private')))
+    mine = dict(kCGSSessionUserIDKey=600, kCGSSessionOnConsoleKey=True,
+                kCGSessionLoginDoneKey=True, CGSSessionScreenIsLocked=True)
+    other = dict(mine, kCGSSessionUserIDKey=601, CGSSessionScreenIsLocked=False)
+    gui = ('/bin/launchctl','print','gui/600')
+    sharing = ('/bin/launchctl','print','system/com.apple.screensharing')
+    lock = ('/usr/sbin/ioreg','-a','-l','-d','1')
+    bridge = ('/bin/peekaboo','bridge','status','--json')
+    grants = ('/bin/peekaboo','permissions','status','--json')
+    def reply(**data):
+        return json.dumps(dict(success=True,data=data,token='private')).encode()
+    answers = {
+        gui:(0,b'gui/600 = {\n private\n}'),
+        sharing:(0,b'system/com.apple.screensharing = {\n state = not running\n}'),
+        lock:(0,plistlib.dumps(dict(IOConsoleUsers=[other,mine]))),
+        bridge:(0,reply(selected=dict(source='local',socket='private'))),
+        grants:(0,reply(permissions=[dict(name='Screen Recording',isGranted=True)]))
+    }
+    def call(args,**kw):
+        assert kw['timeout']<=2 and kw['env']==c['clean'] and kw['stdin']==subprocess.DEVNULL
+        code, data = answers[args]
+        return subprocess.CompletedProcess(args,code,data)
+    conn = MagicMock()
+    with patch.object(sys,'platform','darwin'), patch('os.geteuid',return_value=600), \
+         patch('os.getgrouplist',return_value=[20]), patch('os.stat') as st, \
+         patch('subprocess.run',side_effect=call), patch('shutil.which',return_value='/bin/peekaboo'), \
+         patch('socket.create_connection',return_value=conn) as connect:
+        st.return_value.st_uid = 600
+        stream = conn.__enter__.return_value
+        stream.recv.side_effect = [b'RFB ',b'003.889\n']
+        result = run()
+        assert result['console']=='self' and result['gui']=='present' and result['lock']=='locked'
+        assert result['here']==dict(desktop=False,ssh=True,rex=True)
+        assert result['sharing']=='not_running' and result['rfb']=='RFB 003.889'
+        assert result['peekaboo']==dict(source='local',recording='granted',accessibility='unknown')
+        assert 'private' not in json.dumps(result)
+        connect.assert_called_once_with(('127.0.0.1',5900),timeout=1)
+        assert not stream.send.called and not stream.sendall.called
+
+
+        # Only the unique, logged-in owner of this console can supply a lock bit.
+        connect.side_effect = ConnectionRefusedError()
+        for rows, expected in [
+            ([other], 'unknown'), ([mine,mine], 'unknown'),
+            ([dict(mine,kCGSSessionOnConsoleKey=False)], 'unknown'),
+            ([dict(mine,kCGSessionLoginDoneKey=False)], 'unknown'),
+            ([dict(mine,CGSSessionScreenIsLocked=0)], 'unknown'),
+            ([{k:v for k,v in mine.items() if k!='CGSSessionScreenIsLocked'}], 'unknown'),
+            ([dict(mine,CGSSessionScreenIsLocked=False)], 'unlocked')]:
+            answers[lock] = 0, plistlib.dumps(dict(IOConsoleUsers=rows))
+            assert run()['lock']==expected
+        for code, value in [(1,plistlib.dumps(dict(IOConsoleUsers=[mine]))), (0,b'private')]:
+            answers[lock] = code,value
+            assert run()['lock']=='unknown'
+
+        del answers[lock]
+        del os.environ['REX_BLOCK']
+        st.return_value.st_uid = 601
+        answers[gui] = 0,b'gui/601 = { private }'
+        answers[sharing] = 113,b''
+        answers[bridge] = 0,reply(selected=dict(source='private'))
+        answers[grants] = 1,reply(permissions=[dict(name='Accessibility',isGranted=True)])
+        result = run()
+        assert result['gui']=='unknown' and result['lock']=='unknown'
+        assert result['console']=='other' and not result['here']['desktop']
+        assert result['sharing']=='absent' and result['rfb']=='refused'
+        assert result['peekaboo']['accessibility']=='unknown' and 'private' not in json.dumps(result)
+        assert 'allowed users' in str(result['next'])
+        st.return_value.st_uid = 0
+        answers[gui] = 125,b''
+        connect.side_effect = None
+        stream.recv.side_effect = [b'RFB 003.',b'']
+        with patch('shutil.which',return_value=None):
+            result = run()
+            assert result['console']=='empty' and result['gui']=='absent' and result['rfb']=='invalid'
+            assert result['peekaboo']['source']=='unavailable'
+            assert 'login window' in str(result['next']) and 'FileVault' in str(result['next'])
+        stream.recv.side_effect = [b'RFB xxx.123\n']
+        assert run()['rfb']=='invalid'
+        stream.recv.side_effect = socket.timeout()
+        st.side_effect = OSError()
+        for err in [FileNotFoundError(),subprocess.TimeoutExpired('private',2)]:
+            with patch('subprocess.run',side_effect=err):
+                result = run()
+                assert result['console']==result['sharing']==result['gui']=='unknown'
+                assert result['rfb']=='timeout' and result['peekaboo']['source']=='unavailable'
+                assert 'private' not in json.dumps(result)
+
+        c['holder'] = real_holder
+        with patch('os.geteuid',return_value=601):
+            try:
+                run()
+            except ValueError:
+                pass
+            else:
+                raise AssertionError('accepted a different effective UID')
 
 
 def tools():

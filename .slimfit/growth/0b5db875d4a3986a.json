@@ -1,0 +1,9 @@
+{
+  "tree": "0afeb10919991dc32003a965a93b46d4214a7606+d1fba762150c532c",
+  "lines": 311,
+  "serves": "dockhand#76",
+  "considered": "Share the foreground check with here, the enrollment probe with mac check and a single permission reader and fix across the three reports. Reuse the holder boundary while keeping holder data outside every operator request.",
+  "reviewer": "agy:287cb520-f4d7-4d10-ac9b-c5440fdfa656:default",
+  "author": "codex:04f05b39-3d7b-5ea5-ae55-2830565bdc61:default",
+  "as_is": "The change already reuses holder_boundary, extracted here_session, mdm_status, screen_grants (removing duplicated checks in service/mac.mbt and service/resources.mbt), and a single APP_SERVICES constant across help and validation; the remaining lines implement distinct macOS probes (tccutil/SQLite capability dispatch, ioreg lock state, launchctl, RFB banner, peekaboo) and CLI manual text with no substantial duplication or dead code to cut."
+}

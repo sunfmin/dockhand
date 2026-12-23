@@ -139,19 +139,12 @@ async fn resources(
 async fn permissions(mac : Bool) -> Json {
   let fields : Map[String, Json] = { "root": Json::boolean(uid() == 0) }
   if mac {
-    for
-      (key, service) in [
-        ("recording", "ScreenCapture"),
-        ("control", "PostEvent"),
-      ] {
-      let result = tcc_count(
-        "service='kTCCService\{service}' AND client='com.apple.screensharing.agent' AND client_type=0",
-      )
-      let fix = "Check access to TCC with dockhand mac check."
-      fields[key] = reading(result, fix, text => {
-        guard text.trim() is ("0" | "1") else { fail("permission") }
-        Json::boolean(text.trim() == "1")
-      })
+    for (key, grant, _) in screen_grants() {
+      fields[key] = match grant {
+        Ok(value) => Json::boolean(value == "granted")
+        Err(reason) =>
+          gap(reason, "Check access to TCC with dockhand mac check.")
+      }
     }
     fields["full_disk"] = if full_disk() {
       Json::boolean(true)

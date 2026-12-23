@@ -6,7 +6,7 @@ fn here_help() -> @help.CommandHelp {
     text=(
       #|Locate the user and show a file, page or text safely. Run dockhand here status first on the executing Mac with /usr/bin/python3 3.9+. All holder commands go first without --server or --db.
       #|
-      #|Example {"account":"ana","uid":600,"role":"standard","console":"self","ssh":true,"rex":false,"location":"ssh","desktop":false}. Role can also be admin, root or unknown. Console is self, other, empty or unknown. Rex takes precedence over SSH for location. Check both flags. An absent SSH variable proves nothing.
+      #|Example {"account":"ana","uid":600,"role":"standard","console":"self","ssh":true,"rex":false,"location":"ssh","desktop":false}. Over SSH run dockhand mac desktop status to check your GUI login even if desktop is false. Role can also be admin, root or unknown. Console is self, other, empty or unknown. Rex takes precedence over SSH for location. Check both flags. An absent SSH variable proves nothing.
       #|
       #|## Local
       #|

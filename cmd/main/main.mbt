@@ -557,7 +557,7 @@ fn manual() -> Manual {
     text=(
       #|Dockhand diagnoses host health (CPU, memory, disk, pressure, processes and agents) and network paths on a Mac development host or Linux relay. This CLI's help is the complete manual: run dockhand doctor first, dockhand report for a one-shot host and network health snapshot, dockhand <command> --help before using a command, dockhand help onboard for installation and acceptance, dockhand help operations for diagnosing a slow host or network across machines and handoff, and dockhand help all for every command and topic.
       #|
-      #|On a shared Mac run dockhand here status before display or installation. Holder commands here, tools, proxy and back run locally under your login, outside the operator store and HTTP API. Put the command first. Use --help for its own approval and recovery steps. Failures give error and fix with exit 1. The internal back receive command carries binary data over SSH.
+      #|On a shared Mac run dockhand here status before display or installation. Over SSH use dockhand mac desktop status to inspect your own GUI session and local Screen Sharing evidence. Holder commands here, tools, proxy and back run locally under your login, outside the operator store and HTTP API. Put the command first. Use --help for its own approval and recovery steps. Failures give error and fix with exit 1. The internal back receive command carries binary data over SSH.
       #|
       #|Each machine owns its SQLite store under $XDG_DATA_HOME/dockhand/dockhand.db (default ~/.local/share/dockhand/dockhand.db). Opening it migrates it. A write uses a transaction. A dry run rolls back. Follow a db export cursor with changes --since.
       #|
@@ -631,6 +631,7 @@ fn manual() -> Manual {
     .constant("TRANSFER_BYTES", @core.TRANSFER_BYTES)
     .constant("READ_MS", @service.READ_MS)
     .constant("PROBE_MS", @service.PROBE_MS)
+    .constant("APP_SERVICES", @service.APP_SERVICES)
     .constant("SETUP_MS", @service.SETUP_MS)
     .constant("MAX_FILE", @core.MAX_FILE)
     .constant("SCHEMA", @core.migrations.length())
@@ -727,6 +728,15 @@ async fn main {
   if argv == ["--version"] {
     @output.markdown("\{@core.binary} \{version}")
     return
+  }
+  if argv is ["mac", "desktop" | "permission", "--help" | "-h"] {
+    return @output.markdown(manual().help.command_help("mac"))
+  }
+  if argv is ["mac", "desktop", "status"] {
+    return finish(@service.mac_desktop())
+  }
+  if argv is ["mac", "permission", ..] {
+    return finish(@service.mac_permission(argv[2:].to_owned()))
   }
   if argv is ["here" | "tools" | "back" | "proxy", verb, ..] &&
     !(verb is ("--help" | "-h")) {

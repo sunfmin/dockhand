@@ -244,12 +244,7 @@ async fn mac_check(name : String, observed : Array[Json]) -> @core.Answer {
   )
   check(
     "mdm",
-    inspect_local("profiles", ["status", "-type", "enrollment"]) is Ok(status) &&
-    status
-    .split("\n")
-    .any(line => {
-      line == "MDM enrollment: Yes" || line.has_prefix("MDM enrollment: Yes (")
-    }),
+    mdm_status() == "enrolled",
     "Finish Hexnode MDM enrollment and approve management in System Settings.",
   )
   check(
@@ -257,22 +252,8 @@ async fn mac_check(name : String, observed : Array[Json]) -> @core.Answer {
     full_disk(),
     "Run dockhand mac profile on this Mac, replace the profile in Hexnode and recheck with permission to read TCC.",
   )
-  for
-    (key, service, fix) in [
-      (
-        "recording", "ScreenCapture", "Grant Screen Recording to Screen Sharing.",
-      ),
-      (
-        "control", "PostEvent", "Allow Screen Sharing to control input in Sharing.",
-      ),
-    ] {
-    check(
-      key,
-      tcc(
-        "service='kTCCService\{service}' AND client='com.apple.screensharing.agent' AND client_type=0",
-      ),
-      fix + " Recheck with permission to read TCC.",
-    )
+  for (key, grant, fix) in screen_grants() {
+    check(key, grant is Ok("granted"), fix)
   }
   check(
     "agent",
@@ -292,4 +273,21 @@ async fn mac_check(name : String, observed : Array[Json]) -> @core.Answer {
     "ready": Json::boolean(steps.all(row => row is { "status": "ready", .. })),
     "steps": Json::array(steps),
   })
+}
+
+///|
+async fn mdm_status() -> String {
+  guard inspect_local("profiles", ["status", "-type", "enrollment"])
+    is Ok(status) else {
+    return "unknown"
+  }
+  for line in status.split("\n") {
+    if line == "MDM enrollment: Yes" || line.has_prefix("MDM enrollment: Yes (") {
+      return "enrolled"
+    }
+    if line == "MDM enrollment: No" {
+      return "not_enrolled"
+    }
+  }
+  "unknown"
 }

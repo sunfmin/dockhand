@@ -19,7 +19,8 @@ def call(tool, *args, data=None):
         path = Path.cwd() / tool
         path.symlink_to(program)
     else:
-        path = {"df": "/bin/df", "sqlite3": "/usr/bin/sqlite3"}.get(tool, program)
+        path = {"df": "/bin/df", "sqlite3": "/usr/bin/sqlite3",
+                "tccutil": "/usr/bin/tccutil"}.get(tool, program)
     return subprocess.run([path, *args], input=data, env=env, timeout=10,
                           capture_output=True)
 
@@ -82,6 +83,12 @@ def observe():
         data = b"{}" if case == "missing-key" else b'{"BackendState":"Running"}'
         result = call("plutil", "-extract", "BackendState", "raw", "-o", "-", "-", data=data)
         return bool(result.returncode), result.stdout.strip() == b"Running"
+    if case == "unregistered-bundle":
+        if fake:
+            Path("modern").touch()
+            Path("ScreenCapture").write_text("1 denied\n")
+        result = call("tccutil", "list", "-s", "ScreenCapture", "-b", "org.dockhand.test.unregistered")
+        return result.returncode, result.stdout.strip() == b"denied", not result.stderr
     if case == "readonly-missing":
         result = call("sqlite3", "-readonly", "absent.db", "SELECT 1")
         return bool(result.returncode), Path("absent.db").exists()
@@ -108,7 +115,7 @@ try:
         "instance": True, "traffic-denied": "unavailable", "udp-busy": (0, True),
         "proxy-refused": (True, False), "agent-absent": (113, False),
         "backend": (False, True), "missing-key": (True, False),
-        "readonly-missing": (True, False), "disk": (0, True, True),
+        "readonly-missing": (True, False), "unregistered-bundle": (1, True, True), "disk": (0, True, True),
         "sample": (0, True, True, True, True, True, True),
     }
     report(observe(), expected[case])
