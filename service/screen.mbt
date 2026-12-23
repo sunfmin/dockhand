@@ -36,7 +36,7 @@ let screen_action : String =
   #|        data += part
   #|    return data
   #|
-  #|def socks(conn,host,verify=False):
+  #|def socks(conn,host,verify=False,destination=5900):
   #|    global fix
   #|    fix = 'Check the local SOCKS5 greeting and no-auth method.'
   #|    conn.sendall(b'\x05\x01\x00')
@@ -44,7 +44,7 @@ let screen_action : String =
   #|    if verify:
   #|        require(caller(conn),'Check that lsof can verify your account owns the loopback SOCKS5 peer.')
   #|    fix = 'Check SOCKS5 CONNECT for the full MagicDNS name, selected tailnet and TCP 5900 access.'
-  #|    conn.sendall(b'\x05\x01\x00\x03'+bytes([len(host)])+host.encode()+(5900).to_bytes(2,'big'))
+  #|    conn.sendall(b'\x05\x01\x00\x03'+bytes([len(host)])+host.encode()+destination.to_bytes(2,'big'))
   #|    reply = read_exact(conn,4)
   #|    require(reply[:3]==b'\x05\x00\x00')
   #|    size = read_exact(conn,1)[0] if reply[3]==3 else {1:4,4:16}.get(reply[3])
@@ -88,7 +88,7 @@ let screen_action : String =
   #|    finally:
   #|        signal.alarm(0)
   #|
-  #|def launch(url):
+  #|def launch_screen(url):
   #|    global fix
   #|    fix = 'Check Apple Screen Sharing on this Mac and retry here screen from the foreground terminal.'
   #|    subprocess.run(['/usr/bin/open','-a','/System/Applications/Utilities/Screen Sharing.app',url],
@@ -103,7 +103,7 @@ let screen_action : String =
   #|        server.settimeout(60)
   #|        url = 'vnc://127.0.0.1:'+str(server.getsockname()[1])
   #|        if auto_open:
-  #|            launch(url)
+  #|            launch_screen(url)
   #|        print(json.dumps(dict(stage='listening',url=url,scope='same Mac and account only',wait_seconds=60,
   #|                              stop='One connection. Close Screen Sharing or press Ctrl-C.')),flush=True)
   #|        fix = 'No local Screen Sharing connection within 60 seconds. Retry on the same Mac.'
@@ -119,15 +119,18 @@ let screen_action : String =
   #|        viewer_files()
   #|        return dict(stage='verified',viewer='noVNC 1.7.0')
   #|    fix = 'Use here screen HOST with one route and --probe, --local, --url-only or --client FULL_ID --block FULL_BLOCK_ID. See dockhand here --help.'
+  #|    login = next((a for a in args if a in ('--login-once','--resume')),None)
+  #|    if login:
+  #|        i = args.index(login)
+  #|        args,approval = args[:i]+[login],args[i+1:]
   #|    viewer = '--client' in args
   #|    if viewer:
-  #|        host,*route,action,client,scope,block = args
-  #|        require(action=='--client' and scope=='--block')
-  #|        for prefix,value in [('client:',client),('block:',block)]:
-  #|            require(re.fullmatch(prefix+r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}',value))
+  #|        host,*route = args[:-4]
+  #|        action = '--client'
+  #|        client,block = destination(args[-4:])
   #|    else:
   #|        host,*route,action = args
-  #|        require(action in ('--probe','--local') or action=='--url-only' and route!=['--direct'])
+  #|        require(login or action in ('--probe','--local') or action=='--url-only' and route!=['--direct'])
   #|    direct = route==['--direct']
   #|    require(host.isascii() and '%' not in host)
   #|    host = host.lower().removesuffix('.')
@@ -149,6 +152,9 @@ let screen_action : String =
   #|            port = int(value)
   #|        require(type(port) is int and 1<=port<=65535,'Check your loopback SOCKS5 port (1-65535).')
   #|    try:
+  #|        if login:
+  #|            require(dns(host))
+  #|            return registered_screen(host,route,port,login,approval)
   #|        if action=='--probe':
   #|            return screen_peer(host,port)
   #|        if port or viewer:
@@ -160,7 +166,7 @@ let screen_action : String =
   #|            except KeyboardInterrupt:
   #|                return dict(stage='stopped')
   #|        url = 'vnc://'+authority+':5900'
-  #|        launch(url)
+  #|        launch_screen(url)
   #|        return dict(stage='requested',url=url)
   #|    except (TimeoutError,socket.timeout,subprocess.TimeoutExpired):
   #|        fix = 'Timeout. '+fix

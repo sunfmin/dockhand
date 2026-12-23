@@ -57,6 +57,6 @@ Start with `dockhand mapping --help`. The optional lease scheduler needs Python 
 
 ## Shared Macs
 
-Run `dockhand here status`. See `here --help` for Rex display, `tools --help` for private installs with sandbox-exec, `proxy --help` for personal routing and `back --help` for authorized return SSH between Macs with a private listener. Use system Python 3.9+.
+Run `dockhand here status` with system Python 3.9+. See `here --help` for Rex and Mac login with optokens, noVNC, Node 22+ and Playwright Core 1.65.1 with Chromium. See `tools --help`, `proxy --help` and `back --help` for private tools, routing and return SSH.
 
 Use `dockhand user --help` from a protected root installation with trusted system tools, external SSH and shared Rex. Removal requires suspension and retains the home. See `dockhand dev --help` for approved tools and `dockhand migrate --help` for moves.

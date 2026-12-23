@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Read synthetic observations through the real private FIFO. Never start a job."""
+import hashlib, json, os, plistlib, sys
+from pathlib import Path
+from unittest.mock import patch
+
+work = Path(sys.argv[1]).resolve()
+os.environ.clear()
+home = work/'home'
+home.mkdir()
+os.environ.update(HOME=str(home),TMPDIR='/tmp',DARWIN_USER_TEMP_DIR='/tmp')
+c = dict(__name__='lab')
+# Model the system's canonical hierarchy under this test's scratch directory.
+source = (work/'client').read_text()
+base = work/'folders'/'xy'/'identity'/'T'
+base.mkdir(parents=True)
+exec(source.replace("'/private/var/folders'",repr(str(work/'folders'))),c)
+exe = home/'boltdisplay'
+payload = b'\xcf\xfa\xed\xfe' + b'fixture'
+exe.write_bytes(payload)
+exe.chmod(0o700)
+hashcode = hashlib.sha256(payload).hexdigest()
+domain = 'gui/'+str(os.getuid())
+job = None
+clock = [0]
+c.update(status=lambda:dict(ssh=True,rex=False,console='self'),holder=lambda:'alice')
+def session(strict):
+    assert strict
+    return dict(kCGSSessionIDKey=42+int(mode=='switched' and 'caller' in calls))
+
+def inspect(*args):
+    global job
+    if args==('/usr/bin/getconf','DARWIN_USER_TEMP_DIR'):
+        assert 'TMPDIR' not in c['clean'] and 'DARWIN_USER_TEMP_DIR' not in c['clean']
+        return 0,b'/tmp/' if mode=='forged' else (str(base)+'/\n').encode()
+    if args==('/usr/bin/codesign','--verify','--strict',str(exe)):
+        return int(mode=='signature'),b''
+    if args==(str(exe),'diagnose'):
+        calls.append('caller')
+        if mode=='replace':
+            exe.write_bytes(payload+b'replaced')
+        return 0,b'{"screenRecording":false,"sessionProtocol":2,"extra":"private"}'
+    assert args[0]=='/bin/launchctl'
+    verb = args[1]
+    if args==('/bin/launchctl','print',domain):
+        return 0,(domain+' = {').encode()
+    if verb=='bootstrap':
+        assert args[2]==domain and not job
+        file = Path(args[3])
+        paths.append(file.parent)
+        config = plistlib.loads(file.read_bytes())
+        assert config['ProgramArguments']==[str(exe),'diagnose'] and config['RunAtLoad']
+        assert config['StandardErrorPath']=='/dev/null' and 'KeepAlive' not in config
+        job = domain+'/'+config['Label']
+        calls.append('bootstrap')
+        if mode=='interrupted':
+            raise KeyboardInterrupt()
+        if mode=='bootstrap':
+            return None,b''
+        with open(config['StandardOutPath'],'wb') as pipe:
+            pipe.write(b'{"screenRecording":true,"sessionProtocol":2,"extra":"private"}' if mode!='invalid'
+                       else b'{"screenRecording":1,"sessionProtocol":true}')
+        return 0,b''
+    if verb=='bootout':
+        assert args[2]==job
+        calls.append('bootout')
+        if mode!='cleanup':
+            job = None
+        return 0,b''
+    assert verb=='print'
+    if job is None:
+        return 113,b''
+    assert args[2]==job
+    calls.append('poll')
+    status = '(never exited)' if mode=='never' or calls.count('poll')==1 else '19' if mode=='failed' else '0'
+    line = 'running' if mode=='running' else 'not running'
+    return 0,(job+' = {\n\tprogram = '+str(exe)+'\n\tstate = '+line+'\n\truns = 1\n'
+              '\tlast exit code = '+status+'\n\t\tlast exit code = 0\n}').encode()
+
+c.update(console_session=session,read=inspect)
+for mode in ('wrong','signature','switched','replace','bootstrap','interrupted','running','never','failed','invalid','ok','cleanup'):
+    exe.write_bytes(payload)
+    calls,paths = [],[]
+    with patch('time.monotonic',lambda:clock[0]),patch('time.sleep',lambda v:clock.__setitem__(0,clock[0]+v)):
+        try:
+            result = c['command'](['diagnose',str(exe),'0'*64 if mode=='wrong' else hashcode])
+        except (KeyboardInterrupt,ValueError,TimeoutError):
+            assert mode not in ('ok','failed','invalid'),mode
+        else:
+            assert mode in ('ok','failed','invalid') and 'private' not in str(result)
+            assert result['caller']==dict(screenRecording=False,sessionProtocol=2,exit=0)
+            assert calls.count('poll')==2
+            if mode=='ok':
+                assert result['gui']==dict(screenRecording=True,sessionProtocol=2,exit=0)
+                assert result['status']=='observed' and result['frames']=='unverified'
+            else:
+                assert result['gui']==dict(exit=19 if mode=='failed' else 0)
+                assert result['status']=='unavailable'
+        if mode in ('wrong','signature'):
+            assert not calls
+        elif mode in ('switched','replace'):
+            assert calls==['caller']
+        else:
+            assert calls.count('bootout')==1 and all(not p.exists() for p in paths)
+    if mode=='cleanup':
+        assert 'launchctl bootout '+job in c['fix']
+directory = base/'BoltDisplay-check.Ab0123'
+directory.mkdir()
+exe = directory/'boltdisplay'
+exe.write_bytes(payload)
+exe.chmod(0o700)
+for mode in ('ok','forged','shared','link','shared-root'):
+    calls,paths,job = [],[],None
+    directory.chmod(0o770 if mode=='shared' else 0o700)
+    base.chmod(0o755 if mode=='shared-root' else 0o700)
+    link = base/'BoltDisplay-check.Other1'
+    if mode=='link':
+        link.symlink_to(directory)
+    candidate = link/'boltdisplay' if mode=='link' else exe
+    try:
+        result = c['command'](['diagnose',str(candidate),hashcode])
+    except ValueError:
+        assert mode!='ok' and not calls
+    else:
+        assert mode=='ok' and result['gui']['screenRecording'] is True
+print('passed')

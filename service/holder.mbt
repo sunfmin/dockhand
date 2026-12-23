@@ -17,9 +17,14 @@ pub fn holder(name : String, args : Array[String]) -> Unit {
 fn holder_script(name : String) -> String {
   let action = match name {
     "here" =>
-      [here_session, holder_bridge, screen_action, viewer_action, here_action].join(
-        "\n",
-      )
+      [
+        here_session, desktop_session, settings_session, holder_bridge, screen_action,
+        viewer_action, screen_owner, screen_secret, screen_client, here_action,
+      ].join("\n")
+    "sender" =>
+      [
+        here_session, desktop_session, settings_session, owned_executable, sender_action,
+      ].join("\n")
     "tools" => [package_files, tools_action, brew_action].join("\n")
     "back" => [holder_write, holder_bridge, back_action].join("\n")
     _ => ""

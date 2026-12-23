@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Optional offline replay against the upstream noVNC distribution and Chromium."""
+import hashlib, json, os, select, signal, subprocess, sys, zipfile
+from pathlib import Path
+
+viewer = Path(sys.argv[1])
+dist = viewer/'noVNC-1.7.0.zip'
+assert hashlib.sha256(dist.read_bytes()).hexdigest()=='d55e9cce9a611294df33c7200f32f35108652de2d86a468bebcfc6f2a1c9a196'
+source = '\n'.join(line[4:] for line in Path('service/screen_client.mbt').read_text().splitlines() if line.startswith('  #|'))
+ctx={}
+exec(source,ctx)
+with zipfile.ZipFile(dist) as archive:
+    files={k.removeprefix('noVNC-1.7.0'):archive.read(k).decode() for k in archive.namelist() if k.startswith(('noVNC-1.7.0/core/','noVNC-1.7.0/vendor/')) and k.endswith('.js')}
+def smoke(scheme):
+    r,w=os.pipe()
+    a,b=os.pipe()
+    program=ctx['client_program']
+    with subprocess.Popen(['node','-e',program,str(r),str(b)],pass_fds=(r,b),cwd=viewer,
+              stdout=subprocess.PIPE,stdin=subprocess.PIPE,env=dict(PATH=os.environ['PATH'],HOME=os.environ['HOME'])) as proc:
+        os.close(r)
+        os.close(b)
+        def read(fd,length):
+            assert select.select([fd],[],[],10)[0]
+            return os.read(fd,length)
+        try:
+            proc.stdin.write(json.dumps(files).encode()+b'\n')
+            proc.stdin.flush()
+            os.write(w,b'RFB 003.889\n')
+            assert read(a,12)==b'RFB 003.008\n'
+            os.write(w,bytes([1,scheme])+(bytes(16) if scheme==2 else b""))
+            assert read(a,1)==bytes([scheme])
+            line=read(proc.stdout.fileno(),128)
+            assert line==(b'credentials\n' if scheme==30 else b'stopped\n'),line
+            print('noVNC',scheme,'ok')
+            if scheme==2: proc.wait(timeout=4)
+        finally:
+            os.close(a)
+            os.close(w)
+            proc.stdin.close()
+            try: proc.wait(timeout=4)
+            except subprocess.TimeoutExpired: proc.kill()
+signal.alarm(50)
+smoke(30)
+smoke(2)

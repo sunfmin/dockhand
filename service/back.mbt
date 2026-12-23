@@ -3,20 +3,24 @@ let holder_bridge : String =
   #|import select, socket
   #|loopback = '127.0.0.1'
   #|
-  #|def bridge(conn,reader,writer,ws=None):
+  #|def bridge(conn,reader,writer,ws=None,guard=None):
   #|    # Backpressure in either direction must still let the other side drain.
   #|    sock = conn.fileno()
   #|    for fd in (sock,reader,writer):
   #|        os.set_blocking(fd,False)
   #|    paths = {sock:writer,reader:sock}
   #|    buffers = {writer:b'',sock:b''}
+  #|    check = 0
   #|    while paths or any(buffers.values()):
+  #|        if guard and time.monotonic()>=check:
+  #|            guard()
+  #|            check = time.monotonic()+2
   #|        reads = [fd for fd,out in paths.items() if not buffers[out]]
   #|        # Bound queued pong replies without stopping input during a display update.
   #|        if ws and len(buffers[sock])>65536 and sock in reads:
   #|            reads.remove(sock)
   #|        writes = [fd for fd,b in buffers.items() if b]
-  #|        ready,writable,_ = select.select(reads,writes,[])
+  #|        ready,writable,_ = select.select(reads,writes,[],2 if guard else None)
   #|        for fd in writable:
   #|            buffers[fd] = buffers[fd][os.write(fd,buffers[fd]):]
   #|        for fd in ready:

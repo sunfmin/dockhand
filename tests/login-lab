@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""One registered synthetic Mac. No access to a real vault, SSH or desktop."""
+import io, json, os, socket, subprocess, sys
+from contextlib import contextmanager, redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+work = Path(sys.argv[1]).resolve()
+os.environ.clear()
+os.environ.update(HOME=str(work),PATH='/nonexistent')
+c = dict(__name__='lab')
+exec((work/'client').read_text(),c)
+host = 'mini.family.ts.net'
+route = ['--socks-port','1080']
+registered = dict(pin='1'*64,uid=601,service='screen',account='mini',route=route,key='ssh-ed25519 '+'A'*68)
+row = dict(uid=601,pin=registered['pin'],session='a'*64,user=c['digest']('alice'),lock='locked')
+fields = dict(Host=host,Username='alice',Password='private-value')
+item = dict(service='screen',account='mini',kind='static',fields=fields)
+folder = c['root']/'screens'
+folder.mkdir(parents=True)
+path = folder/(host+'.json')
+path.write_text(json.dumps(registered))
+(c['root']/'viewer').mkdir()
+c.update(holder=lambda:'alice',viewer_files=lambda:{'/core/rfb.js':b'/* client */'})
+phone = 'client:00000000-0000-7000-8000-000000000001'
+block = 'block:00000000-0000-7000-8000-000000000002'
+delivery = ['--client',phone,'--block',block]
+calls = []
+@contextmanager
+def child(args,*pos,**kw):
+    assert 'private-value' not in str(args) and 'alice' not in str(args)
+    if args[0]=='node':
+        assert args[1]=='-e' and 'viewOnly = true' in args[2] and '_rfbAuthScheme !== 30' in args[2]
+        data = b'stopped\n' if mode=='challenge' else b'credentials\n'+(
+            b'stopped\n' if mode=='failure' else b'connected\n')
+        calls.append('viewer')
+        pipe = io.BytesIO()
+        try:
+            yield SimpleNamespace(stdout=io.BytesIO(data),stdin=pipe,poll=lambda:None)
+        finally:
+            lines = pipe.getvalue().splitlines()
+            if len(lines)>1:
+                assert len(lines)==2 and json.loads(lines[1])==dict(username='alice',password='private-value')
+                calls.append('sent')
+    else:
+        assert args[-1]=='screen-stream' and args[-3]==host
+        calls.append('stream')
+        with open(os.devnull,'wb') as sink, open(os.devnull,'rb') as src:
+            stream = io.BytesIO(json.dumps(dict(row,uid=602) if mode=='switched' else row).encode()+b'\n')
+            stream.fileno = src.fileno
+            yield SimpleNamespace(stdout=stream,stdin=sink,poll=lambda:1 if mode=='lost' else None)
+        calls.append('closed')
+
+def output(args,**kw):
+    assert kw['stderr']==subprocess.DEVNULL
+    if args[0]=='/usr/bin/ssh':
+        assert 'StrictHostKeyChecking=yes' in args and 'BatchMode=yes' in args
+        assert args[-3:]==[host,'exec "$HOME/.local/bin/dockhand" here','screen-id']
+        assert 'ProxyCommand=dockhand here screen-route '+host+' 1080' in args
+        known = next(a.split('=',1)[1] for a in args if a.startswith('UserKnownHostsFile='))
+        assert Path(known).read_text()==host+' '+registered['key']+'\n'
+        calls.append('check')
+        if mode=='wrong-host':
+            return json.dumps(dict(row,pin='2'*64))
+        if mode=='focus' and calls.count('check')>1:
+            return json.dumps(dict(row,session='b'*64))
+        return json.dumps(row)
+    assert 'optokens' in args and '--now' not in args and '--fresh' not in args
+    command,*options = args[args.index('optokens')+1:]
+    calls.append(command)
+    if command=='status':
+        pending = dict(secret=None,item='screen.mini') if mode=='pending' else dict(secret='other/default',item='other')
+        return json.dumps(dict(pending=[pending]))
+    if command=='list':
+        if args[0]=='optokens':
+            config = Path(kw['env']['XDG_CONFIG_HOME'])/'optokens'
+            assert config.is_dir() and not (config/'copy.pending').exists()
+        else:
+            assert 'deny network' in args[2]
+        if mode in ('missing','pending') and 'put' not in calls or mode=='stale' and 'XDG_CONFIG_HOME' not in kw['env']:
+            return '{"secrets":[]}'
+        return json.dumps(dict(secrets=[dict(item,fields=list(fields))]*(2 if mode=='ambiguous' else 1)))
+    assert command=='get' and options==['screen','--account','mini','--json']
+    assert args[0]=='/usr/bin/sandbox-exec' and 'deny network' in args[2]
+    if mode=='disappeared':
+        raise subprocess.CalledProcessError(1,args,stderr=b'private-value')
+    return json.dumps(dict(item,fields=dict(fields,**{
+        'name':{'Username':'eve'},'host':{'Host':'other.'+host},'long':{'Password':'x'*64}
+    }.get(mode,{}))))
+
+def enroll(args,target):
+    assert target==delivery and args==['screen','--account','mini']
+    calls.append('put')
+
+def attempt(kind,accepted=False,via=route,options=delivery,seconds='90'):
+    global mode
+    mode = kind
+    calls.clear()
+    out = io.StringIO()
+    with patch.dict(c,child=child,enroll=enroll), patch('subprocess.check_output',output), redirect_stdout(out):
+        try:
+            result = c['command'](['screen',host,*via,'--login-once','--hold',seconds,*options])
+        except (ValueError,subprocess.SubprocessError):
+            assert not accepted
+        else:
+            assert accepted and result['stage']=='closed'
+    assert all(s not in out.getvalue()+c['fix'] for s in ('private-value','alice','http://'))
+    assert calls.count('sent')<=1 and calls.count('get')<=1
+    if accepted:
+        assert calls[-1]=='check' and '--resume ' in result['next'] and 'disconnected' in out.getvalue()
+
+attempt('timeout',seconds='901')
+assert not calls
+attempt('route',via=['--direct'])
+assert not calls
+attempt('extra',options=['--server','anything'])
+assert not calls
+attempt('wrong-host')
+assert calls==['check']
+for mode in ('pending','ambiguous'):
+    attempt(mode)
+    assert 'get' not in calls and calls.count('list')==1 and 'put' not in calls
+for mode in ('disappeared','name','host','long','switched','challenge','focus','lost'):
+    attempt(mode)
+    assert 'sent' not in calls
+attempt('failure')
+assert calls.count('sent')==1
+for mode in ('present','missing','stale'):
+    attempt(mode,True)
+    assert calls.count('put')==int(mode=='missing') and 'sent' in calls and 'closed' in calls
+    assert calls.count('status')==int(mode!='present')+int(mode=='missing')
+
+reference = c['digest'](host+'/'+row['pin']+'/'+row['session'])
+with redirect_stdout(io.StringIO()),patch('subprocess.check_output',output), patch.dict(c,view=lambda *a,**kw:dict(stage='manual')):
+    calls.clear()
+    for ref in ('c'*64,reference):
+        try:
+            result = c['command'](['screen',host,*route,'--resume',ref,*delivery])
+        except ValueError:
+            assert ref!=reference
+        else:
+            assert result['stage']=='manual' and ref==reference
+    assert set(calls)=={'check'}
+
+def timeline(states,lost=False):
+    ticks = [0]
+    def wait(*args):
+        ticks[0]+=args[-1]
+        return ([1] if lost else [],[],[])
+    peer = SimpleNamespace(poll=lambda:None,stdout=1)
+    def observe(*args):
+        return dict(row,lock=states.pop(0))
+    text = io.StringIO()
+    with redirect_stdout(text),patch.dict(c,observe_peer=observe),patch('select.select',wait), \
+         patch('time.monotonic',lambda:ticks[0]):
+        answer = c['watch_desktop'](peer,peer,[host,'here'],registered,row,9)
+    return answer,[json.loads(line) for line in text.getvalue().splitlines()]
+
+answer,events = timeline(['unlocked']*3)
+assert answer==dict(stage='closed',reason='expired',lock='unlocked') and len(events)==1
+answer,events = timeline(['unlocked','locked'])
+assert [e['lock'] for e in events]==['unlocked','relocked'] and answer['reason']=='handoff'
+answer,events = timeline([c['lock_state']({})],True)
+assert answer['reason']=='lost' and events[0]['lock']=='unknown' and reference in events[0]['next']
+
+# A pre-close observation must never survive a failed or changed console check.
+for second in (dict(lock='locked'),ValueError()):
+    with patch.dict(c),patch('time.sleep') as sleep,redirect_stdout(io.StringIO()):
+        from unittest.mock import Mock
+        c['observe_peer'] = Mock(side_effect=[dict(lock='unlocked'),second])
+        assert c['after_close']([],registered,row)==('unknown' if isinstance(second,ValueError) else 'locked')
+        sleep.assert_called_once_with(6)
+
+# Only the selected SOCKS peer can receive the DNS name and SSH port.
+import socket
+for allowed in (False,True):
+    a,b = socket.socketpair()
+    with a,b,patch.dict(c,caller=lambda peer:allowed):
+        b.sendall(b'\x05\x00\x05\x00\x00\x01'+bytes(6))
+        try:
+            c['socks'](a,host,True,22)
+        except ValueError:
+            assert not allowed
+        a.shutdown(socket.SHUT_WR)
+        target = b'\x05\x01\x00\x03'+bytes([len(host)])+host.encode()+b'\x00\x16'
+        assert b.recv(512)==b'\x05\x01\x00'+(target if allowed else b'')
+print('passed')

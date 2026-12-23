@@ -64,6 +64,48 @@ fn here_help() -> @help.CommandHelp {
       #|
       #|Expect stage verified and viewer noVNC 1.7.0. This checks local files only.
       #|
+      #|## One login to your own registered Mac
+      #|
+      #|Use only your own devices and same short login on both Macs. Grant one attempt at a time. You need a completed console session, system Screen Sharing with access for this user, and quiet batch SSH on port 22 under the existing key. No FileVault, login window, new account or other user's session. The SSH stream carries Screen Sharing to target loopback. The probe above alone cannot establish identity.
+      #|
+      #|### Register the destination privately
+      #|
+      #|1. At the trusted target, install the reviewed Dockhand release at ~/.local/bin/dockhand. For example set BINARY to the verified release file, then run mkdir -p "$HOME/.local/bin" and install -m 700 "$BINARY" "$HOME/.local/bin/dockhand". No Homebrew or login PATH is required there. Run ~/.local/bin/dockhand here screen-id. Verify uid against id -u and the console. Keep pin, the machine and account fingerprint. Ignore session, user and lock when registering.
+      #|2. On the operating Mac confirm the full DNS name and the exact already trusted SSH host public key independently. Use the two public fields ssh-ed25519 and its base64 data. Never accept a new key from this connection. Verify the trusted PATH for dockhand, optokens, node and rex. SSH ignores config aliases and uses default key locations. For Tailhopper check the single matching network and ownership of its SOCKS peer.
+      #|3. Run umask 077 and mkdir -p "$HOME/.dockhand/screens". In your private editor create ~/.dockhand/screens/mini.family.ts.net.json with mode 600. Replace the example host in the filename, the UID, pin and public key. Supply the exact existing optokens service and account labels. Use nonsecret labels. Keep all values of Secret fields outside this file.
+      #|
+      #|    {"uid":501,"pin":"REPLACE_WITH_SCREEN_ID_PIN","key":"ssh-ed25519 REPLACE_WITH_TRUSTED_PUBLIC_DATA","route":["--direct"],"service":"screen","account":"mini"}
+      #|
+      #|For Tailhopper set route to ["--tailhopper","/Users/me/homebrew/var/tailhopper/tailhopper.json"] using your absolute path. For a fixed SOCKS route use ["--socks-port","1080"]. Route changes require a new review. Remove this registration to revoke future use. Stop a live attempt with Ctrl-C.
+      #|
+      #|### Authorize one connection
+      #|
+      #|Install the pinned viewer above. In its private directory install Playwright Core with trusted Node 22+ and npm. Run these once.
+      #|
+      #|    (set -e
+      #|    umask 077
+      #|    cd "$HOME/.dockhand/viewer"
+      #|    npm install --no-save --ignore-scripts playwright-core@1.65.1
+      #|    node node_modules/playwright-core/cli.js install chromium --only-shell)
+      #|
+      #|Use the default optokens configuration in ~/.config/optokens with the sealed Copy initialized. Check optokens doctor, optokens status and optokens list privately. Do not change this Secret elsewhere during enrollment. A matching static Secret has exactly Host (lowercase full DNS name), Username (short name) and Password. The client accepts up to 63 UTF-8 bytes per login field. Never share the values or one-time link in a terminal or reply.
+      #|
+      #|    dockhand here screen mini.family.ts.net --direct --login-once --hold 660
+      #|
+      #|For first use append --local in foreground Terminal, or use the exact phone and pane from the Rex steps. For example with the registered Tailhopper route, run the following on the operating Mac.
+      #|
+      #|    dockhand here screen "$FQDN" --tailhopper "$CONFIG" --login-once --hold 660 --client "$CLIENT" --block "$BLOCK"
+      #|
+      #|Only a missing entry needs delivery. The holder fills the native optokens form within ten minutes. Enter all three fields. Unrelated pending changes stay staged. A local miss triggers a separate vault check. Resolve a conflicting staged change or deletion independently. A new entry stays staged. Review optokens status. Dockhand never pushes. If delivery fails recheck the name and list before authorizing anything else.
+      #|
+      #|Expect connected after one native authentication. A desktop event reports locked, unlocked, relocked or unknown. An absent lock flag on 27.2 stays unknown. Verify the screen before acting. The operating Mac holds the view-only connection even if the phone switches apps. Keep the process running until work ends, at most 1 to 900 seconds as specified by --hold. Ctrl-C closes it early. The disconnected event rechecks the original console. Check again at the Mac on unknown. Automatic locking remains enabled.
+      #|
+      #|For a separate challenge, confirm the original host, user and focused field yourself. Use the session reference from next on the same route. This opens the manual phone viewer after checking the same boot and login. It does not read optokens. Handle Touch ID at the Mac. On authentication failure or changed identity stop and investigate without retrying.
+      #|
+      #|    dockhand here screen "$FQDN" --tailhopper "$CONFIG" --resume "$SESSION" --client "$CLIENT" --block "$BLOCK"
+      #|
+      #|For a refusal test run dockhand here screen mini.example.invalid --direct --login-once --hold 901. Expect exit 1 before network or vault access. For exact app approval and readback on the target see dockhand mac settings --help.
+      #|
       #|## Authenticate in Apple Screen Sharing
       #|
       #|A probe reads only a 12-byte RFB greeting. Expect for example {"stage":"rfb","banner":"RFB 003.889"}. Follow fix on failure or a 10-second connection timeout. Verify the target and choose Standard. Enter credentials only in Apple's app. If already logged in, choose your session and unlock if required. At the system login window sign in with an authorized Mac account. Confirm the intended desktop yourself. No stage proves identity or login.
