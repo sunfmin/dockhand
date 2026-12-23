@@ -1,0 +1,34 @@
+{
+  "tip": "ac8ac07f462f79821c08a84b334cfb373b47cf21",
+  "from": "8fc2a0eeed40b48927abb617823d3d215cd6c7ad",
+  "pool": 72,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/desktop.mbt:18:18: replace reason == \"unsupported\" with false in desktop_failure [m-e335bef2aff7c8fb]",
+        "outcome": "killed",
+        "at": "18:18"
+      },
+      {
+        "name": "service/permission.mbt:119:10: replace != with == in valid_bundle [m-f16582eab17c1c7a]",
+        "outcome": "killed",
+        "at": "119:10"
+      },
+      {
+        "name": "service/permission.mbt:114:26: replace && with || in valid_bundle [m-46c20920f61c5b68]",
+        "outcome": "killed",
+        "at": "114:26"
+      },
+      {
+        "name": "service/settings.mbt:11:45: replace && with || in mac_settings [m-18df625d64f998f5]",
+        "outcome": "killed",
+        "at": "11:45"
+      },
+      {
+        "name": "service/permission_path.mbt:45:49: replace + with - in path_permission [m-3f096f740586d8c8]",
+        "outcome": "unviable",
+        "at": "45:49"
+      }
+    ]
+  }
+}
