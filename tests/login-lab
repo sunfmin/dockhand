@@ -32,17 +32,21 @@ def child(args,*pos,**kw):
     assert 'private-value' not in str(args) and 'alice' not in str(args)
     if args[0]=='node':
         assert args[1]=='-e' and 'viewOnly = true' in args[2] and '_rfbAuthScheme !== 30' in args[2]
-        data = b'stopped\n' if mode=='challenge' else b'credentials\n'+(
-            b'stopped\n' if mode=='failure' else b'connected\n')
         calls.append('viewer')
-        pipe = io.BytesIO()
-        try:
-            yield SimpleNamespace(stdout=io.BytesIO(data),stdin=pipe,poll=lambda:None)
-        finally:
-            lines = pipe.getvalue().splitlines()
-            if len(lines)>1:
-                assert len(lines)==2 and json.loads(lines[1])==dict(username='alice',password='private-value')
+        r,w = os.pipe()
+        with os.fdopen(r,'rb',0) as events, os.fdopen(w,'wb',0) as writer:
+            def send(data):
+                if calls[-1]=='viewer':
+                    calls.append('loaded')
+                    writer.write(b'stopped\n' if mode=='challenge' else b'credentials\n')
+                    if mode=='stopping':
+                        writer.write(b'stopped\n')
+                    return
+                assert calls.count('check')==2 and json.loads(data)==dict(username='alice',password='private-value')
                 calls.append('sent')
+                writer.write(b'stopped\n' if mode=='failure' else b'connected\n')
+            yield SimpleNamespace(stdout=events,stdin=SimpleNamespace(write=send),
+                                  poll=lambda:0 if mode=='exited' and calls.count('check')==2 else None)
     else:
         assert args[-1]=='screen-stream' and args[-3]==host
         calls.append('stream')
@@ -61,6 +65,8 @@ def output(args,**kw):
         known = next(a.split('=',1)[1] for a in args if a.startswith('UserKnownHostsFile='))
         assert Path(known).read_text()==host+' '+registered['key']+'\n'
         calls.append('check')
+        if mode=='ssh' and calls.count('check')==2:
+            raise subprocess.CalledProcessError(1,args,stderr=b'raw-channel')
         if mode=='wrong-host':
             return json.dumps(dict(row,pin='2'*64))
         if mode=='focus' and calls.count('check')>1:
@@ -105,10 +111,14 @@ def attempt(kind,accepted=False,via=route,options=delivery,seconds='90'):
             assert not accepted
         else:
             assert accepted and result['stage']=='closed'
-    assert all(s not in out.getvalue()+c['fix'] for s in ('private-value','alice','http://'))
+        hint = c['fix']
+    assert all(s not in out.getvalue()+hint for s in ('private-value','alice','http://',registered['pin'],'raw-channel'))
     assert calls.count('sent')<=1 and calls.count('get')<=1
     if accepted:
-        assert calls[-1]=='check' and '--resume ' in result['next'] and 'disconnected' in out.getvalue()
+        assert calls[-1]=='check' and '--resume ' in result['next'] and result['reason']=='handoff'
+        assert [json.loads(line) for line in out.getvalue().splitlines()]==[
+            dict(stage='connected'),dict(stage='desktop',lock='locked'),dict(stage='disconnected',lock='locked')]
+    return hint
 
 attempt('timeout',seconds='901')
 assert not calls
@@ -121,10 +131,16 @@ assert calls==['check']
 for mode in ('pending','ambiguous'):
     attempt(mode)
     assert 'get' not in calls and calls.count('list')==1 and 'put' not in calls
-for mode in ('disappeared','name','host','long','switched','challenge','focus','lost'):
+for mode in ('disappeared','name','host','long','switched','challenge','focus'):
     attempt(mode)
     assert 'sent' not in calls
-attempt('failure')
+for mode in ('stopping','exited'):
+    hint = attempt(mode)
+    assert 'Viewer stopped' in hint and 'SSH' not in hint and 'screen-id' not in hint
+    assert calls.count('check')==3 and 'sent' not in calls
+assert 'SSH screen stream' in attempt('lost') and 'sent' not in calls
+assert 'screen-id' in attempt('ssh') and 'sent' not in calls
+assert 'Viewer stopped' in attempt('failure')
 assert calls.count('sent')==1
 for mode in ('present','missing','stale'):
     attempt(mode,True)

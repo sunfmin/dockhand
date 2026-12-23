@@ -36,16 +36,34 @@ let screen_client : String =
   #|                get:() => ['send','close'].includes(key) ? socket[key].bind(socket) : socket[key]});
   #|        const client = new RFB(document.body, channel, {shared:true});
   #|        client.viewOnly = true;
-  #|        let sent = false;
+  #|        let auth = 'idle';
+  #|        const invalid = () => client._rfbAuthScheme !== 30 ||
+  #|            client._rfbInitState !== 'Authentication' || client._rfbConnectionState !== 'connecting' ||
+  #|            socket.readyState !== WebSocket.OPEN;
+  #|        function finish() {
+  #|            auth = 'stopped';
+  #|            return window.finish();
+  #|        }
   #|        for (const type of ['disconnect','securityfailure','serververification'])
-  #|            client.addEventListener(type, () => window.finish());
+  #|            client.addEventListener(type, finish);
   #|        client.addEventListener('credentialsrequired', async event => {
-  #|            if (sent || client._rfbAuthScheme !== 30 ||
-  #|                event.detail.types.join(',') !== 'username,password') return window.finish();
-  #|            sent = true;
-  #|            client.sendCredentials(await window.credentials());
+  #|            const types = event.detail?.types;
+  #|            if (invalid() || !Array.isArray(types) || types.length !== 2 ||
+  #|                types[0] !== 'username' || types[1] !== 'password') return finish();
+  #|            // noVNC asks again on each ARD fragment until it has the fields.
+  #|            if (auth === 'pending') return;
+  #|            if (auth !== 'idle') return finish();
+  #|            auth = 'pending';
+  #|            const fields = await window.credentials();
+  #|            if (auth !== 'pending' || invalid() || !fields) return finish();
+  #|            auth = 'sent';
+  #|            client.sendCredentials(fields);
   #|        });
-  #|        client.addEventListener('connect', () => sent ? window.connected() : window.finish());
+  #|        client.addEventListener('connect', () => {
+  #|            if (auth !== 'sent') return finish();
+  #|            auth = 'connected';
+  #|            window.connected();
+  #|        });
   #|    </script>`;
   #|    await page.route('**/*', route => {
   #|        const url = route.request().url();
@@ -59,7 +77,8 @@ let screen_client : String =
   #|        if (asked || !opened) return stop();
   #|        asked = true;
   #|        console.log('credentials');
-  #|        return read();
+  #|        const fields = await read();
+  #|        if (!stopped) return fields;
   #|    });
   #|    await page.exposeFunction('connected', () => console.log('connected'));
   #|    await page.exposeFunction('finish', () => { void stop(); });
@@ -67,7 +86,7 @@ let screen_client : String =
   #|    await page.routeWebSocket('**/*', ws => {
   #|        if (opened || ws.url() !== 'wss://screen.invalid/stream') return stop();
   #|        opened = true;
-  #|        ws.onMessage(data => sink.write(data));
+  #|        ws.onMessage(data => { if (!stopped) sink.write(data); });
   #|        ws.onClose(stop);
   #|        source.on('data', chunk => ws.send(chunk));
   #|        source.on('end', stop);
@@ -76,10 +95,15 @@ let screen_client : String =
   #|})();
   #|"""
   #|
+  #|def check_stream(peer):
+  #|    require(peer.poll() is None,'The SSH screen stream ended. Check the pinned route and system Screen Sharing. No retry.')
+  #|
   #|def client_event(client,peer,event):
   #|    global fix
-  #|    require(client.stdout.readline(128)==event+b'\n' and peer.poll() is None,
-  #|            'Stopped. Check the pinned viewer, route, Screen Sharing account and any hardware challenge yourself. No retry.')
+  #|    line = client.stdout.readline(128)
+  #|    check_stream(peer)
+  #|    require(line==event+b'\n',
+  #|            'Viewer stopped. Check the pinned viewer, Screen Sharing account and any hardware challenge yourself. No retry.')
   #|
   #|def authenticate(files,peer,secret,ssh,entry,live,hold):
   #|    global fix
@@ -93,7 +117,9 @@ let screen_client : String =
   #|        client.stdin.write(json.dumps(modules).encode()+b'\n')
   #|        client_event(client,peer,b'credentials')
   #|        observe_peer(ssh,entry,live)
-  #|        require(peer.poll() is None)
+  #|        check_stream(peer)
+  #|        fix = 'Viewer stopped before login. Check the pinned viewer and Screen Sharing. No retry.'
+  #|        require(client.poll() is None and not select.select([client.stdout],[],[],0)[0])
   #|        client.stdin.write(json.dumps(secret).encode()+b'\n')
   #|        client_event(client,peer,b'connected')
   #|        stage('connected')

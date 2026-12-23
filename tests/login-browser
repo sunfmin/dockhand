@@ -31,6 +31,9 @@ def smoke(scheme):
             assert read(a,1)==bytes([scheme])
             line=read(proc.stdout.fileno(),128)
             assert line==(b'credentials\n' if scheme==30 else b'stopped\n'),line
+            if scheme==30:
+                os.write(w,bytes(2))
+                assert not select.select([proc.stdout,a],[],[],1)[0], 'viewer stopped or answered while credentials pending'
             print('noVNC',scheme,'ok')
             if scheme==2: proc.wait(timeout=4)
         finally:
