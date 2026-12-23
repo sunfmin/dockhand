@@ -70,7 +70,7 @@ fn here_help() -> @help.CommandHelp {
       #|
       #|### Register the destination privately
       #|
-      #|1. At the trusted target, install the reviewed Dockhand release at ~/.local/bin/dockhand. For example set BINARY to the verified release file, then run mkdir -p "$HOME/.local/bin" and install -m 700 "$BINARY" "$HOME/.local/bin/dockhand". No Homebrew or login PATH is required there. Run ~/.local/bin/dockhand here screen-id. Verify uid against id -u and the console. Keep pin, the machine and account fingerprint. Ignore session, user and lock when registering.
+      #|1. At the trusted target, install the reviewed Dockhand release at ~/.local/bin/dockhand. For example set BINARY to the verified release file, then run mkdir -p "$HOME/.local/bin" and install -m 700 "$BINARY" "$HOME/.local/bin/dockhand". No Homebrew or login PATH is required there. Run ~/.local/bin/dockhand here screen-id. Verify uid against id -u and the console. Keep pin, the machine and account fingerprint. Ignore session, user, cycle and lock when registering.
       #|2. On the operating Mac confirm the full DNS name and the exact already trusted SSH host public key independently. Use the two public fields ssh-ed25519 and its base64 data. Never accept a new key from this connection. Verify the trusted PATH for dockhand, optokens, node and rex. SSH ignores config aliases and uses default key locations. For Tailhopper check the single matching network and ownership of its SOCKS peer.
       #|3. Run umask 077 and mkdir -p "$HOME/.dockhand/screens". In your private editor create ~/.dockhand/screens/mini.family.ts.net.json with mode 600. Replace the example host in the filename, the UID, pin and public key. Supply the exact existing optokens service and account labels. Use nonsecret labels. Keep all values of Secret fields outside this file.
       #|
@@ -98,7 +98,15 @@ fn here_help() -> @help.CommandHelp {
       #|
       #|Only a missing entry needs delivery. The holder fills the native optokens form within ten minutes. Enter all three fields. Unrelated pending changes stay staged. A local miss triggers a separate vault check. Resolve a conflicting staged change or deletion independently. A new entry stays staged. Review optokens status. Dockhand never pushes. If delivery fails recheck the name and list before authorizing anything else.
       #|
-      #|Expect connected after one native authentication. A desktop event reports locked, unlocked, relocked or unknown. An absent lock flag on 27.2 stays unknown. Verify the screen before acting. The operating Mac holds the view-only connection even if the phone switches apps. Keep the process running until work ends, at most 1 to 900 seconds as specified by --hold. Ctrl-C closes it early. The disconnected event rechecks the original console. Check again at the Mac on unknown. Automatic locking remains enabled.
+      #|Expect connected after one native authentication. A desktop event reports locked, unlocked, relocked or unknown. An absent lock flag on 27.2 stays unknown. Verify the screen before acting. By default Dockhand never types into the lock screen. The operating Mac holds the view-only connection even if the phone switches apps. Keep the process running until work ends, at most 1 to 900 seconds as specified by --hold. Ctrl-C closes it early. The disconnected event rechecks the original console. Check again at the Mac on unknown. Automatic locking remains enabled.
+      #|
+      #|### Optional lock screen entry
+      #|
+      #|    dockhand here screen "$FQDN" --tailhopper "$CONFIG" --login-once --unlock-once --hold 660
+      #|
+      #|Use this only if you accept the risk that focus can change between the last check and typing, exposing the password. Verification and input are not atomic. Keep others off the console. Update both Dockhand binaries including the target copy. Use the existing local Secret without enrollment options. Requires the same locked session, a printable ASCII password, the Simplified Chinese password and Touch ID prompts and local Apple Vision. The holder may move the pointer once without clicking to wake the display.
+      #|
+      #|After authentication Dockhand checks the short name, empty field and blinking caret. It types the verified password and Return at most once, then resumes view-only mode. The hold includes these checks. The submitted event means the keys were sent. A null submitted field means the receipt is missing. Only an explicit unlocked observation confirms unlock. On handoff, lost, unknown or interruption verify the console yourself. Input may have started. Never retry automatically.
       #|
       #|For a separate challenge, confirm the original host, user and focused field yourself. Use the session reference from next on the same route. This opens the manual phone viewer after checking the same boot and login. It does not read optokens. Handle Touch ID at the Mac. On authentication failure or changed identity stop and investigate without retrying.
       #|

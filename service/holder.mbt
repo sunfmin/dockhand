@@ -19,7 +19,8 @@ fn holder_script(name : String) -> String {
     "here" =>
       [
         here_session, desktop_session, settings_session, holder_bridge, screen_action,
-        viewer_action, screen_owner, screen_secret, screen_client, here_action,
+        viewer_action, screen_owner, screen_secret, screen_unlock, screen_client,
+        here_action,
       ].join("\n")
     "sender" =>
       [

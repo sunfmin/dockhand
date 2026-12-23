@@ -853,7 +853,7 @@ check = ["test the native form stays with one live Rex app and a single same-ori
 
 [[promise]]
 name = "screen-challenge"
-says = "Never type into a lock screen."
+says = "Only --unlock-once permits lock screen input."
 source = "docs/adr/0031-owner-login.md:9"
 check = ["test only the registered SSH stream and matching static account get one native login"]
 
@@ -885,4 +885,22 @@ check = ["test only the registered SSH stream and matching static account get on
 name = "screen-resume"
 says = "Permit manual takeover only for the same boot and console."
 source = "docs/adr/0031-owner-login.md:13"
+check = ["test only the registered SSH stream and matching static account get one native login"]
+
+[[promise]]
+name = "screen-missing-secret"
+says = "Check misses in an empty Copy and stage only that Secret."
+source = "docs/adr/0031-owner-login.md:7"
+check = ["test only the registered SSH stream and matching static account get one native login"]
+
+[[promise]]
+name = "secure-lock-cycle"
+says = "Check the same locked login and secure input owner before and after ARD and before typing."
+source = "docs/adr/0031-owner-login.md:19"
+check = ["test only the registered SSH stream and matching static account get one native login"]
+
+[[promise]]
+name = "screen-keys"
+says = "Send printable ASCII and Return once."
+source = "docs/adr/0031-owner-login.md:21"
 check = ["test only the registered SSH stream and matching static account get one native login"]

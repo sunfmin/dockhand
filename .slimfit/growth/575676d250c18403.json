@@ -1,0 +1,10 @@
+{
+  "tree": "d4554f81279d7e0d52ee4acb940dbc213dea14b9+d1fba762150c532c",
+  "lines": 287,
+  "serves": "dockhand#84",
+  "considered": "Reuse the pinned ARD viewer, holder pipes, console checks and desktop observation loop. Keep Vision local to the holder and bind the one allowed key sequence to that viewer.",
+  "reviewer": "agy:ff7d45ac-54b0-45e5-80d3-4861699de831:default",
+  "author": "codex:8d786097-dc04-555d-ab48-6e4cce038bf5:default",
+  "cut": "service/screen_client.mbt: inline single-use check() into capture(), factor the two repeated client.viewOnly try/finally blocks in unlock() into one helper, merge the two consecutive while (flips<2) and while (!answer) await wait()/sample() loops into one loop that starts window.ready() once flips>=2, and drop the separate inspect exposed function by having connected() return read() when expected is set.",
+  "answer": "Applied all four cuts. Capture checks liveness inline, writable restores read-only mode synchronously, one sampling loop spans the final SSH check and connected returns the inspection permit."
+}
