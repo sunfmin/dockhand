@@ -86,7 +86,7 @@ let screen_client : String =
   #|    require(client.stdout.readline(128)==event+b'\n' and peer.poll() is None,
   #|            'Stopped. Check the pinned viewer, route, Screen Sharing account and any hardware challenge yourself. No retry.')
   #|
-  #|def authenticate(files,peer,secret,ssh,entry,live):
+  #|def authenticate(files,peer,secret,ssh,entry,live,hold):
   #|    global fix
   #|    fix = 'Verify the private viewer, node, playwright-core and Chromium installation in dockhand here --help.'
   #|    folder = root/'viewer'
@@ -102,4 +102,4 @@ let screen_client : String =
   #|        client.stdin.write(json.dumps(secret).encode()+b'\n')
   #|        client_event(client,peer,b'connected')
   #|        stage('connected')
-  #|        return dict(stage='closed',lock=observe_peer(ssh,entry,live)['lock'])
+  #|        return watch_desktop(client,peer,ssh,entry,live,hold)

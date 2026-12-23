@@ -10,7 +10,7 @@ let screen_owner : String =
   #|    require(status()['console']=='self' and launch(f'gui/{uid}')=='present')
   #|    row = console_session(strict=True)
   #|    session = row.get('kCGSSessionIDKey')
-  #|    require(type(session) is int and session>0)
+  #|    require(type(session) is int and session>0 and row.get('kCGSSessionUserNameKey',account)==account)
   #|    def identifier(field,*cmd):
   #|        code,data = read(*cmd)
   #|        require(code==0)
@@ -19,7 +19,8 @@ let screen_owner : String =
   #|    machine = identifier(r'"IOPlatformUUID" = "','/usr/sbin/ioreg','-rd1','-c','IOPlatformExpertDevice')
   #|    guid = identifier('','/usr/bin/dsmemberutil','getuuid','-u',str(uid))
   #|    pin = digest(f'{machine}/{guid}/{uid}/{account}')
-  #|    return dict(pin=pin,uid=uid,user=digest(account),session=session,lock=lock_state(row))
+  #|    boot = identifier('','/usr/sbin/sysctl','-n','kern.bootsessionuuid')
+  #|    return dict(pin=pin,uid=uid,user=digest(account),session=digest(f'{boot}/{session}'),lock=lock_state(row))
   #|
   #|def own_screen(action):
   #|    global fix
@@ -31,9 +32,10 @@ let screen_owner : String =
   #|    with socket.create_connection((loopback,5900),timeout=5) as conn:
   #|        banner = read_exact(conn,12)
   #|        require(launch('system/com.apple.screensharing')=='running')
-  #|        print(json.dumps(identity()),flush=True)
+  #|        login = identity()
+  #|        print(json.dumps(login),flush=True)
   #|        os.write(1,banner)
-  #|        bridge(conn,0,1)
+  #|        bridge(conn,0,1,guard=lambda:verify(identity(),login,login))
   #|    sys.exit(0)
   #|
   #|def ssh_route(host,number):
@@ -76,7 +78,7 @@ let screen_owner : String =
   #|
   #|def verify(row,entry,prior=None):
   #|    require(row['uid']==entry['uid'] and row['pin']==entry['pin'] and
-  #|            re.fullmatch('[0-9a-f]{64}',row['user']) and type(row['session']) is int and
+  #|            re.fullmatch('[0-9a-f]{64}',row['user']) and re.fullmatch('[0-9a-f]{64}',row['session']) and
   #|            row['lock'] in ('locked','unlocked','unknown') and
   #|            (not prior or all(row[k]==prior[k] for k in ('session','user'))),
   #|            'Stop. Recheck the registered Mac, short account name, UID and original console login.')
@@ -109,25 +111,103 @@ let screen_owner : String =
   #|
   #|trusted = dict(clean,PATH=os.getenv('PATH',system))
   #|
-  #|def login_once(host,route,port,approval):
+  #|def registered_screen(host,route,port,action,approval):
   #|    global fix
-  #|    require(approval in ([],['--local']) or destination(approval))
+  #|    fix = 'Use --login-once --hold SECONDS (1 to 900) or --resume SESSION --client FULL_ID --block FULL_BLOCK_ID.'
+  #|    manual = action=='--resume'
+  #|    if manual:
+  #|        session,*delivery = approval
+  #|        app = destination(delivery)
+  #|    else:
+  #|        flag,seconds,*delivery = approval
+  #|        require(flag=='--hold' and re.fullmatch('[1-9][0-9]{0,2}',seconds) and int(seconds)<=900)
+  #|        require(delivery in ([],['--local']) or destination(delivery))
   #|    for sig in (signal.SIGTERM,signal.SIGHUP,signal.SIGINT):
   #|        signal.signal(sig,signal.default_int_handler)
   #|    signal.signal(signal.SIGALRM,expired)
-  #|    require(not os.getenv('OP_SERVICE_ACCOUNT_TOKEN') and not os.getenv('XDG_CONFIG_HOME'),
+  #|    require(manual or not os.getenv('OP_SERVICE_ACCOUNT_TOKEN') and not os.getenv('XDG_CONFIG_HOME'),
   #|            'Use the holder’s default optokens configuration in ~/.config/optokens. Check optokens doctor.')
   #|    entry = registration(host,route)
-  #|    files = viewer_files()
   #|    with tempfile.TemporaryDirectory() as folder:
   #|        ssh = ssh_command(host,port,entry,folder)
   #|        initial = observe_peer(ssh,entry)
-  #|        secret = credential(host,entry,initial,approval)
-  #|        fix = 'Verify the same SSH host and system Screen Sharing service. Check allowed users on the target.'
-  #|        signal.alarm(30)
+  #|        reference = digest(host+'/'+initial['pin']+'/'+initial['session'])
+  #|        if manual:
+  #|            require(session==reference,'Stop. The registered host or original console session changed.')
+  #|        else:
+  #|            files = viewer_files()
+  #|            secret = credential(host,entry,initial,delivery)
+  #|        def connect(conn=None,ws=None):
+  #|            global fix
+  #|            fix = 'Verify the same SSH host and system Screen Sharing service. Check allowed users on the target.'
+  #|            signal.alarm(30)
+  #|            try:
+  #|                with child(ssh+['screen-stream'],trusted,stdin=subprocess.PIPE) as peer:
+  #|                    live = verify(json.loads(peer.stdout.readline(1024)),entry,initial)
+  #|                    if manual:
+  #|                        signal.alarm(900)
+  #|                        bridge(conn,peer.stdout.fileno(),peer.stdin.fileno(),ws)
+  #|                        return dict(stage='closed')
+  #|                    return authenticate(files,peer,secret,ssh,entry,live,int(seconds))
+  #|            finally:
+  #|                signal.alarm(0)
   #|        try:
-  #|            with child(ssh+['screen-stream'],trusted,stdin=subprocess.PIPE) as peer:
-  #|                live = verify(json.loads(peer.stdout.readline(1024)),entry,initial)
-  #|                return authenticate(files,peer,secret,ssh,entry,live)
+  #|            result = view(host,port,*app,resume=connect) if manual else connect()
+  #|        except KeyboardInterrupt:
+  #|            result = dict(stage='stopped')
   #|        finally:
-  #|            signal.alarm(0)
+  #|            saved = fix
+  #|            after_close(ssh,entry,initial)
+  #|            fix = saved
+  #|        if result.get('reason')=='lost' or result.get('lock') in ('locked','unknown','relocked'):
+  #|            result['next'] = takeover(reference)
+  #|        return result
+  #|
+  #|def takeover(reference):
+  #|    return ('Verify the desktop yourself. For a separate lock or hardware prompt use the console or repeat '
+  #|            'the same host and route with --resume '+reference+' --client FULL_ID --block FULL_BLOCK_ID. '
+  #|            'Confirm the original Mac and user before any input.')
+  #|
+  #|def after_close(ssh,entry,initial):
+  #|    lock = 'unknown'
+  #|    try:
+  #|        lock = observe_peer(ssh,entry,initial)['lock']
+  #|        if lock!='locked':
+  #|            time.sleep(6)
+  #|            lock = observe_peer(ssh,entry,initial)['lock']
+  #|    except (Exception,KeyboardInterrupt):
+  #|        lock = 'unknown'
+  #|    print(json.dumps(dict(stage='disconnected',lock=lock)),flush=True)
+  #|
+  #|def watch_desktop(client,peer,ssh,entry,live,hold):
+  #|    previous = None
+  #|    deadline = time.monotonic()+hold
+  #|    signal.alarm(hold)
+  #|    reason = 'expired'
+  #|    try:
+  #|        while True:
+  #|            lock = observe_peer(ssh,entry,live)['lock']
+  #|            if peer.poll() is not None or client.poll() is not None:
+  #|                reason = 'lost'
+  #|                break
+  #|            if lock!=previous:
+  #|                previous = 'relocked' if lock=='locked' and previous=='unlocked' else lock
+  #|                event = dict(stage='desktop',lock=previous)
+  #|                if lock=='unknown':
+  #|                    event['next'] = takeover(digest(ssh[-2]+'/'+entry['pin']+'/'+live['session']))
+  #|                print(json.dumps(event),flush=True)
+  #|                if lock=='locked':
+  #|                    reason = 'handoff'
+  #|                    break
+  #|            left = deadline-time.monotonic()
+  #|            if left<=0:
+  #|                break
+  #|            if select.select([client.stdout],[],[],min(5,left))[0]:
+  #|                reason = 'lost'
+  #|                break
+  #|    except TimeoutError:
+  #|        if time.monotonic()<deadline:
+  #|            raise
+  #|    finally:
+  #|        signal.alarm(0)
+  #|    return dict(stage='closed',reason=reason,lock=previous or 'unknown')

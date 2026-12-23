@@ -14,7 +14,7 @@ exec((work/'client').read_text(),c)
 host = 'mini.family.ts.net'
 route = ['--socks-port','1080']
 registered = dict(pin='1'*64,uid=601,service='screen',account='mini',route=route,key='ssh-ed25519 '+'A'*68)
-row = dict(uid=601,pin=registered['pin'],session=42,user=c['digest']('alice'),lock='locked')
+row = dict(uid=601,pin=registered['pin'],session='a'*64,user=c['digest']('alice'),lock='locked')
 fields = dict(Host=host,Username='alice',Password='private-value')
 item = dict(service='screen',account='mini',kind='static',fields=fields)
 folder = c['root']/'screens'
@@ -64,7 +64,7 @@ def output(args,**kw):
         if mode=='wrong-host':
             return json.dumps(dict(row,pin='2'*64))
         if mode=='focus' and calls.count('check')>1:
-            return json.dumps(dict(row,session=43))
+            return json.dumps(dict(row,session='b'*64))
         return json.dumps(row)
     assert 'optokens' in args and '--now' not in args and '--fresh' not in args
     command,*options = args[args.index('optokens')+1:]
@@ -87,21 +87,25 @@ def enroll(args,target):
     assert target==delivery and args==['screen','--account','mini']
     calls.append('put')
 
-def attempt(kind,accepted=False,via=route,options=delivery):
+def attempt(kind,accepted=False,via=route,options=delivery,seconds='90'):
     global mode
     mode = kind
     calls.clear()
     out = io.StringIO()
     with patch.dict(c,child=child,enroll=enroll), patch('subprocess.check_output',output), redirect_stdout(out):
         try:
-            result = c['command'](['screen',host,*via,'--login-once',*options])
+            result = c['command'](['screen',host,*via,'--login-once','--hold',seconds,*options])
         except (ValueError,subprocess.SubprocessError):
             assert not accepted
         else:
             assert accepted and result['stage']=='closed'
     assert all(s not in out.getvalue()+c['fix'] for s in ('private-value','alice','http://'))
     assert calls.count('sent')<=1 and calls.count('get')<=1
+    if accepted:
+        assert calls[-1]=='check' and '--resume ' in result['next'] and 'disconnected' in out.getvalue()
 
+attempt('timeout',seconds='901')
+assert not calls
 attempt('route',via=['--direct'])
 assert not calls
 attempt('extra',options=['--server','anything'])
@@ -120,4 +124,37 @@ for mode in ('present','missing','stale'):
     attempt(mode,True)
     assert calls.count('put')==int(mode=='missing') and 'sent' in calls and 'closed' in calls
     assert calls.count('status')==int(mode!='present')+int(mode=='missing')
+
+reference = c['digest'](host+'/'+row['pin']+'/'+row['session'])
+with redirect_stdout(io.StringIO()),patch('subprocess.check_output',output), patch.dict(c,view=lambda *a,**kw:dict(stage='manual')):
+    calls.clear()
+    for ref in ('c'*64,reference):
+        try:
+            result = c['command'](['screen',host,*route,'--resume',ref,*delivery])
+        except ValueError:
+            assert ref!=reference
+        else:
+            assert result['stage']=='manual' and ref==reference
+    assert set(calls)=={'check'}
+
+def timeline(states,lost=False):
+    ticks = [0]
+    def wait(*args):
+        ticks[0]+=args[-1]
+        return ([1] if lost else [],[],[])
+    peer = SimpleNamespace(poll=lambda:None,stdout=1)
+    def observe(*args):
+        return dict(row,lock=states.pop(0))
+    text = io.StringIO()
+    with redirect_stdout(text),patch.dict(c,observe_peer=observe),patch('select.select',wait), \
+         patch('time.monotonic',lambda:ticks[0]):
+        answer = c['watch_desktop'](peer,peer,[host,'here'],registered,row,9)
+    return answer,[json.loads(line) for line in text.getvalue().splitlines()]
+
+answer,events = timeline(['unlocked']*3)
+assert answer==dict(stage='closed',reason='expired',lock='unlocked') and len(events)==1
+answer,events = timeline(['unlocked','locked'])
+assert [e['lock'] for e in events]==['unlocked','relocked'] and answer['reason']=='handoff'
+answer,events = timeline([c['lock_state']({})],True)
+assert answer['reason']=='lost' and events[0]['lock']=='unknown' and reference in events[0]['next']
 print('passed')

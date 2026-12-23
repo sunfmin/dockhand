@@ -136,7 +136,7 @@ let viewer_action : String =
   #|    require(info['you']['transport']=='unix' and info['you']['uid']==uid and info['pid']>1)
   #|    return info['pid']
   #|
-  #|def view(host,port,client,block):
+  #|def view(host,port,client,block,resume=None):
   #|    global fix
   #|    for sig in (signal.SIGTERM,signal.SIGHUP):
   #|        signal.signal(sig,signal.default_int_handler)
@@ -145,7 +145,7 @@ let viewer_action : String =
   #|    with socket.socket() as server:
   #|        server.bind((loopback,0))
   #|        server.listen(16)
-  #|        invite = '/'+secrets.token_urlsafe(32)
+  #|        invite = '/' if resume else '/'+secrets.token_urlsafe(32)
   #|        rex_open('http://localhost:'+str(server.getsockname()[1])+invite,client,block,viewer=True)
   #|        signal.signal(signal.SIGALRM,expired)
   #|        signal.alarm(90)
@@ -153,6 +153,8 @@ let viewer_action : String =
   #|            stage('requested')
   #|            conn,ws = browser(server,pid,files,invite,client,block)
   #|            with conn:
+  #|                if resume:
+  #|                    return resume(conn,ws)
   #|                return screen_peer(host,port,conn,ws)
   #|        finally:
   #|            signal.alarm(0)

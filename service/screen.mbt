@@ -119,10 +119,10 @@ let screen_action : String =
   #|        viewer_files()
   #|        return dict(stage='verified',viewer='noVNC 1.7.0')
   #|    fix = 'Use here screen HOST with one route and --probe, --local, --url-only or --client FULL_ID --block FULL_BLOCK_ID. See dockhand here --help.'
-  #|    login = '--login-once' in args
+  #|    login = next((a for a in args if a in ('--login-once','--resume')),None)
   #|    if login:
-  #|        i = args.index('--login-once')
-  #|        args,approval = args[:i]+['--login-once'],args[i+1:]
+  #|        i = args.index(login)
+  #|        args,approval = args[:i]+[login],args[i+1:]
   #|    viewer = '--client' in args
   #|    if viewer:
   #|        host,*route = args[:-4]
@@ -154,7 +154,7 @@ let screen_action : String =
   #|    try:
   #|        if login:
   #|            require(dns(host))
-  #|            return login_once(host,route,port,approval)
+  #|            return registered_screen(host,route,port,login,approval)
   #|        if action=='--probe':
   #|            return screen_peer(host,port)
   #|        if port or viewer:
