@@ -16,6 +16,13 @@ async test "personal commands refuse a substituted home and explain the next ste
         "tools", "install", "formula", "jq@1.7.1", "--manager-downloads", "--apply",
       ],
       ["back", "enable", "test@invalid", "30096", "2222", "--authorize"],
+      [
+        "mac",
+        "settings",
+        "diagnose",
+        "/nonexistent/boltdisplay",
+        "0".repeat(64),
+      ],
     ] {
     let (code, out, err) = run(args, tools=false)
     assert_eq(code, 1, msg=out)
