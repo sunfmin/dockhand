@@ -188,14 +188,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "help/request.mbt",
-      "prod_lines": 410,
-      "commits_90d": 5,
-      "commits_total": 5,
-      "reason": "Already deep and tide-cli skeleton-managed: FieldType, Help::request_source, Help::request, tagged, nullable and Fields hide typed Request code generation, argv-to-JSON conversion, strict unknown-key rejection and manual field validation (field_faults inside @help.check) behind one cohesive boundary sharing the single Command manual definition. Splitting codegen, CLI decoding and JSON Fields would duplicate verb-scoping and key-tagging rules; help/request_test.mbt tests strictly through the public interface, and all five commits in 90 days were tide-cli skeleton upgrades."
-    },
-    {
-      "suite": "moonbit",
       "file": "help/parse.mbt",
       "prod_lines": 151,
       "commits_90d": 7,
@@ -265,6 +257,14 @@
       "commits_90d": 12,
       "commits_total": 12,
       "reason": "Verbatim tide-cli skeleton 44 file (all 13 commits in 90d are tide-cli skeleton upgrades; its skeleton hash still holds). Already deep: queue, state, list, cancel, requeue, requeue_lost, events, Job::step/emit, run and spawn hide the entire SQLite job queue, simulated/wall clock lease expiry, step checkpointing and repeatability, concurrency limits, heartbeats and runner claiming behind one small interface (State, Job, JobError). Dockhand-specific review transitions already live separately in jobs/review.mbt; editing jobs/jobs.mbt would fork it from tide-cli upgrade."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/request.mbt",
+      "prod_lines": 410,
+      "commits_90d": 10,
+      "commits_total": 10,
+      "reason": "Verbatim tide-cli skeleton 44 file (all 11 commits in 90d are tide-cli skeleton upgrades; its skeleton hash still holds). Already deep: FieldType, Help::request_source, Help::request, tagged, nullable and the strict key-tracking Fields decoder hide the single-source mapping from manual argument declarations to generated Request types, JSON codecs and argv-to-JSON conversion, tested through help/request_test.mbt. Editing it here would fork it from tide-cli upgrade without deepening any seam."
     }
   ],
   "kept_spans": [
