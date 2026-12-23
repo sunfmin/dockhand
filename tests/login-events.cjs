@@ -89,8 +89,7 @@ async function focus(change) {
     };
     const page = {
         credentials:()=>({username:'test',password:'a! 3',unlock:change!=='default'}),
-        connected() {}, finish() { stopped = true; },
-        inspect:()=>['inspect',12000],
+        connected:()=>['inspect',12000], finish() { stopped = true; },
         frame() { frames++; return [[336,424,106,28]]; },
         async ready() {
             done = true;

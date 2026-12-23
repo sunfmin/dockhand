@@ -62,7 +62,7 @@ def child(args,*pos,**kw):
                 if msg=='submit':
                     assert calls.count('check')==4 and calls[-2]=='focus'
                     calls.append('submit')
-                    writer.write(b'submitted\n')
+                    writer.write(b'stopped\n' if mode=='no-receipt' else b'submitted\n')
                     return
                 assert calls.count('check')==2 and msg==dict(username='alice',password='private-value',**extra)
                 if mode=='broken':
@@ -276,6 +276,9 @@ for kind in ('missing','legacy','before','unicode','after','wrong-name','blur','
         assert 'sent' not in calls
     if kind in ('legacy','missing'):
         assert 'get' not in calls and 'put' not in calls
+result,events = trial('no-receipt')
+assert result['reason']=='lost' and result['submitted'] is None and calls.count('submit')==1
+assert all(e['stage']!='submitted' for e in events)
 real_select = c['select'].select
 with patch('time.sleep'),patch('select.select',lambda r,w,x,t:real_select(r,w,x,0)):
     result,events = trial('absent')

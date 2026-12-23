@@ -94,21 +94,22 @@ let screen_client : String =
   #|            }
   #|            return light;
   #|        }
-  #|        async function unlock(password) {
-  #|            const [request,deadline] = await window.inspect();
+  #|        async function unlock(password,[request,deadline]) {
+  #|            // Never await or handle another event while writable.
+  #|            function writable(send) {
+  #|                client.viewOnly = false;
+  #|                try { send(); } finally { client.viewOnly = true; }
+  #|            }
   #|            const canvas = client._canvas, {width,height} = canvas;
   #|            const crop = document.createElement('canvas');
   #|            crop.width = 940; crop.height = 600;
   #|            const ctx = crop.getContext('2d',{willReadFrequently:true});
   #|            const wait = () => new Promise(resolve => setTimeout(resolve,70));
-  #|            function check() {
+  #|            function capture() {
   #|                if (request!=='inspect' || auth!=='connected' || Date.now()>=deadline ||
   #|                    client._rfbConnectionState!=='connected' || socket.readyState!==WebSocket.OPEN ||
   #|                    client._rfbAuthScheme!==30 || canvas!==client._canvas || canvas.width!==width ||
   #|                    canvas.height!==height || width<940 || height<660 || !client.viewOnly) throw Error();
-  #|            }
-  #|            function capture() {
-  #|                check();
   #|                if (client._display.pending() || client._FBU.rects || client._flushing) return;
   #|                ctx.drawImage(canvas,Math.floor((width-940)/2),height-660,940,600,0,0,940,600);
   #|                return ctx.getImageData(0,0,940,600).data;
@@ -127,9 +128,7 @@ let screen_client : String =
   #|                    if (visible) throw Error();
   #|                    if (!moved && Date.now()-start>350) {
   #|                        moved = true;
-  #|                        client.viewOnly = false;
-  #|                        try { client._sendMouse(Math.floor(width/2),Math.floor(height/2),0); }
-  #|                        finally { client.viewOnly = true; }
+  #|                        writable(() => client._sendMouse(Math.floor(width/2),Math.floor(height/2),0));
   #|                    }
   #|                }
   #|                await wait();
@@ -149,11 +148,15 @@ let screen_client : String =
   #|            if (low===high) throw Error();
   #|            ctx.putImageData(new ImageData(base,940,600),0,0);
   #|            const [box] = await window.frame(crop.toDataURL('image/jpeg',0.92).split(',')[1]);
-  #|            caret(base,lit,box);
-  #|            let on, flips = 0, changed = Date.now();
-  #|            function sample() {
+  #|            if (!caret(base,lit,box)) throw Error();
+  #|            let on, flips = 0, changed = Date.now(), pending = false, answer;
+  #|            while (true) {
+  #|                await wait();
   #|                const frame = capture();
-  #|                if (!frame) return false;
+  #|                if (!frame) {
+  #|                    if (answer) throw Error();
+  #|                    continue;
+  #|                }
   #|                const state = !!caret(base,frame,box);
   #|                const now = Date.now();
   #|                if (now-changed>850) throw Error();
@@ -164,37 +167,29 @@ let screen_client : String =
   #|                    changed = now;
   #|                    flips++;
   #|                }
-  #|                return true;
+  #|                if (answer) break;
+  #|                // Keep sampling throughout the final SSH check.
+  #|                if (flips>=2 && !pending) {
+  #|                    pending = true;
+  #|                    window.ready().then(value => { answer = value; },finish);
+  #|                }
   #|            }
-  #|            while (flips<2) {
-  #|                await wait();
-  #|                sample();
-  #|            }
-  #|            // Continue checking while the final SSH observation is in flight.
-  #|            let answer;
-  #|            window.ready().then(value => { answer = value; },finish);
-  #|            while (!answer) {
-  #|                await wait();
-  #|                sample();
-  #|            }
-  #|            if (answer[0]!=='submit' || !sample() || Date.now()>=answer[1] ||
+  #|            if (answer[0]!=='submit' || Date.now()>=answer[1] ||
   #|                !/^[ -~]{1,63}$/.test(password)) throw Error();
   #|            auth = 'spent';
-  #|            // No await or other input event while writable.
-  #|            client.viewOnly = false;
-  #|            try {
+  #|            writable(() => {
   #|                for (const c of password) client.sendKey(c.charCodeAt(0));
   #|                client.sendKey(0xff0d);
-  #|            } finally { client.viewOnly = true; }
+  #|            });
   #|        }
   #|        client.addEventListener('connect', async () => {
   #|            if (auth !== 'sent') return finish();
   #|            auth = 'connected';
-  #|            await window.connected();
+  #|            const permit = await window.connected();
   #|            if (once && auth==='connected') {
   #|                const password = once;
   #|                once = undefined;
-  #|                try { await unlock(password); } catch { finish(); }
+  #|                try { await unlock(password,permit); } catch { finish(); }
   #|            }
   #|        });
   #|    </script>`;
@@ -219,8 +214,8 @@ let screen_client : String =
   #|    await page.exposeFunction('connected', () => {
   #|        connected = true;
   #|        console.log('connected');
+  #|        if (expected) return read();
   #|    });
-  #|    await page.exposeFunction('inspect', read);
   #|    await page.exposeFunction('frame', jpeg => {
   #|        const image = Buffer.from(jpeg,'base64');
   #|        console.log('frame '+image.length);

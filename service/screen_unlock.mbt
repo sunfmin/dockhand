@@ -25,7 +25,7 @@ let screen_unlock : String =
   #|             input=image,env=clean,stderr=subprocess.DEVNULL,timeout=6)
   #|    name,field,hint = sorted(json.loads(data),key=lambda r:r[3])
   #|    for text,score,x,y,w,h in (name,field,hint):
-  #|        require(0.5<=score<=1 and 0<x<x+w<940 and 0<y<y+h<600)
+  #|        require(0.5<=score<=1 and 250<=x<x+w<=690 and 340<=y<y+h<=535)
   #|    require(name[0]==account and name[1]>=0.95 and field[0]=='输入密码' and field[1]>=0.95
   #|            and hint[0].replace(' ','')=='使用触控ID或输入密码')
   #|    _,_,x,y,w,h = field
@@ -61,4 +61,3 @@ let screen_unlock : String =
   #|    require(time.monotonic()-started<3)
   #|    until = min(until,time.monotonic()+0.75)
   #|    permit('submit')
-  #|    client_event(client,peer,b'submitted')

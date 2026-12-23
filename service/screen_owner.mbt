@@ -217,6 +217,9 @@ let screen_owner : String =
   #|            signal.setitimer(signal.ITIMER_REAL,max(0.001,until-time.monotonic()))
   #|            same_lock(observe_peer(ssh,entry,live),live)
   #|            unlock_screen(client,peer,ssh,entry,live,account,until)
+  #|            # Once released, a lost receipt cannot prove that nothing was sent.
+  #|            submitted = None
+  #|            client_event(client,peer,b'submitted')
   #|            submitted = True
   #|            stage('submitted')
   #|            signal.setitimer(signal.ITIMER_REAL,max(0.001,deadline-time.monotonic()))
@@ -248,7 +251,7 @@ let screen_owner : String =
   #|        if time.monotonic()<deadline:
   #|            if not account:
   #|                raise
-  #|            reason = 'lost' if submitted or peer.poll() is not None or client.poll() is not None else 'handoff'
+  #|            reason = 'lost' if submitted is not False or peer.poll() is not None or client.poll() is not None else 'handoff'
   #|    finally:
   #|        signal.alarm(0)
   #|    result = dict(stage='closed',reason=reason,lock=previous or 'unknown')
