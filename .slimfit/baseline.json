@@ -563,6 +563,14 @@
       "end": 367,
       "hash": "000b212001fcec67",
       "reason": "run through the built program by cmd/main/user_wbtest.mbt (\"user add dry-run checks both Mac UIDs and rejects incomplete process lists\", \"standard accounts isolate homes port blocks and Rex across suspension\", \"account creation rejects name UID and port collisions and privilege drift\", \"retirement rechecks the suspended identity work and home and repairs after deletion\", \"interrupted provisioning keeps the allocation and resumes only its own identity\", \"served account changes require the reviewing owner and a current reservation\", \"killed account confirmation is repaired once under competing retries\", \"activation requires trusted shared Rex before reserving a UID or creating a home\", \"missing Rex blocks resume but leaves inspection retirement and completed verbs available\") and cmd/main/migrate_wbtest.mbt (\"migration binds a new identity and accepts only a verified login and private Rex before switching\", \"a corrupt or conflicting move is refused and an interrupted import resumes without overwrites\"), which assert reservation allocation, users_lock serialization, Rex/UID/port checks, reviewed transitions, home staging, apply/probe verification and migration account state"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/resources.mbt",
+      "start": 9,
+      "end": 226,
+      "hash": "0aa6914a9ddc30bb",
+      "reason": "run through the built program by cmd/main/report_wbtest.mbt (\"report keeps a timed reason for missing collectors without creating a store\", \"report projects Mac samples and Rex activity without raw process or network fields\", \"Linux report preserves network and recovery when an account read or process probe fails\", \"served report limits UID details to the owner and requires authentication\", \"report keeps screen booleans and timed gaps without personal desktop fields\"), which assert hostvitals/sysctl/proc/df/ps resource collection and fallbacks, Mac TCC screen/full_disk permission status and gaps, Rex activity summary and OS/tailscale/rex version parsing"
     }
   ],
   "kept_mutants": [
