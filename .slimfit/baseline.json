@@ -547,6 +547,14 @@
       "end": 220,
       "hash": "14ab8247eda9bae0",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt \"a --since older than the retention is refused cursor_expired, exit 5\", \"changes --since a cursor answers each change after it once, and db export the store\" (limited and filtered cursors), \"changes --follow prints each change as its write commits, until its reader closes it\" (ordered events and exit 13) and cmd/main/management_wbtest.mbt \"revoking a live credential closes its changes stream\" (bad_credential and exit 23)."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 474,
+      "end": 1021,
+      "hash": "695b955d2b0d4f29",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt (\"operator issue shows its token once and list never; a contact is masked unless an admin reveals it, and the reveal is audited\", \"an irreversible command without --confirm answers its plan and changes nothing; a plan unknown, another's, used or changed is refused and nothing runs; its plan runs it once\", \"changes --since a cursor answers each change after it once, and db export the store\", \"preflight preview, retry and follow preserve a single intent and job\", \"retry starts the original preflight after a crash before spawn\", \"a job whose runner cannot be spawned is refused no_runner and canceled, and its command runs again\", \"a killed runner resumes after its last checkpoint\", \"cancel a queued check once and refuse its wait\", \"all served commands authenticate and enforce roles on decoded requests\", \"serve refuses an address other than loopback: not_loopback, exit 8\", \"sent SIGTERM, serve answers readyz not_ready and the request in flight, then ends\", \"through --server changes --follow prints each change as it commits, and the server's stream ends once its client left\", \"clients refuse external endpoints before optokens and authenticate loopback\", \"a caller below a command's role is refused role_needed, 403, and the audit keeps the call; one with no credential, no_credential\"), cmd/main/management_wbtest.mbt (\"grants restrict host duties and environment and revocation ends a pending plan\", \"revoking a live credential closes its changes stream\") and cmd/main/service_wbtest.mbt (\"an interrupted upgrade reserves the queue until the owner retries\", \"concurrent boots isolate a third failure and reverify only an approved recovery\"), which assert operator list/revoke, db export cursor, preflight queuing and rollback, job transitions/wait/follow/run, HTTP serve/call/call_stream and bearer authentication"
     }
   ],
   "kept_mutants": [
