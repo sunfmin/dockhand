@@ -1,12 +1,12 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 21076,
-      "test_lines": 11763,
-      "tests": 297,
+      "prod_lines": 21696,
+      "test_lines": 11997,
+      "tests": 305,
       "failures": 0,
       "test_seconds": 3.076,
-      "covered_lines": 3368,
+      "covered_lines": 3371,
       "uncovered_lines": 195
     }
   },
@@ -31,6 +31,13 @@
       "from": 0.0,
       "to": 3.0,
       "reason": "The three surviving picks are in rm_command of scratch/scratch.mbt, its Windows branch: no test on macOS, where the mutants run, enters it, as setting OS for the process would turn the tests beside it to Windows too, and the file is tide-cli's skeleton, where a seam for the search belongs."
+    },
+    {
+      "suite": "moonbit",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 1.0,
+      "reason": "service/user.mbt:109 mode == \"dev\" -> true gives a read or activation pass the development installer's 20 minute bound in place of SETUP_MS (60 s): the two answer alike until a script has run past 60 s, so only a test that waits a minute could tell them apart"
     }
   ],
   "kept": [],
@@ -284,14 +291,6 @@
       "end": 328,
       "hash": "f78193832cd6c6a4",
       "reason": "run through the built program by cmd/main/dev_wbtest.mbt \"development templates are versioned locally and refuse incompatible pins\", \"cached tools deduplicate and verify as standard users with explicit login handoff\", \"a wrong version preserves active tools and rollback reselects the last working set\", \"served development plans bind the owner and stale cache observations\" and \"interrupted development writes resume once under competing confirmations\", which spawn main.exe against stand-in tools and assert the catalog, plans, refusals and installed state"
-    },
-    {
-      "suite": "moonbit",
-      "file": "service/user.mbt",
-      "start": 22,
-      "end": 365,
-      "hash": "035f0a0fe9c16410",
-      "reason": "run through the built program by cmd/main/user_wbtest.mbt \"user add dry-run checks both Mac UIDs and rejects incomplete process lists\", \"account creation rejects name UID and port collisions and privilege drift\", \"retirement rechecks the suspended identity work and home and repairs after deletion\", \"interrupted provisioning keeps the allocation and resumes only its own identity\" and \"served account changes require the reviewing owner and a current reservation\", which spawn main.exe against the account stand-in and assert reservations, refusals and repairs"
     },
     {
       "suite": "moonbit",
@@ -587,8 +586,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 3785,
-      "test_seconds": 112.573
+      "uncovered_lines": 3849,
+      "test_seconds": 119.225
     }
   }
 }

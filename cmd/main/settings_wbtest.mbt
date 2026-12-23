@@ -72,6 +72,16 @@ async test "Settings restricts navigation and changes to a reviewed Dock control
       ] {
       invoke(exe, env, [..settings, ..bad], code=2) |> ignore
     }
+    // Only the handoff names a page to open. A recheck stays a read.
+    let target = ["ScreenCapture", "/opt/agent"]
+    let handoff = invoke(exe, env, [..settings, "handoff", ..target])
+    assert_eq(
+      field(handoff, "open"),
+      "dockhand mac settings open screen-recording",
+    )
+    let recheck = invoke(exe, env, ["mac", "permission", ..target])
+    assert_eq(field(recheck, "reason"), "unsupported")
+    assert_false(recheck.stringify().contains("settings open"))
   })
 }
 
@@ -113,6 +123,16 @@ async test "privacy handoff rereads one bundle without inferring consent from a 
       assert_false(data.stringify().contains("settings open"))
     }
   }
+  // Input control belongs to the Screen Sharing agent's own page alone.
+  let control = ["mac", "settings", "handoff", "PostEvent"]
+  @fs.write_text(root + "/PostEvent", "1 denied\n")
+  assert_eq(
+    field(
+      invoke(exe, env, [..control, "com.apple.screensharing.agent"]),
+      "open",
+    ),
+    "dockhand mac settings open sharing",
+  )
   let calls = @fs.read_text(root + "/calls")
   assert_true(
     calls.contains("tccutil list -s ScreenCapture -b org.example.Agent"),
@@ -125,6 +145,7 @@ async test "privacy handoff rereads one bundle without inferring consent from a 
   for
     bad in [
       [..args, "--server", "invalid"],
+      [..control, app],
       ["mac", "settings", "handoff", "Unknown", app],
       ["mac", "settings", "approve", "ScreenCapture", app],
     ] {
@@ -146,6 +167,11 @@ async test "path targets and Remote Desktop never borrow a bundle answer" {
     let data = invoke(exe, env, [..prefix, "ScreenCapture", path])
     assert_eq(field(data, "status"), "unavailable")
     assert_eq(field(data, "path"), path)
+    // The test home is no login's own, so the file stays unverified: say how
+    // to verify it and offer no page to grant it on.
+    assert_eq(field(data, "reason"), "unverified_path")
+    assert_true(data.stringify().contains("without links"))
+    assert_false(data.stringify().contains("settings open"))
     assert_eq(
       field(data, "resume"),
       "dockhand mac permission ScreenCapture '" + path + "'",

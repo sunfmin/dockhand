@@ -1,0 +1,40 @@
+{
+  "tree": "ac8ac07f462f79821c08a84b334cfb373b47cf21+8127cb9f26c73abd",
+  "picker": "codex:01a2a1ea-66f5-7ee0-ae0b-ffa12639a87a:default",
+  "author": "claude-code:cd22d1fc-fff1-5fcf-ad05-a7c97d7d7f87:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/user.mbt:109:19: replace mode == \"dev\" with true in Reservation::system [m-da78ad8289e3121e]",
+        "why": "The slow account test establishes a minimum timeout but would also pass with the development installer's 20-minute budget.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/settings.mbt:15:48: replace && with || in mac_settings [m-cefbf1509d0d0769]",
+        "why": "A numeric timestamp could admit an invalid checksum because the malformed token tests never supply both snapshot components.",
+        "outcome": "unviable",
+        "first_outcome": "unviable"
+      },
+      {
+        "name": "service/permission.mbt:137:27: replace == with != in app_permission [m-9a7043d16203c7e4]",
+        "why": "The handoff tests never check that PostEvent offers Sharing exclusively for the Screen Sharing agent.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/permission.mbt:184:15: replace result is Err(\"unverified_path\") with false in app_permission [m-14ec4c8cff10c2c8]",
+        "why": "An unverified executable could receive Settings instructions instead of verification guidance while retaining the asserted unavailable status.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/permission.mbt:188:15: replace handoff with true in app_permission [m-5b03a00256b0b1da]",
+        "why": "A direct path permission recheck could unexpectedly include an open command because the tests only assert its status, path and resume command.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 502
+}
