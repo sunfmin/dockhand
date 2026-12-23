@@ -70,11 +70,28 @@ let here_action : String =
   #|    if len(args)==6:
   #|        require(args[4]=='--block' and args[5])
   #|        block = args[5]
-  #|    env = {k:v for k,v in os.environ.items() if k!='REX_CLIENT'}
-  #|    def rex(*argv):
-  #|        return subprocess.check_output(['rex','--autostart=false',*argv],env=env,
-  #|               timeout=30,stdin=subprocess.DEVNULL,stderr=subprocess.DEVNULL,text=True)
-  #|    ids = rex('client','ls','--quiet','--short=false',*(['-s',block] if block else [])).splitlines()
-  #|    require(client and ids.count(client)==1)
-  #|    rex('--client',client,'open','--',item)
+  #|    return rex_open(item,client,block)
+  #|
+  #|def rex(*argv,viewer=False):
+  #|    env = (dict(clean,PATH=os.getenv('PATH',system)) if viewer else
+  #|           {k:v for k,v in os.environ.items() if k!='REX_CLIENT'})
+  #|    return subprocess.check_output(['rex','--autostart=false',*argv],env=env,
+  #|           timeout=30,stdin=subprocess.DEVNULL,stderr=subprocess.DEVNULL,text=True)
+  #|
+  #|def rex_live(client,block):
+  #|    global fix
+  #|    fix = 'Check the full block and connected app with rex block ls -A --short=false and rex client ls --short=false -s FULL_BLOCK_ID on your local Rex server.'
+  #|    blocks = rex('block','ls','--quiet','--short=false','-s',block,viewer=True)
+  #|    require(blocks.splitlines().count(block)==1)
+  #|    apps = json.loads(rex('client','ls','--json','-s',block,viewer=True))['clients']
+  #|    app, = [row for row in apps if row['client_id']==client]
+  #|    require(app['info']['kind']=='app' and app['connection_state']=='connected')
+  #|
+  #|def rex_open(item,client,block,viewer=False):
+  #|    if viewer:
+  #|        rex_live(client,block)
+  #|    else:
+  #|        ids = rex('client','ls','--quiet','--short=false',*(['-s',block] if block else [])).splitlines()
+  #|        require(client and ids.count(client)==1)
+  #|    rex('--client',client,'open','--',item,viewer=viewer)
   #|    return dict(delivered='rex',client=client)

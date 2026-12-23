@@ -36,11 +36,13 @@ let screen_action : String =
   #|        data += part
   #|    return data
   #|
-  #|def socks(conn,host):
+  #|def socks(conn,host,verify=False):
   #|    global fix
   #|    fix = 'Check the local SOCKS5 greeting and no-auth method.'
   #|    conn.sendall(b'\x05\x01\x00')
   #|    require(read_exact(conn,2)==b'\x05\x00')
+  #|    if verify:
+  #|        require(caller(conn),'Check that lsof can verify your account owns the loopback SOCKS5 peer.')
   #|    fix = 'Check SOCKS5 CONNECT for the full MagicDNS name, selected tailnet and TCP 5900 access.'
   #|    conn.sendall(b'\x05\x01\x00\x03'+bytes([len(host)])+host.encode()+(5900).to_bytes(2,'big'))
   #|    reply = read_exact(conn,4)
@@ -49,18 +51,24 @@ let screen_action : String =
   #|    require(size)
   #|    read_exact(conn,size+2)
   #|
-  #|def screen_peer(host,port,client=None):
+  #|def expired(*_):
+  #|    raise TimeoutError()
+  #|
+  #|def screen_peer(host,port,client=None,ws=None):
   #|    global fix
   #|    fix = ('Check the SOCKS5 listener on this Mac at 127.0.0.1.' if port else
   #|           'Check direct DNS, routing and TCP 5900 access on this Mac.')
-  #|    def expired(*_):
-  #|        raise TimeoutError()
   #|    signal.signal(signal.SIGALRM,expired)
   #|    signal.alarm(10)
   #|    try:
   #|        with socket.create_connection((loopback,port) if port else (host,5900),timeout=10) as conn:
   #|            if port:
-  #|                socks(conn,host)
+  #|                socks(conn,host,ws is not None)
+  #|            elif ws:
+  #|                address = ipaddress.ip_address(conn.getpeername()[0])
+  #|                if address.version==6 and address.ipv4_mapped:
+  #|                    address = address.ipv4_mapped
+  #|                require(not (address.is_loopback or address.is_unspecified),'Use the remote Mac address.')
   #|            fix = 'Missing or invalid RFB greeting. Check Screen Sharing on the authorized Mac.'
   #|            banner = read_exact(conn,12)
   #|            require(re.fullmatch(rb'RFB [0-9]{3}\.[0-9]{3}\n',banner))
@@ -69,9 +77,13 @@ let screen_action : String =
   #|            if client is None:
   #|                return event
   #|            fix = 'Screen Sharing transport interrupted. Check the route and reconnect.'
+  #|            if ws:
+  #|                signal.alarm(3600)
+  #|                banner = ws.send(events.BytesMessage(data=banner))
+  #|                event = dict(stage='rfb')
   #|            client.sendall(banner)
   #|            print(json.dumps(event),flush=True)
-  #|            bridge(client,conn.fileno(),conn.fileno())
+  #|            bridge(client,conn.fileno(),conn.fileno(),ws)
   #|            return dict(stage='closed')
   #|    finally:
   #|        signal.alarm(0)
@@ -103,10 +115,20 @@ let screen_action : String =
   #|
   #|def screen(args):
   #|    global fix
-  #|    fix = 'Use here screen HOST with one route and --probe, --local or --url-only. See dockhand here --help.'
-  #|    host,*route,action = args
+  #|    if args==['--check-viewer']:
+  #|        viewer_files()
+  #|        return dict(stage='verified',viewer='noVNC 1.7.0')
+  #|    fix = 'Use here screen HOST with one route and --probe, --local, --url-only or --client FULL_ID --block FULL_BLOCK_ID. See dockhand here --help.'
+  #|    viewer = '--client' in args
+  #|    if viewer:
+  #|        host,*route,action,client,scope,block = args
+  #|        require(action=='--client' and scope=='--block')
+  #|        for prefix,value in [('client:',client),('block:',block)]:
+  #|            require(re.fullmatch(prefix+r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}',value))
+  #|    else:
+  #|        host,*route,action = args
+  #|        require(action in ('--probe','--local') or action=='--url-only' and route!=['--direct'])
   #|    direct = route==['--direct']
-  #|    require(action in ('--probe','--local') or action=='--url-only' and not direct)
   #|    require(host.isascii() and '%' not in host)
   #|    host = host.lower().removesuffix('.')
   #|    authority = host
@@ -129,9 +151,11 @@ let screen_action : String =
   #|    try:
   #|        if action=='--probe':
   #|            return screen_peer(host,port)
-  #|        if port:
+  #|        if port or viewer:
   #|            signal.signal(signal.SIGINT,signal.default_int_handler)
   #|            try:
+  #|                if viewer:
+  #|                    return view(host,port,client,block)
   #|                return share(host,port,action=='--local')
   #|            except KeyboardInterrupt:
   #|                return dict(stage='stopped')

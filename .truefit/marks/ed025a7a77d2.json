@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "In a separate read-only check the controller ran the viewer check in 0.17 s and the Tailhopper probe from ADR 0028 in 0.34 s (RFB 003.889). With a verified block and nonexistent full client ID the command below refused in 0.25 s without opening a viewer.",
+  "source": "docs/adr/0030-rex-screen.md:17",
+  "why": "These are measurements from the controller, with no performance bound."
+}

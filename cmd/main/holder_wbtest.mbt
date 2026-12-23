@@ -34,7 +34,8 @@ async test "screen sharing is documented and stays outside the operator API" {
   for
     term in [
       "here screen", "--direct", "--tailhopper", "--socks-port", "--probe", "--url-only",
-      "FileVault",
+      "FileVault", "noVNC", "iPhone", "--client FULL_ID --block FULL_BLOCK_ID", "--check-viewer",
+      "lock again",
     ] {
     assert_true(help.contains(term), msg=term)
   }

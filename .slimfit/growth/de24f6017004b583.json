@@ -1,0 +1,9 @@
+{
+  "tree": "bca801be8f6d12088725cc140dfb71e211393832+d1fba762150c532c",
+  "lines": 233,
+  "serves": "Open the verified Mac screen route on one explicitly named Rex app",
+  "considered": "Reused here open delivery, the holder UID check, SOCKS5 and RFB setup, and the existing duplex bridge. The offline browser assets and single-use upgrade need their own trust checks.",
+  "reviewer": "agy:2c8bb95c-a71a-4072-9f31-3b33238b44ba:default",
+  "author": "codex:616ebdd3-3b43-59b5-ae4c-42fc6e1819a8:default",
+  "as_is": "The change already reuses bridge, caller, socks, screen_peer, screen route parsing, and rex helpers in place, and the remaining lines are tightly packed for the required verified offline noVNC/h11/wsproto loading, single-use HTTP/WebSocket security checks in service/viewer.mbt, and help text in cmd/main/here.mbt."
+}

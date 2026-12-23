@@ -805,3 +805,36 @@ name = "settings-permission"
 says = "A path record cannot prove effective access."
 source = "docs/adr/0029-settings.md:19"
 check = ["test only a unique exact path record answers for an owned executable", "test path targets and Remote Desktop never borrow a bundle answer", "test privacy handoff rereads one bundle without inferring consent from a visit or cancellation"]
+
+[[promise]]
+name = "screen-rex"
+says = "Require a full block and a unique connected app in its session at delivery and again before forwarding."
+source = "docs/adr/0030-rex-screen.md:3"
+check = [
+  "test Rex opens one viewer for the named live client in the verified block",
+  "test screen sharing is documented and stays outside the operator API",
+]
+
+[[promise]]
+name = "screen-viewer-pins"
+says = "Load only verified bytes, without a runtime installer."
+source = "docs/adr/0030-rex-screen.md:9"
+check = ["test Rex opens one viewer for the named live client in the verified block"]
+
+[[promise]]
+name = "screen-viewer-files"
+says = "Never serve a filesystem directory."
+source = "docs/adr/0030-rex-screen.md:9"
+check = ["test Rex opens one viewer for the named live client in the verified block"]
+
+[[promise]]
+name = "screen-viewer-origin"
+says = "Require that exact Origin and a separate in-memory 256-bit path for the WebSocket."
+source = "docs/adr/0030-rex-screen.md:9"
+check = ["test Rex opens one viewer for the named live client in the verified block"]
+
+[[promise]]
+name = "screen-viewer-peer"
+says = "Only the chosen Mac on TCP 5900 receives viewer traffic."
+source = "docs/adr/0030-rex-screen.md:11"
+check = ["test Rex opens one viewer for the named live client in the verified block"]

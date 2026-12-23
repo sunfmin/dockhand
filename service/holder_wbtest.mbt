@@ -61,3 +61,8 @@ async test "only a completed console login can receive a locked Settings handoff
 async test "only a unique exact path record answers for an owned executable" {
   holder_lab("permissions")
 }
+
+///|
+async test "Rex opens one viewer for the named live client in the verified block" {
+  holder_lab("here", lab="tests/viewer-lab")
+}
