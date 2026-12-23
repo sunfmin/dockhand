@@ -104,7 +104,9 @@ async fn Reservation::system(
   mac_probe(
     account_script,
     r.arguments(name, mode, extra),
-    timeout_ms=if mode == "dev" { 1200000 } else { READ_MS },
+    // Even the read-only activation pass runs directory, port and Rex
+    // checks in sequence. Bound the whole script as for Mac setup.
+    timeout_ms=if mode == "dev" { 1200000 } else { SETUP_MS },
   ).unwrap_or("unknown")
 }
 

@@ -14,7 +14,7 @@ fn user_help() -> @help.CommandHelp {
       #|
       #|Have the holder close work, stop their Rex and log out before dockhand user suspend sample. Suspension blocks shell login and preserves data. Review the undo line to resume. To retire, run dockhand user remove sample --keep-home after suspension. This deletes only the directory record and retains the original home under root ownership. There is no purge or identity undo. Review external access separately.
       #|
-      #|On job_failed check for a conflicting identity, privileges or work. Resolve the cause and review the pending verb again after interruption. On plan_changed review a fresh plan.
+      #|Allow {const:SETUP_MS} ms per account script pass. On job_failed check for slow directory lookups, a conflicting identity, privileges or work. Resolve the cause and review the pending verb again after interruption. On plan_changed review a fresh plan.
     ),
     args=[
       @help.Arg::positional(

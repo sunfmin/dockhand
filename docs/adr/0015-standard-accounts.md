@@ -21,3 +21,7 @@ On macOS 27.2.1, root saw `-2 -2` for distnoted in `ps -ax -o uid=,ruid=,comm=`.
 A failed ps, an empty list or a malformed row blocks allocation and removal. Even a failed pipeline can print `idle` from partial output. Check its status before comparing the result, including after taking ownership of the home.
 
 Replay with the account tests above. With UID 600 free and the reported row present, `user add sample --dry-run` exited 18 before the fix and 0 afterward. Both `600 -2` and `-2 600` report busy on inspection and block allocation.
+
+## Account timing
+
+The activation preview called 18 fixture tools. Two directory reads of 2.65 s each triggered job_failed at 5.01 s under the single-read limit. Use the Mac setup budget per account pass and retain the development installer’s own limit. Replay with `. scripts/moon-path && moon test --target native cmd/main/mac_wbtest.mbt -f 'a slow program leaves the Mac check complete'`.
