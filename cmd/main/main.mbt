@@ -729,6 +729,9 @@ async fn main {
     @output.markdown("\{@core.binary} \{version}")
     return
   }
+  if argv is ["mac", "desktop" | "permission", "--help" | "-h"] {
+    return @output.markdown(manual().help.command_help("mac"))
+  }
   if argv is ["mac", "desktop", "status"] {
     return finish(@service.mac_desktop())
   }

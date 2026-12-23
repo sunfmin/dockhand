@@ -13,6 +13,7 @@ os.environ['HOME'] = str(home)
 source = (work/'client').read_text()
 c = dict(__name__='lab')
 exec(source,c)
+real_holder = c['holder']
 c.update(uid=os.getuid(),holder=lambda:'alice')
 run = c['command']
 
@@ -119,6 +120,64 @@ def desktop():
         assert 'private' not in json.dumps(result)
         connect.assert_called_once_with(('127.0.0.1',5900),timeout=1)
         assert not stream.send.called and not stream.sendall.called
+
+
+        # Only the unique, logged-in owner of this console can supply a lock bit.
+        connect.side_effect = ConnectionRefusedError()
+        for rows, expected in [
+            ([other], 'unknown'), ([mine,mine], 'unknown'),
+            ([dict(mine,kCGSSessionOnConsoleKey=False)], 'unknown'),
+            ([dict(mine,kCGSessionLoginDoneKey=False)], 'unknown'),
+            ([dict(mine,CGSSessionScreenIsLocked=0)], 'unknown'),
+            ([{k:v for k,v in mine.items() if k!='CGSSessionScreenIsLocked'}], 'unknown'),
+            ([dict(mine,CGSSessionScreenIsLocked=False)], 'unlocked')]:
+            answers[lock] = 0, plistlib.dumps(dict(IOConsoleUsers=rows))
+            assert run()['lock']==expected
+        for code, value in [(1,plistlib.dumps(dict(IOConsoleUsers=[mine]))), (0,b'private')]:
+            answers[lock] = code,value
+            assert run()['lock']=='unknown'
+
+        del answers[lock]
+        del os.environ['REX_BLOCK']
+        st.return_value.st_uid = 601
+        answers[gui] = 0,b'gui/601 = { private }'
+        answers[sharing] = 113,b''
+        answers[bridge] = 0,reply(selected=dict(source='private'))
+        answers[grants] = 1,reply(permissions=[dict(name='Accessibility',isGranted=True)])
+        result = run()
+        assert result['gui']=='unknown' and result['lock']=='unknown'
+        assert result['console']=='other' and not result['here']['desktop']
+        assert result['sharing']=='absent' and result['rfb']=='refused'
+        assert result['peekaboo']['accessibility']=='unknown' and 'private' not in json.dumps(result)
+        assert 'allowed users' in str(result['next'])
+        st.return_value.st_uid = 0
+        answers[gui] = 125,b''
+        connect.side_effect = None
+        stream.recv.side_effect = [b'RFB 003.',b'']
+        with patch('shutil.which',return_value=None):
+            result = run()
+            assert result['console']=='empty' and result['gui']=='absent' and result['rfb']=='invalid'
+            assert result['peekaboo']['source']=='unavailable'
+            assert 'login window' in str(result['next']) and 'FileVault' in str(result['next'])
+        stream.recv.side_effect = [b'RFB xxx.123\n']
+        assert run()['rfb']=='invalid'
+        stream.recv.side_effect = socket.timeout()
+        st.side_effect = OSError()
+        for err in [FileNotFoundError(),subprocess.TimeoutExpired('private',2)]:
+            with patch('subprocess.run',side_effect=err):
+                result = run()
+                assert result['console']==result['sharing']==result['gui']=='unknown'
+                assert result['rfb']=='timeout' and result['peekaboo']['source']=='unavailable'
+                assert 'private' not in json.dumps(result)
+
+        c['holder'] = real_holder
+        with patch('os.geteuid',return_value=601):
+            try:
+                run()
+            except ValueError:
+                pass
+            else:
+                raise AssertionError('accepted a different effective UID')
 
 
 def tools():

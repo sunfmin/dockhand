@@ -139,7 +139,7 @@ async fn resources(
 async fn permissions(mac : Bool) -> Json {
   let fields : Map[String, Json] = { "root": Json::boolean(uid() == 0) }
   if mac {
-    for (key, grant) in screen_grants() {
+    for (key, grant, _) in screen_grants() {
       fields[key] = match grant {
         Ok(value) => Json::boolean(value == "granted")
         Err(reason) =>

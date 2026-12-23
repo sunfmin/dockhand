@@ -252,17 +252,8 @@ async fn mac_check(name : String, observed : Array[Json]) -> @core.Answer {
     full_disk(),
     "Run dockhand mac profile on this Mac, replace the profile in Hexnode and recheck with permission to read TCC.",
   )
-  for (key, grant) in screen_grants() {
-    let fix = if key == "recording" {
-      "Grant Screen Recording to Screen Sharing."
-    } else {
-      "Allow Screen Sharing to control input in Sharing."
-    }
-    check(
-      key,
-      grant is Ok("granted"),
-      fix + " Recheck with permission to read TCC.",
-    )
+  for (key, grant, fix) in screen_grants() {
+    check(key, grant is Ok("granted"), fix)
   }
   check(
     "agent",

@@ -310,3 +310,44 @@ fn report_without_clock(value : Json) -> Json raise {
   }
   value
 }
+
+///|
+async test "report keeps screen booleans and timed gaps without personal desktop fields" {
+  rex_fixture((exe, root, env) => {
+    vitals(root)
+    @fs.write_text(root + "/tccutil", @fs.read_text("tests/fake/mac"))
+    @fs.write_text(root + "/modern", "")
+    @fs.write_text(root + "/ScreenCapture", "0 granted\n")
+    @fs.write_text(root + "/PostEvent", "2 limited\n")
+    let fresh = invoke(exe, env, ["report"])
+    assert_true(
+      fresh
+      is {
+        "permissions": {
+          "recording": True,
+          "control": False,
+          "full_disk": Object(_),
+          ..
+        },
+        ..
+      },
+    )
+    @fs.write_text(root + "/ScreenCapture", "0 denied\n")
+    @fs.write_text(root + "/PostEvent", "1 denied\n")
+    let bad = invoke(exe, env, ["report"])
+    assert_true(
+      bad
+      is {
+        "permissions": {
+          "recording": { "reason": "invalid", "at_ms": Number(_), .. },
+          "control": False,
+          ..
+        },
+        ..
+      },
+    )
+    for key in ["peekaboo", "console", "RFB ", "screensharing.agent"] {
+      assert_false(fresh.stringify().contains(key))
+    }
+  })
+}

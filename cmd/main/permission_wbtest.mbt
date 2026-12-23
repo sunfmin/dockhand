@@ -81,3 +81,54 @@ async test "agent permissions are scoped by bundle and cannot establish daemon f
     "pending",
   )
 }
+
+///|
+async test "reset-only Macs read plain SQLite values and never guess at unrelated apps" {
+  let root = @tempdir.make("dockhand-legacy-")
+  defer @fs.remove(root, recursive=true)
+  let env = mac_fixture(root)
+  let exe = binary()
+  @fs.write_text(root + "/recording", "")
+  let args = ["mac", "permission", "ScreenCapture"]
+  assert_true(
+    invoke(exe, env, [..args, "com.apple.screensharing.agent"])
+    is { "source": "sqlite", "status": "granted", .. },
+  )
+  assert_true(
+    invoke(exe, env, [..args, "org.example.app"])
+    is { "status": "unavailable", "reason": "unsupported", .. },
+  )
+  let calls = @fs.read_text(root + "/calls")
+  assert_false(
+    calls.contains("tccutil list") || calls.contains("org.example.app"),
+  )
+}
+
+///|
+async test "TCC timeouts, errors and malformed capabilities cannot reuse a grant" {
+  let root = @tempdir.make("dockhand-tcc-")
+  defer @fs.remove(root, recursive=true)
+  let env = mac_fixture(root)
+  let exe = binary()
+  let args = [
+    "mac", "permission", "ScreenCapture", "com.apple.screensharing.agent",
+  ]
+  @fs.write_text(root + "/recording", "")
+  for
+    script in [
+      "echo 'private denied' >&2; exit 1", "echo 'unknown interface'; exit 64", "if [ \"$1\" = --info ]; then echo 'list -s SERVICE -b BUNDLE_ID'; exit 64; fi\necho granted; echo 'private access denied' >&2",
+      "if [ \"$1\" = --info ]; then echo 'list -s SERVICE -b BUNDLE_ID'; exit 64; fi\necho granted; exec /bin/sleep 30",
+    ] {
+    @fs.write_text(root + "/tccutil", "#!/bin/sh\n" + script + "\n")
+    let answer = invoke(exe, env, args)
+    assert_eq(field(answer, "status"), "unavailable")
+    if script.contains("sleep") {
+      assert_eq(field(answer, "reason"), "timeout")
+    }
+    assert_false(answer.stringify().contains("private"))
+  }
+  env["PATH"] = root
+  @fs.remove(root + "/tccutil")
+  assert_eq(field(invoke(exe, env, args), "status"), "unavailable")
+  assert_false(@fs.read_text(root + "/calls").contains("sqlite3"))
+}

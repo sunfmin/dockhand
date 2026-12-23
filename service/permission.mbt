@@ -38,7 +38,9 @@ async fn permission(
   match source {
     Err(reason) => Err(reason)
     Ok("sqlite") => {
-      guard bundle == SCREEN_AGENT else { return Err("unsupported") }
+      guard bundle == SCREEN_AGENT && service is ("ScreenCapture" | "PostEvent") else {
+        return Err("unsupported")
+      }
       match
         tcc_count(
           "service='kTCCService\{service}' AND client='\{SCREEN_AGENT}' AND client_type=0",
@@ -73,12 +75,28 @@ async fn permission(
 }
 
 ///|
-async fn screen_grants() -> Array[(String, Result[String, String])] {
+async fn screen_grants() -> Array[(String, Result[String, String], String)] {
   let source = permission_source()
-  [
-    ("recording", permission(source, "ScreenCapture", SCREEN_AGENT)),
-    ("control", permission(source, "PostEvent", SCREEN_AGENT)),
-  ]
+  let grants = []
+  for
+    (key, service, fix) in [
+      (
+        "recording", "ScreenCapture", "Review Screen Recording for Screen Sharing in Privacy & Security.",
+      ),
+      (
+        "control", "PostEvent", "Review input control for Screen Sharing in Sharing.",
+      ),
+    ] {
+    grants.push(
+      (
+        key,
+        permission(source, service, SCREEN_AGENT),
+        fix +
+        " Recheck with dockhand mac permission \{service} \{SCREEN_AGENT}.",
+      ),
+    )
+  }
+  grants
 }
 
 ///|

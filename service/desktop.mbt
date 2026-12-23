@@ -45,16 +45,10 @@ pub async fn mac_desktop() -> @core.Answer {
     )
   }
   let grants : Map[String, Json] = Map([])
-  for (key, grant) in screen_grants() {
+  for (key, grant, fix) in screen_grants() {
     grants[key] = Json::string(grant.unwrap_or("unavailable"))
     if !(grant is Ok("granted")) {
-      steps.push(
-        if key == "recording" {
-          "Review Screen Recording for Screen Sharing in Privacy & Security. Recheck with dockhand mac permission ScreenCapture com.apple.screensharing.agent."
-        } else {
-          "Review input control for Screen Sharing in Sharing. Recheck with dockhand mac permission PostEvent com.apple.screensharing.agent."
-        },
-      )
+      steps.push(Json::string(fix))
     }
   }
   fields["permissions"] = Json::object(grants)
