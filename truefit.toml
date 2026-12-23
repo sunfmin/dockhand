@@ -765,3 +765,25 @@ name = "desktop-holder"
 says = "The lock bit requires a unique on-console record for this UID with login complete."
 source = "docs/adr/0027-desktop-evidence.md:7"
 check = ["test SSH desktop separates login and foreground from a locked on-demand display", "test local desktop and permission commands give full help and reject server or store arguments"]
+
+[[promise]]
+name = "screen-route"
+says = "Use only the selected route."
+source = "docs/adr/0028-screen-sharing.md:7"
+check = ["test screen sharing checks the chosen RFB path and closes the one local connection"]
+
+[[promise]]
+name = "screen-foreground"
+says = "Launch the system app only from the holder's verified foreground terminal under ADR 0022."
+source = "docs/adr/0028-screen-sharing.md:9"
+check = [
+  "test display follows the verified console or the explicit live Rex app",
+  "test screen sharing checks the chosen RFB path and closes the one local connection",
+  "test screen sharing is documented and stays outside the operator API",
+]
+
+[[promise]]
+name = "screen-manual"
+says = "For manual use on the same Mac, --url-only skips launch."
+source = "docs/adr/0028-screen-sharing.md:9"
+check = ["test screen sharing checks the chosen RFB path and closes the one local connection"]

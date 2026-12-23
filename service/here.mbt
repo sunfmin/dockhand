@@ -54,6 +54,8 @@ let here_action : String =
   #|    if args==['status']:
   #|        return status()
   #|    holder()
+  #|    if args[:1]==['screen']:
+  #|        return screen(args[1:])
   #|    fix = 'Use dockhand here open FILE_OR_URL --client FULL_ID or give the full text in your reply.'
   #|    if args==['copy','--local'] or (len(args)==3 and args[0]=='open' and args[2]=='--local'):
   #|        copy = args[0]=='copy'
