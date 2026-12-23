@@ -1,0 +1,34 @@
+{
+  "tip": "f844261b2801fcc21f5b49f9388037cf0da485dd",
+  "from": "0e5b0f6ff74de68fe5c91190e133e91c7b5ddfae",
+  "pool": 42,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/permission.mbt:106:59: replace && with || in mac_permission [m-1cfd4f0a49ee00c5]",
+        "outcome": "unviable",
+        "at": "106:59"
+      },
+      {
+        "name": "service/desktop.mbt:42:10: replace != with == in mac_desktop [m-e19793052742eb61]",
+        "outcome": "survived",
+        "at": "42:10"
+      },
+      {
+        "name": "service/mac.mbt:288:8: replace line == \"MDM enrollment: No\" with true in mdm_status [m-261b40145d0f299a]",
+        "outcome": "survived",
+        "at": "288:8"
+      },
+      {
+        "name": "service/permission.mbt:17:17: replace help.to_lower() is (\"usage: tccutil reset service [bundle_id]\" | \"tccutil: usage: tccutil reset service [bundle_id]\") with true in permission_source [m-c1072c21b0ba56b1]",
+        "outcome": "killed",
+        "at": "17:17"
+      },
+      {
+        "name": "service/permission.mbt:113:29: replace && with || in mac_permission [m-3bcb980c7ea26447]",
+        "outcome": "killed",
+        "at": "113:29"
+      }
+    ]
+  }
+}

@@ -1,12 +1,12 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 20765,
-      "test_lines": 11499,
-      "tests": 287,
+      "prod_lines": 21076,
+      "test_lines": 11763,
+      "tests": 297,
       "failures": 0,
       "test_seconds": 3.076,
-      "covered_lines": 3366,
+      "covered_lines": 3368,
       "uncovered_lines": 195
     }
   },
@@ -335,22 +335,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "service/resources.mbt",
-      "start": 9,
-      "end": 233,
-      "hash": "afe6cf2e39f30885",
-      "reason": "run through the built program by cmd/main/report_wbtest.mbt \"report keeps a timed reason for missing collectors without creating a store\", \"report projects Mac samples and Rex activity without raw process or network fields\", \"Linux report preserves network and recovery when an account read or process probe fails\" and \"served report limits UID details to the owner and requires authentication\", which spawn main.exe and assert macOS hostvitals and sysctl/ps fallbacks, Linux /proc and df probes, TCC permissions, Rex summaries, version parsing and bounded gap reasons"
-    },
-    {
-      "suite": "moonbit",
-      "file": "cmd/main/main.mbt",
-      "start": 692,
-      "end": 1266,
-      "hash": "3b715969f949ae83",
-      "reason": "run through the built program by cmd/main/main_wbtest.mbt “--version names the binary and its stamped version”, “--help answers the manual's index”, “a command there is not is refused: usage, exit 2”, “versioned files stdin and HTTP reject malformed or unknown inputs before writes”, “preflight preview, retry and follow preserve a single intent and job”, “operator issue shows its token once and list never…” and “every command in the manual has its path, served, with no list of its own”, which spawn main.exe and assert what main, its argument readers and dispatch, preflight, job, serve and operator decide"
-    },
-    {
-      "suite": "moonbit",
       "file": "service/rex.mbt",
       "start": 13,
       "end": 364,
@@ -380,14 +364,6 @@
       "end": 180,
       "hash": "03c00ee8ede4c9d5",
       "reason": "run through the built program by cmd/main/report_wbtest.mbt “report keeps a timed reason for missing collectors without creating a store”, “Linux report preserves network and recovery when an account read or process probe fails”, “served report limits UID details to the owner and requires authentication” and “report uses the relay host checks and does not expose the site or probe a provider”, which spawn main.exe on stores they write and assert history, accounts (masked unless owner), recovery, incidents, relay summaries and the no_current_store and store_read gaps"
-    },
-    {
-      "suite": "moonbit",
-      "file": "service/mac.mbt",
-      "start": 115,
-      "end": 293,
-      "hash": "43a49d70de526992",
-      "reason": "run through the built program by cmd/main/mac_wbtest.mbt \"Hexnode bootstrap resumes without taking over remote access\", \"Mac acceptance requires live screen grants and the current daemon requirement\" and \"a slow program leaves the Mac check complete\", which spawn main.exe against the mac stand-in and assert bootstrap, profile generation and refusal, dry-run and confirmed apply, stale plan refusal, idempotent apply, and live mac check steps (admin, system, mdm, full_disk, recording, control, agent, rex)"
     },
     {
       "suite": "moonbit",
@@ -567,14 +543,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "service/mac_profile.mbt",
-      "start": 5,
-      "end": 69,
-      "hash": "8de1d68f839e62a4",
-      "reason": "run through the built program by cmd/main/mac_wbtest.mbt \"Mac acceptance requires live screen grants and the current daemon requirement\", which spawns main.exe against the mac stand-in and asserts daemon_signature resolution and refusal, csreq and sqlite3 TCC full_disk verification, and XML-escaped mobileconfig profile generation"
-    },
-    {
-      "suite": "moonbit",
       "file": "service/service.mbt",
       "start": 163,
       "end": 220,
@@ -619,8 +587,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 3703,
-      "test_seconds": 117.717
+      "uncovered_lines": 3785,
+      "test_seconds": 112.573
     }
   }
 }

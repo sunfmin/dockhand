@@ -1,0 +1,40 @@
+{
+  "tree": "f844261b2801fcc21f5b49f9388037cf0da485dd+47f70ed25b3d7926",
+  "picker": "codex:01a2a1c2-96f5-7921-b681-15efa02a0eef:default",
+  "author": "claude-code:f4744ea1-bdef-510f-b6cc-85cf7b1b775a:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/mac.mbt:288:8: replace line == \"MDM enrollment: No\" with false in mdm_status [m-422c0065c045133f]",
+        "why": "Explicit non-enrollment becomes unknown, while mac check treats both states as pending and the desktop tests never assert the distinction.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/desktop.mbt:42:6: replace mdm != \"enrolled\" with false in mac_desktop [m-456f76bd813aca52]",
+        "why": "Suppresses enrollment guidance for unmanaged or unknown Macs, which the Python holder tests bypass entirely.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/desktop.mbt:50:8: replace !(grant is Ok(\"granted\")) with false in mac_desktop [m-5949ecacf3805dc3]",
+        "why": "Drops permission recovery steps for denied, limited or unavailable grants while preserving every reported permission value.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/desktop.mbt:35:17: replace == with != in mac_desktop [m-7bbf09b2ddea9e0d]",
+        "why": "Rejects successful holder output, but the CLI tests exercise only unsupported and unavailable results and the Python tests bypass this guard.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/permission.mbt:107:28: replace && with || in mac_permission [m-2d3bd72713037a47]",
+        "why": "Weakens the bundle length and syntax guard, potentially accepting an otherwise valid bundle longer than 255 characters, a boundary absent from the fixtures.",
+        "outcome": "unviable",
+        "first_outcome": "unviable"
+      }
+    ]
+  },
+  "added_lines": 353
+}
