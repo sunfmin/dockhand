@@ -186,6 +186,210 @@ def desktop():
                 raise AssertionError('accepted a different effective UID')
 
 
+def settings():
+    import plistlib
+    c.update(uid=600, status=lambda:dict(console='self',desktop=False,ssh=True))
+    mine = dict(kCGSSessionUserIDKey=600,kCGSSessionOnConsoleKey=True,kCGSessionLoginDoneKey=True)
+    other = dict(mine,kCGSSessionUserIDKey=601)
+    gui = ('/bin/launchctl','print','gui/600')
+    lock = ('/usr/sbin/ioreg','-a','-l','-d','1')
+    calls = []
+    replies = {gui:(0,b'gui/600 = {')}
+    def read(*args):
+        if args[0]=='/usr/bin/open':
+            calls.append(args)
+            return 0,b'private'
+        return replies[args]
+    c.update(read=read,settings=home)
+    info = home/'Contents/Info.plist'
+    info.parent.mkdir()
+    app = dict(CFBundleIdentifier='com.apple.systempreferences',CFBundleExecutable='System Settings')
+    info.write_bytes(plistlib.dumps(app))
+    args = ['open','sharing']
+    def records(*rows):
+        replies[lock] = 0,plistlib.dumps(dict(IOConsoleUsers=list(rows)))
+    for rows in [[],[other],[mine,other],[mine,mine],[dict(mine,kCGSessionLoginDoneKey=False)]]:
+        records(*rows)
+        refuse(*args)
+    records(dict(mine,CGSSessionScreenIsLocked=True))
+    for owner in ['empty','other','unknown']:
+        c['status'] = lambda:dict(console=owner)
+        refuse(*args)
+    c['status'] = lambda:dict(console='self')
+    for reply in [(113,b''),(0,b'gui/601 = {')]:
+        replies[gui] = reply
+        refuse(*args)
+    replies[gui] = 0,b'gui/600 = {'
+    info.write_bytes(plistlib.dumps(dict(app,CFBundleIdentifier='private')))
+    refuse(*args)
+    info.write_bytes(plistlib.dumps(app))
+    refuse('open','https://private')
+    assert not calls
+    result = run(args)
+    assert result['status']=='requested' and result['lock']=='locked'
+    assert 'private' not in json.dumps(result)
+    assert calls==[('/usr/bin/open','-a',str(home),'x-apple.systempreferences:com.apple.Sharing-Settings.extension')]
+
+    for page,anchor in [('screen-recording','Privacy_ScreenCapture'),('accessibility','Privacy_Accessibility'),
+                        ('full-disk-access','Privacy_AllFiles'),('automation','Privacy_Automation'),
+                        ('remote-desktop','Privacy_RemoteDesktop')]:
+        assert run(['open',page])['status']=='requested'
+        prefix = 'com.apple.settings.PrivacySecurity.extension' if page=='remote-desktop' else 'com.apple.preference.security'
+        assert calls[-1][-1]=='x-apple.systempreferences:'+prefix+'?'+anchor
+    def proc(pid,buf,length):
+        assert pid==70
+        buf.value = b'/System/Applications/System Settings.app/Contents/MacOS/System Settings'
+        return len(buf.value)
+    with patch('ctypes.CDLL',return_value=SimpleNamespace(proc_pidpath=proc)):
+        exe = '/System/Applications/System Settings.app/Contents/MacOS/System Settings'
+        ps = ('/bin/ps','-p','70','-o','uid=,ruid=,lstart=')
+        replies[ps] = 0,b'600 600 Wed Dec 23 10:01:00 2026'
+        assert c['process_identity'](70,exe)[0]==70
+        for observed,actual in [(b'600 601 Wed',exe),(b'601 600 Wed',exe),(b'600 600 Wed','private')]:
+            replies[ps] = 0,observed
+            try:
+                c['process_identity'](70,actual)
+            except ValueError:
+                continue
+            raise AssertionError('process accepted')
+    lab_controls(records,mine)
+
+
+def lab_controls(records,mine):
+    # Only projected properties of one window. No live AX calls, even on a Mac.
+    app,win,toggle = 1,2,3
+    tree = {
+        0:dict(FocusedApplication=app),
+        app:dict(Windows=[win],FocusedWindow=win,Frontmost=True),
+        win:dict(Role='AXWindow',Subrole='AXStandardWindow',Title='Desktop & Dock',
+                 Main=True,Modal=False,Minimized=False,Children=[toggle,4]),
+        toggle:dict(Role='AXCheckBox',Description='Animate opening applications',
+                    Enabled=True,Value=0,Identifier='animate-app-opening'),
+        4:dict(Role='AXButton',Title='private'),
+        5:dict(Role='AXSheet'),
+        6:dict(Role='AXCheckBox',Title='Animate opening applications',Enabled=True,Value=1)}
+    pressed = []
+    class AX:
+        system = 0
+        trusted = True
+        number = 99
+        hit = toggle
+        actions = ['AXPress']
+        def get(self,node,key):
+            assert node!=4 or key in ('Role','Children')
+            return tree[node].get(key)
+        def pid(self,node):
+            return 71 if node==toggle else 72 if node==7 else 70
+        def window(self,node):
+            assert node==win
+            return self.number
+        def equal(self,a,b):
+            return a==b
+        def exposed(self,node):
+            return self.hit==node and 'AXPress' in self.actions
+        def press(self,node):
+            assert node==toggle
+            pressed.append(node)
+            tree[node]['Value'] ^= 1
+            return True
+    ax = AX()
+    def connect():
+        c['require'](ax.trusted,c['access'])
+        return ax
+    def identity(pid,exe):
+        c['require'](pid in (70,71))
+        assert str(exe).endswith('/DesktopSettings' if pid==71 else '/System Settings')
+        return pid,123
+    c.update(Accessibility=connect,process_identity=identity)
+    view = ['view','dock']
+    refuse(*view) # locked
+    records(dict(mine,CGSSessionScreenIsLocked=0))
+    refuse(*view)
+    records(mine) # verified owner and no lock key as on 27.2
+    ax.trusted = False
+    refuse(*view)
+    ax.trusted = True
+    before = run(view)
+    assert before['value']=='off' and 'private' not in json.dumps(before)
+    change = ['set','dock','animate','on',before['snapshot']]
+    for node,key,value in [(0,'FocusedApplication',7),(app,'Frontmost',False),(app,'Windows',[win,7]),
+                           (win,'Modal',True),(win,'Title','private'),(win,'Children',[toggle,5]),
+                           (win,'Children',[toggle,6]),(toggle,'Enabled',False),(toggle,'Value',1),
+                           (toggle,'Description','Allow'),(toggle,'Role','AXButton')]:
+        with patch.dict(tree[node],{key:value}):
+            refuse(*change)
+    for key,bad in [('number',100),('hit',4),('actions',[])]:
+        with patch.object(ax,key,bad):
+            refuse(*change)
+    with patch.dict(c,process_identity=lambda pid,path:(pid,999)):
+        refuse(*change)
+    with patch('time.time',return_value=c['time'].time()+120):
+        refuse(*change)
+    def cover(node):
+        tree[win]['Children'].append(5)
+        return True
+    with patch.object(ax,'exposed',side_effect=cover):
+        refuse(*change) # sheet appears between review and press
+    tree[win]['Children'].remove(5)
+    assert run(change+['--dry-run'])['status']=='preview'
+    with patch.dict(tree[win],Title='桌面与程序坞'), patch.dict(tree[toggle],Description='弹跳打开应用程序'):
+        assert run(view)['value']=='off'
+    assert not pressed
+    after = run(change)
+    assert after['changed'] and after['value']=='on' and run(view)['value']=='on'
+    refuse(*change)
+    same = run(['set','dock','animate','on',after['snapshot']])
+    assert not same['changed']
+    restored = run(after['undo'].split()[3:])
+    assert restored['changed'] and run(view)['value']=='off' and pressed==[toggle,toggle]
+    with patch.object(ax,'press',return_value=True):
+        assert run(change)['status']=='unverified'
+    with patch.object(ax,'press',return_value=False):
+        assert run(change)['status']=='unverified'
+
+
+def permissions():
+    import sqlite3
+    from contextlib import closing
+    sender = home/"sender's app"
+    display = home/'display'
+    link = home/'link'
+    link.symlink_to(sender)
+    for item in (sender,display):
+        item.write_text('#!/bin/sh\ntouch "$HOME/ran"')
+        item.chmod(0o700)
+    db = home/'permissions'
+    c['database'] = db.as_uri()+'?mode=ro'
+    def check(item=sender):
+        return run(['ScreenCapture',str(item)])
+    assert check()=='unreadable' and not db.exists()
+    assert run(['RemoteDesktop',str(sender)])=='unsupported'
+    service = 'kTCCServiceScreenCapture'
+    with closing(sqlite3.connect(db,isolation_level=None)) as conn:
+        conn.execute('create table access(service,client_type,client,auth_value)')
+        def add(key,kind,item,value):
+            conn.execute('insert into access values(?,?,?,?)',(key,kind,str(item),value))
+        add(service,0,sender,2)
+        add(service,1,display,2)
+        add('kTCCServiceAccessibility',1,sender,2)
+        assert check()=='no_record' and check(display)=='granted'
+        add(service,1,sender,0)
+        assert check()=='not_granted'
+        for value,expected in [(3,'limited'),(1,'invalid'),(2,'granted')]:
+            conn.execute('update access set auth_value=? where client=? and client_type=1',(value,str(sender)))
+            assert check()==expected
+        add(service,1,sender,2)
+        assert check()=='ambiguous'
+    refuse('ScreenCapture',str(link))
+    refuse('ScreenCapture',str(home))
+    with patch.dict(c,uid=c['uid']+1):
+        refuse('ScreenCapture',str(display))
+    for mode in (0o777,0o600):
+        sender.chmod(mode)
+        refuse('ScreenCapture',str(sender))
+    assert not (home/'ran').exists()
+
+
 def tools():
     import hashlib, tarfile
     cache = home/'.dockhand/cache'

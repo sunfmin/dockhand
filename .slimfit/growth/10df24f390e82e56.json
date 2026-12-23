@@ -1,0 +1,10 @@
+{
+  "tree": "4d680e8599029632b59747810f0baa5e8bb80509+d1fba762150c532c",
+  "lines": 451,
+  "serves": "dockhand#78",
+  "considered": "Reuse the existing holder boundary, desktop probes and permission readers. Keep the caller-specific AX access and exact executable lookup outside the server. A generic click or a bundle lookup cannot enforce those identities.",
+  "reviewer": "codex:01a2a1c1-d1cf-7730-b64d-edece871f8d2/root/growth:default",
+  "author": "codex:a87169f1-b7a2-591d-9577-e0464c485bfd:default",
+  "cut": "In service/settings.mbt reuse @core.checksum(hash.to_owned()). In service/permission.mbt dispatch Ok(\"path\") inside permission’s existing source match and build the handoff steps as an array literal with one conditional entry. In service/desktop.mbt and service/settings.mbt share the Darwin check and failure response while retaining each command’s fix text.",
+  "answer": "Applied all cuts. The CLI uses core.checksum, permission dispatch handles the path source, handoff uses the conditional array, and mac_platform plus desktop_failure share checks and fixes."
+}

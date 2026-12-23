@@ -209,8 +209,8 @@ async test "Mac setup rejects hostile labels and misplaced review options" {
 }
 
 ///|
-/// The setup script runs many programs. One past a single read's bound is a
-/// slow host, and its answer is still whole.
+/// Share the wait between two isolated checks. Mac setup has one slow
+/// program. Account activation has two directory reads, each within READ_MS.
 async test "a slow program leaves the Mac check complete" {
   let root = @tempdir.make("dockhand-mac-")
   defer @fs.remove(root, recursive=true)
@@ -220,7 +220,20 @@ async test "a slow program leaves the Mac check complete" {
     root + "/pmset",
     "#!/bin/sh\n/bin/sleep \{slow}\ncat \"$HOME/power\"\n",
   )
-  let fresh = invoke(binary(), env, ["mac", "check", "desk"])
-  assert_eq(status_of(fresh, "power"), "pending")
-  assert_eq(status_of(fresh, "login"), "pending")
+  @async.with_task_group(group => {
+    group.spawn_bg(() => {
+      let fresh = invoke(binary(), env, ["mac", "check", "desk"])
+      assert_eq(status_of(fresh, "power"), "pending")
+      assert_eq(status_of(fresh, "login"), "pending")
+    })
+    user_fixture((exe, account, tools) => {
+      let dscl = account + "/dscl"
+      @fs.write_text(
+        dscl,
+        "#!/bin/bash\n/bin/sleep \{slow / 2.0}\n" + @fs.read_text(dscl),
+      )
+      let plan = invoke(exe, tools, ["user", "add", "sample", "--dry-run"])
+      assert_true(plan is { "uid": 600, "busy": False, "port_base": 30000, .. })
+    })
+  })
 }

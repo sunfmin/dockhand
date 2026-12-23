@@ -24,11 +24,39 @@ fn mac_help() -> @help.CommandHelp {
       #|
       #|Permissions cover Screen Sharing only. Optional peekaboo bridge status --json and peekaboo permissions status --json report separate evidence. Source local means the local tool was selected. Missing permissions are unknown. Check the intended Bridge separately.
       #|
+      #|## System Settings from SSH
+      #|
+      #|On the verified target as yourself run dockhand mac settings open sharing. Put mac first without --server or --db. Requires your own home, /usr/bin/python3 and a unique completed console login with gui/UID. This is separate from here.desktop. Example {"mac":"settings","page":"sharing","status":"requested","lock":"locked","next":"…"}. Requested means open accepted the request. Verify the visible page yourself. Even a locked session can receive the request without Peekaboo. No login, unlock or permission change is performed. On unavailable or unsupported follow fix and retry dockhand mac desktop status.
+      #|
+      #|On the viewing Mac see dockhand here --help for direct or Tailhopper routes. For a verified direct host, run dockhand here screen studio.local --direct --probe with its name. From a foreground terminal on that Mac replace --probe with --local to open Screen Sharing. You can also use New Connection in Apple Screen Sharing. Match the host to your SSH destination and choose Standard. Sign in as the same registered user, verify the desktop and unlock it yourself. Stop on another user or an unexpected prompt. If unavailable, arrange local login and ask the administrator to check allowed users. Keep passwords and Touch ID in the native UI.
+      #|
+      #|Choose open with sharing, dock, screen-recording, remote-desktop, accessibility (app control), automation or full-disk-access. Check the page title, especially on older systems. Sharing and privacy pages are for manual operation only.
+      #|
+      #|## Review and restore a Dock setting
+      #|
+      #|Run dockhand mac settings open dock. Keep one Desktop & Dock window frontmost and Animate opening applications visible. Run dockhand mac settings view dock for {"mac":"settings","page":"dock","control":"animate","status":"observed","value":"off","snapshot":"…"}. This is the only automated control. Supports matching English and Simplified Chinese layouts. Requires existing native Accessibility access from the isolated /usr/bin/python3 caller. A bundle grant or Peekaboo status cannot establish this. On unavailable follow fix or operate manually via Screen Sharing. Never give SSH, Rex, a shell, terminal or interpreter blanket access.
+      #|
+      #|For off, substitute the returned snapshot in dockhand mac settings set dock animate on SNAPSHOT --dry-run. Expect preview with the current value and changed indicating a difference. Within one minute omit --dry-run to apply. For on reverse the values. Keep the desktop still. A stale review, focus change or covered switch calls for a new view. No screenshots, coordinate clicks or automatic focusing.
+      #|
+      #|Expect unchanged with changed false or verified with changed true, the observed value, fresh snapshot and undo such as dockhand mac settings set dock animate off SNAPSHOT. Run view dock again, then run undo and view dock to verify restoration. If the snapshot expires, review again and set the original value. On unverified (changed null), interruption or timeout, inspect before retrying. A press may have taken effect.
+      #|
       #|## Read one app locally
       #|
       #|On the target Mac with a trusted PATH run dockhand mac permission ScreenCapture com.apple.screensharing.agent or dockhand mac permission PostEvent com.apple.screensharing.agent. Replace the bundle ID with the app to check. Choose one of {const:APP_SERVICES}. The bundle query for SystemPolicyAllFiles cannot verify the running daemon's signature.
       #|
       #|Example {"mac":"permission","bundle":"org.example.App","service":"Accessibility","source":"tccutil","status":"not_granted","resume":"dockhand mac permission Accessibility org.example.App"}. Status is granted, not_granted (including no record), limited or unavailable with a reason. Source sqlite covers only Screen Sharing on older systems. Unknown source means the interface could not be identified. Check Privacy & Security and run resume to read again. This never requests or resets permissions.
+      #|
+      #|## Hand off consent and recheck
+      #|
+      #|Start with dockhand mac settings handoff ScreenCapture org.example.App on the target. Handoff reads the same evidence as permission. It never opens a page or approves anything. Use ScreenCapture, Accessibility, AppleEvents, SystemPolicyAllFiles, RemoteDesktop or PostEvent for com.apple.screensharing.agent. RemoteDesktop has its own page and no direct query here. Its list can be empty with no Add button.
+      #|
+      #|For an unbundled executable run dockhand mac settings handoff ScreenCapture '/Users/me/work/my sender'. Use the verified absolute path of each executable separately, even for temporary builds. The file must belong to you, be executable, have no links in the path and deny group and other writes. Check again after replacement. Dockhand never runs the target. Use only nonsecret paths in arguments and reports.
+      #|
+      #|Example {"mac":"settings","service":"ScreenCapture","path":"/Users/me/work/sender","source":"path","status":"unavailable","reason":"unreadable","effective":"unknown","open":"dockhand mac settings open screen-recording","next":["…"],"resume":"dockhand mac permission ScreenCapture '/Users/me/work/sender'"}. Source path reads only a matching system ScreenCapture record in read-only mode. An unreadable, missing or ambiguous path record stays unavailable. Other path services are unsupported for direct inquiry. Do not expand access to inspect the database.
+      #|
+      #|For a granted record, skip Settings. Otherwise review next, run open if supplied and verify the destination on Standard Screen Sharing. For an app check its bundle and the exact service. For a file use Add if offered, then Command-Shift-G and its exact path. If missing, use the app’s own request flow. Check the receiving app for app control. Decide in the native UI yourself, including any protected button, password or Touch ID. Restart the app if prompted. Run resume even if you did nothing or cancelled. Only a new observation can report a change. Limited remains partial. Unavailable requires manual verification.
+      #|
+      #|Effective access remains unknown from a record alone. Run the target’s own diagnostic again from the same path in the intended GUI login. A launch from SSH can be attributed to a different responsible process. Do not grant access to an entire terminal or substitute a bundle for an executable.
       #|
       #|## Installed Mac
       #|
