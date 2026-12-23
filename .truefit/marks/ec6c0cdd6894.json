@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "A one-connection loopback trial read the greeting including newline in 144 ms and refused a new connection after close (0.19 s total). A separate authorized session with private Rex reached RFB in 0.23 s using `rex -S \"$SSH_URI\" forward open --url-only --session \"$SESSION\" --bind 127.0.0.1 vnc://127.0.0.1:5900` and a pinned SSH host alias.",
+  "source": "docs/adr/0027-screen-sharing.md:13",
+  "why": "These are observations from the controller trials. The flag name --url-only occurs in the measured commands. The screen-manual and screen-route promises cover the behavior separately."
+}

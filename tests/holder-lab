@@ -49,6 +49,7 @@ def here():
             assert run(['status'])['location']==location
             if uid!=600:
                 refuse('copy','--local')
+                refuse('screen','studio.local','--direct','--local')
         assert not log and run(['status'])['role']=='standard'
         groups.return_value = [80]
         assert run(['status'])['role']=='admin'
@@ -61,9 +62,14 @@ def here():
             assert run(['status'])['location']==location
             refuse('copy','--local')
             refuse('open',str(item),'--local')
+            refuse('screen','studio.local','--direct','--local')
+            refuse('screen','mini.family.ts.net','--socks-port','1080','--local')
+            assert '--url-only' in c['fix'] and 'vnc://' not in c['fix']
             del os.environ[var]
         os.environ.update(REX_BLOCK='old',REX_CLIENT='client-one')
         refuse('open',str(item))
+        refuse('open','vnc://studio.local:5900','--client','client-two')
+        refuse('open','vnc://studio.local:5900','--local')
         assert not log
         refuse('open',str(item),'--client','two')
         refuse('open',str(item),'--client','gone')
