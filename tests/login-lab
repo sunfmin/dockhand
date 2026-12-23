@@ -17,7 +17,7 @@ if node:
 host = 'mini.family.ts.net'
 route = ['--socks-port','1080']
 registered = dict(pin='1'*64,uid=601,service='screen',account='mini',route=route,key='ssh-ed25519 '+'A'*68)
-row = dict(uid=601,pin=registered['pin'],session='a'*64,user=c['digest']('alice'),lock='locked')
+row = dict(uid=601,pin=registered['pin'],session='a'*64,user=c['digest']('alice'),lock='locked',cycle=dict(stamp='7'*64,secure='6'*64))
 fields = dict(Host=host,Username='alice',Password='private-value')
 item = dict(service='screen',account='mini',kind='static',fields=fields)
 folder = c['root']/'screens'
@@ -30,6 +30,7 @@ phone = 'client:00000000-0000-7000-8000-000000000001'
 block = 'block:00000000-0000-7000-8000-000000000002'
 delivery = ['--client',phone,'--block',block]
 calls = []
+extra = {}
 @contextmanager
 def child(args,*pos,**kw):
     assert 'private-value' not in str(args) and 'alice' not in str(args)
@@ -45,7 +46,25 @@ def child(args,*pos,**kw):
                     if mode=='stopping':
                         writer.write(b'stopped\n')
                     return
-                assert calls.count('check')==2 and json.loads(data)==dict(username='alice',password='private-value')
+                msg = json.loads(data)
+                if type(msg)==list:
+                    msg,deadline = msg
+                    assert deadline>0
+                if msg=='inspect':
+                    assert calls.count('check')==3
+                    calls.append('inspect')
+                    writer.write(b'frame 3\nABC')
+                    return
+                if type(msg)==list:
+                    calls.append('focus')
+                    writer.write(b'stopped\n' if mode=='blur' else b'ready\n')
+                    return
+                if msg=='submit':
+                    assert calls.count('check')==4 and calls[-2]=='focus'
+                    calls.append('submit')
+                    writer.write(b'submitted\n')
+                    return
+                assert calls.count('check')==2 and msg==dict(username='alice',password='private-value',**extra)
                 if mode=='broken':
                     raise BrokenPipeError('raw-channel')
                 calls.append('sent')
@@ -58,7 +77,9 @@ def child(args,*pos,**kw):
         with open(os.devnull,'wb') as sink, open(os.devnull,'rb') as src:
             stream = io.BytesIO(json.dumps(dict(row,uid=602) if mode=='switched' else row).encode()+b'\n')
             stream.fileno = src.fileno
-            yield SimpleNamespace(stdout=stream,stdin=sink,poll=lambda:1 if mode=='lost' else None)
+            def poll():
+                return 1 if mode=='lost' or mode=='stream-lost' and calls.count('check')==4 else None
+            yield SimpleNamespace(stdout=stream,stdin=sink,poll=poll)
         calls.append('closed')
 
 def output(args,**kw):
@@ -76,7 +97,38 @@ def output(args,**kw):
             return json.dumps(dict(row,pin='2'*64))
         if mode=='focus' and calls.count('check')>1:
             return json.dumps(dict(row,session='b'*64))
+        n = calls.count('check')
+        if mode=='cancel' and n==4:
+            raise KeyboardInterrupt()
+        if mode=='lost-check' and n==4:
+            raise subprocess.TimeoutExpired(args,3)
+        if mode=='changed-pid' and n==4:
+            return json.dumps(dict(row,cycle=dict(row['cycle'],secure='5'*64)))
+        if mode=='swapped-user' and n==4:
+            return json.dumps(dict(row,user='4'*64))
+        if mode=='legacy':
+            return json.dumps({k:v for k,v in row.items() if k!='cycle'})
+        if mode=='after' and n==3:
+            return json.dumps(dict(row,cycle=None))
+        if mode=='relock' and n==4 or mode=='before' and n==2:
+            return json.dumps(dict(row,cycle=dict(row['cycle'],stamp='8'*64)))
+        if mode=='absent' and n>=6:
+            return json.dumps(dict(row,cycle=dict(row['cycle'],stamp='9'*64)))
+        if mode=='absent' and n==5:
+            return json.dumps(dict(row,lock='unknown',cycle=None))
         return json.dumps(row)
+    if args[0]=='/usr/bin/osascript':
+        assert 'alice' not in str(args) and 'private-value' not in str(args)
+        assert kw['input']==b'ABC' and kw['env']==c['clean']
+        name,field,hint = ocr
+        return json.dumps({
+            'selector':[name,*ocr], 'wrong-name':[['eve',*name[1:]],field,hint],
+            'filled':[name,['•••',*field[1:]],hint],
+            'off-center':[name,[*field[:2],443,*field[3:]],hint],
+            'weak':[name,[field[0],0.5,*field[2:]],hint],
+            'error':[name,field,['密码错误',*hint[1:]]],
+            'hardware':[name,field,['使用触控 ID',*hint[1:]]]
+        }.get(mode,ocr))
     assert 'optokens' in args and '--now' not in args and '--fresh' not in args
     command,*options = args[args.index('optokens')+1:]
     calls.append(command)
@@ -97,7 +149,7 @@ def output(args,**kw):
     if mode=='disappeared':
         raise subprocess.CalledProcessError(1,args,stderr=b'private-value')
     return json.dumps(dict(item,fields=dict(fields,**{
-        'name':{'Username':'eve'},'host':{'Host':'other.'+host},'long':{'Password':'x'*64}
+        'unicode':{'Password':'密码'},'name':{'Username':'eve'},'host':{'Host':'other.'+host},'long':{'Password':'x'*64}
     }.get(mode,{}))))
 
 def enroll(args,target):
@@ -164,6 +216,73 @@ with redirect_stdout(io.StringIO()),patch('subprocess.check_output',output), pat
         else:
             assert result['stage']=='manual' and ref==reference
     assert set(calls)=={'check'}
+
+# The target must see a locked session and the exact same-UID secure input owner.
+console = dict(CGSSessionScreenIsLocked=True,CGSSessionScreenLockedTime=73,kCGSSessionSecureInputPID=93)
+window = b'/System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow'
+def ps(*args):
+    assert args==('/bin/ps','-ww','-p','93','-o','uid=,comm=')
+    return 0,process
+with patch.dict(c,uid=601,read=ps):
+    for process in (b'602 '+window,b'601 loginwindow',b'601 '+window+b'.other',b'601 '+window+b'\n601 '+window):
+        assert not c['locked_cycle'](console)
+    process = b'  601   '+window+b'\n'
+    assert c['locked_cycle'](console)==dict(stamp=c['digest']('73'),secure=c['digest']('93'))
+    for key in console:
+        for value in (None,0,'93'):
+            assert not c['locked_cycle'](dict(console,**{key:value}))
+
+# No route, resume, or enrollment option can smuggle in an unlock.
+extra = dict(unlock=True)
+ocr = [['alice',1,403,349,126,36],['输入密码',1,336,424,106,28],
+       ['使用触控 ID 或输入密码',0.5,341,486,251,32]]
+unlock = ['--login-once','--unlock-once','--hold','30']
+def trial(kind,args=unlock):
+    global mode
+    mode = kind
+    calls.clear()
+    text = io.StringIO()
+    with patch.dict(c,child=child), patch('subprocess.check_output',output), redirect_stdout(text):
+        try:
+            result = c['command'](['screen',host,*route,*args])
+        except ValueError:
+            result = {}
+    assert all(x not in text.getvalue()+str(result)+c['fix'] for x in ('alice','private-value','输入密码','QUJD'))
+    assert calls.count('submit')<=1 and calls.count('get')<=1 and calls.count('sent')<=1
+    return result,[json.loads(line) for line in text.getvalue().splitlines()]
+
+for args in (unlock[1:],unlock+delivery,unlock+['--local'],unlock+['--unlock-once'],unlock[:1]+unlock[1:2]*2+unlock[2:],
+             ['--resume',reference,'--unlock-once',*delivery]):
+    assert trial('bad',args)[0]=={} and not calls
+with c['registration'](host,route,True):
+    try:
+        trial('duplicate')
+    except BlockingIOError:
+        assert not calls
+    else:
+        raise AssertionError()
+for kind in ('missing','legacy','before','unicode','after','wrong-name','blur','relock','changed-pid',
+             'swapped-user','selector','filled','off-center','weak','error','hardware',
+             'stream-lost','cancel','lost-check'):
+    result,events = trial(kind)
+    if kind=='cancel':
+        assert result['stage']=='stopped' and result['lock']=='locked'
+    elif kind=='stream-lost':
+        assert result['reason']=='lost'
+    elif kind not in ('missing','legacy','before','unicode'):
+        assert result['reason']=='handoff' and not result['submitted'] and reference in result['next']
+    assert 'submit' not in calls
+    if kind in ('legacy','before'):
+        assert 'sent' not in calls
+    if kind in ('legacy','missing'):
+        assert 'get' not in calls and 'put' not in calls
+real_select = c['select'].select
+with patch('time.sleep'),patch('select.select',lambda r,w,x,t:real_select(r,w,x,0)):
+    result,events = trial('absent')
+assert calls.count('submit')==1 and result['reason']=='handoff' and result['submitted']
+assert result['last_connected']=='relocked' and result['lock']=='locked'
+assert [e['stage'] for e in events]==['connected','submitted','desktop','desktop','disconnected']
+assert [e['lock'] for e in events[2:]]==['unknown','relocked','locked']
 
 def timeline(states,lost=False):
     ticks = [0]

@@ -1,17 +1,80 @@
 #!/usr/bin/env python3
 """Optional offline replay against the upstream noVNC distribution and Chromium."""
-import hashlib, json, os, select, signal, struct, subprocess, sys, zipfile
+import hashlib, json, os, select, signal, struct, subprocess, sys, time, zipfile
 from pathlib import Path
 
 viewer = Path(sys.argv[1])
 dist = viewer/'noVNC-1.7.0.zip'
 assert hashlib.sha256(dist.read_bytes()).hexdigest()=='d55e9cce9a611294df33c7200f32f35108652de2d86a468bebcfc6f2a1c9a196'
-source = '\n'.join(line[4:] for line in Path('service/screen_client.mbt').read_text().splitlines() if line.startswith('  #|'))
-ctx={}
+source = '\n'.join(line[4:] for part in ('client','unlock')
+                   for line in Path('service/screen_'+part+'.mbt').read_text().splitlines() if line.startswith('  #|'))
+def require(ok):
+    assert ok
+ctx=dict(subprocess=subprocess,clean=dict(PATH='/usr/bin:/bin'),json=json,require=require)
 exec(source,ctx)
 subprocess.run(['node','tests/login-events.cjs'],input=ctx['client_program'],text=True,check=True,timeout=5)
 with zipfile.ZipFile(dist) as archive:
     files={k.removeprefix('noVNC-1.7.0'):archive.read(k).decode() for k in archive.namelist() if k.startswith(('noVNC-1.7.0/core/','noVNC-1.7.0/vendor/')) and k.endswith('.js')}
+# Render an invented account in memory. Only raw framebuffer rectangles
+# cross the fake server pipe. Exercise the real JPEG crop and native OCR.
+def panel():
+    return subprocess.check_output(['node','-e',"""
+const {chromium} = require('./node_modules/playwright-core');
+(async () => {
+    const browser = await chromium.launch({chromiumSandbox:true});
+    const page = await browser.newPage();
+    const pixels = await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 940; canvas.height = 600;
+        const c = canvas.getContext('2d');
+        c.fillStyle = '#222'; c.fillRect(0,0,940,600);
+        c.fillStyle = '#555'; c.beginPath(); c.roundRect(310,410,320,56,28); c.fill();
+        c.fillStyle = '#fff'; c.textAlign = 'center';
+        c.font = 'bold 36px Arial'; c.fillText('tester',470,379);
+        c.font = '25px PingFang SC'; c.fillText('使用触控 ID 或输入密码',470,509);
+        c.font = '27px PingFang SC'; c.textAlign = 'left'; c.fillText('输入密码',336,447);
+        return btoa(c.getImageData(0,0,940,600).data.reduce((s,v)=>s+String.fromCharCode(v),''));
+    });
+    process.stdout.write(Buffer.from(pixels,'base64'));
+    await browser.close();
+})();
+"""],cwd=viewer,timeout=12)
+
+def replay(proc,w,a,read,event):
+    assert read(a,20)[0]==0
+    header = read(a,4)
+    assert header[0]==2
+    read(a,int.from_bytes(header[2:],'big')*4)
+    assert read(a,10)[0]==3
+    def answer(value):
+        proc.stdin.write(json.dumps([value,deadline]).encode()+b'\n')
+        proc.stdin.flush()
+    def rectangle(x,y,width,height,data):
+        os.write(w,struct.pack('>BB5Hi',0,0,1,x,y,width,height,0)+data)
+        assert read(a,10)[0]==3
+    pixels = panel()
+    deadline = int(time.time()*1000)+16000
+    answer('inspect')
+    assert read(a,6)==struct.pack('>BBHH',5,0,470,330)
+    rectangle(0,0,940,600,pixels)
+    time.sleep(1.32)
+    rectangle(330,422,4,32,b'\xff'*(4*32*4))
+    line = proc.stdout.readline(64)
+    assert line.startswith(b'frame '),line
+    image = proc.stdout.read(int(line.split()[1]))
+    answer(ctx['lock_prompt'](image,'tester'))
+    for color in (b'\x55',b'\xff'):
+        time.sleep(0.38)
+        rectangle(330,422,4,32,(color*3+b'\xff')*(4*32))
+    event('ready')
+    answer('submit')
+    for symbol in [*b'mOcK! 1',0xff0d]:
+        for down in (1,0):
+            assert read(a,8)==struct.pack('>BB2xI',4,down,symbol)
+    event('submitted')
+    assert not select.select([a,proc.stdout],[],[],0.3)[0]
+    print('one move, seven printable keys and one Return, no extra input')
+
 def smoke(scheme,outcome='cancel'):
     r,w=os.pipe()
     a,b=os.pipe()
@@ -47,7 +110,8 @@ def smoke(scheme,outcome='cancel'):
                 else:
                     # Synthetic ARD challenge. Count the reply without logging it.
                     os.write(w,b'\x00\x80'+bytes(range(128))+bytes(range(128)))
-                    proc.stdin.write(b'{"username":"test","password":"mock"}\n')
+                    fields = dict(username='tester',password='mOcK! 1',unlock=outcome=='unlock')
+                    proc.stdin.write(json.dumps(fields).encode()+b'\n')
                     proc.stdin.flush()
                     read(a,128+128)
                     if outcome=='reject':
@@ -55,8 +119,10 @@ def smoke(scheme,outcome='cancel'):
                     else:
                         os.write(w,bytes(4))
                         assert read(a,1)==b'\x01'  # shared ClientInit
-                        os.write(w,struct.pack('>HH4B3H3B3xI',64,64,32,24,0,1,255,255,255,16,8,0,0))
+                        os.write(w,struct.pack('>HH4B3H3B3xI',940,660,32,24,0,1,255,255,255,16,8,0,0))
                         event('connected')
+                        if outcome=='unlock':
+                            replay(proc,w,a,read,event)
                         proc.stdin.close()
             event('stopped')
             assert proc.wait(timeout=4)==0 and not proc.stdout.read()
@@ -69,8 +135,9 @@ def smoke(scheme,outcome='cancel'):
             proc.stdin.close()
             try: proc.wait(timeout=4)
             except subprocess.TimeoutExpired: proc.kill()
-signal.alarm(50)
+signal.alarm(90)
 smoke(30)
 smoke(30,'connect')
 smoke(30,'reject')
 smoke(2,'reject')
+smoke(30,'unlock')

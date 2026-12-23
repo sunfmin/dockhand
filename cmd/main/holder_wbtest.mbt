@@ -67,7 +67,7 @@ async test "the registered screen and exact sender commands reject operator and 
         "here",
         [
           "screen-id", "--login-once --hold", "--resume", "optokens status", "disconnected",
-          "unknown",
+          "unknown", "--login-once --unlock-once --hold", "focus",
         ],
       ),
       (
@@ -88,6 +88,10 @@ async test "the registered screen and exact sender commands reject operator and 
       [
         "here", "screen", "mini.example.invalid", "--direct", "--login-once", "--hold",
         "901",
+      ],
+      [
+        "here", "screen", "mini.example.invalid", "--direct", "--login-once", "--unlock-once",
+        "--hold", "901",
       ],
       ["mac", "settings", "diagnose", "/bin/sh", "0".repeat(64)],
       [
