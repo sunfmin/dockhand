@@ -180,6 +180,51 @@ def desktop():
                 raise AssertionError('accepted a different effective UID')
 
 
+def settings():
+    import plistlib
+    c.update(uid=600, status=lambda:dict(console='self',desktop=False,ssh=True))
+    mine = dict(kCGSSessionUserIDKey=600,kCGSSessionOnConsoleKey=True,kCGSessionLoginDoneKey=True)
+    other = dict(mine,kCGSSessionUserIDKey=601)
+    gui = ('/bin/launchctl','print','gui/600')
+    lock = ('/usr/sbin/ioreg','-a','-l','-d','1')
+    calls = []
+    replies = {gui:(0,b'gui/600 = {')}
+    def read(*args):
+        if args[0]=='/usr/bin/open':
+            calls.append(args)
+            return 0,b'private'
+        return replies[args]
+    c.update(read=read,settings=home)
+    info = home/'Contents/Info.plist'
+    info.parent.mkdir()
+    app = dict(CFBundleIdentifier='com.apple.systempreferences',CFBundleExecutable='System Settings')
+    info.write_bytes(plistlib.dumps(app))
+    args = ['open','sharing']
+    def records(*rows):
+        replies[lock] = 0,plistlib.dumps(dict(IOConsoleUsers=list(rows)))
+    for rows in [[],[other],[mine,other],[mine,mine],[dict(mine,kCGSessionLoginDoneKey=False)]]:
+        records(*rows)
+        refuse(*args)
+    records(dict(mine,CGSSessionScreenIsLocked=True))
+    for owner in ['empty','other','unknown']:
+        c['status'] = lambda:dict(console=owner)
+        refuse(*args)
+    c['status'] = lambda:dict(console='self')
+    for reply in [(113,b''),(0,b'gui/601 = {')]:
+        replies[gui] = reply
+        refuse(*args)
+    replies[gui] = 0,b'gui/600 = {'
+    info.write_bytes(plistlib.dumps(dict(app,CFBundleIdentifier='private')))
+    refuse(*args)
+    info.write_bytes(plistlib.dumps(app))
+    refuse('open','https://private')
+    assert not calls
+    result = run(args)
+    assert result['status']=='requested' and result['lock']=='locked'
+    assert 'private' not in json.dumps(result)
+    assert calls==[('/usr/bin/open','-a',str(home),'x-apple.systempreferences:com.apple.Sharing-Settings.extension')]
+
+
 def tools():
     import hashlib, tarfile
     cache = home/'.dockhand/cache'

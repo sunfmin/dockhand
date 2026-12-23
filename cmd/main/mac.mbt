@@ -24,6 +24,12 @@ fn mac_help() -> @help.CommandHelp {
       #|
       #|Permissions cover Screen Sharing only. Optional peekaboo bridge status --json and peekaboo permissions status --json report separate evidence. Source local means the local tool was selected. Missing permissions are unknown. Check the intended Bridge separately.
       #|
+      #|## System Settings from SSH
+      #|
+      #|On the verified target as yourself run dockhand mac settings open sharing. Put mac first without --server or --db. Requires your own home, /usr/bin/python3 and a unique completed console login with gui/UID. This is separate from here.desktop. Example {"mac":"settings","page":"sharing","status":"requested","lock":"locked","next":"…"}. Requested means open accepted the request. Verify the visible page yourself. Even a locked session can receive the request without Peekaboo. No login, unlock or permission change is performed. On unavailable or unsupported follow fix and retry dockhand mac desktop status.
+      #|
+      #|On a trusted Mac client open Screen Sharing, choose New Connection, check the host against your SSH destination and use Standard sharing. Sign in as the same registered user, verify the desktop and unlock it yourself. Stop on another user or an unexpected prompt. If unavailable, arrange local login and ask the administrator to check allowed users. Keep passwords and Touch ID in the native UI.
+      #|
       #|## Read one app locally
       #|
       #|On the target Mac with a trusted PATH run dockhand mac permission ScreenCapture com.apple.screensharing.agent or dockhand mac permission PostEvent com.apple.screensharing.agent. Replace the bundle ID with the app to check. Choose one of {const:APP_SERVICES}. The bundle query for SystemPolicyAllFiles cannot verify the running daemon's signature.

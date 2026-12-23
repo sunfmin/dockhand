@@ -6,6 +6,8 @@ async fn holder_lab(name : String) -> Unit {
     root + "/client",
     if name == "desktop" {
       desktop_script()
+    } else if name == "settings" {
+      settings_script()
     } else {
       holder_script(name)
     },
@@ -41,4 +43,9 @@ async test "return SSH verifies the peer, retries loss and drains connections be
 ///|
 async test "SSH desktop separates login and foreground from a locked on-demand display" {
   holder_lab("desktop")
+}
+
+///|
+async test "only a completed console login can receive a locked Settings handoff" {
+  holder_lab("settings")
 }

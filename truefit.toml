@@ -765,3 +765,9 @@ name = "desktop-holder"
 says = "The lock bit requires a unique on-console record for this UID with login complete."
 source = "docs/adr/0027-desktop-evidence.md:7"
 check = ["test SSH desktop separates login and foreground from a locked on-demand display", "test local desktop and permission commands give full help and reject server or store arguments"]
+
+[[promise]]
+name = "settings-handoff"
+says = "A locked holder can queue navigation without a bridge."
+source = "docs/adr/0028-settings.md:7"
+check = ["test only a completed console login can receive a locked Settings handoff", "test settings uses only the holder login and a fixed page on this Mac"]
