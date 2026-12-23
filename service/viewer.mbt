@@ -129,14 +129,19 @@ let viewer_action : String =
   #|        for conn in pending:
   #|            conn.close()
   #|
+  #|def rex_pid():
+  #|    global fix
+  #|    fix = 'Verify your trusted rex on PATH and the local account server with rex server status --json.'
+  #|    info = json.loads(rex('server','status','--json',viewer=True))
+  #|    require(info['you']['transport']=='unix' and info['you']['uid']==uid and info['pid']>1)
+  #|    return info['pid']
+  #|
   #|def view(host,port,client,block):
   #|    global fix
   #|    for sig in (signal.SIGTERM,signal.SIGHUP):
   #|        signal.signal(sig,signal.default_int_handler)
   #|    files = viewer_files()
-  #|    fix = 'Verify your trusted rex on PATH and the local account server with rex server status --json.'
-  #|    info = json.loads(rex('server','status','--json',viewer=True))
-  #|    require(info['you']['transport']=='unix' and info['you']['uid']==uid and info['pid']>1)
+  #|    pid = rex_pid()
   #|    with socket.socket() as server:
   #|        server.bind((loopback,0))
   #|        server.listen(16)
@@ -146,7 +151,7 @@ let viewer_action : String =
   #|        signal.alarm(90)
   #|        try:
   #|            stage('requested')
-  #|            conn,ws = browser(server,info['pid'],files,invite,client,block)
+  #|            conn,ws = browser(server,pid,files,invite,client,block)
   #|            with conn:
   #|                return screen_peer(host,port,conn,ws)
   #|        finally:

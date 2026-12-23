@@ -66,3 +66,8 @@ async test "only a unique exact path record answers for an owned executable" {
 async test "Rex opens one viewer for the named live client in the verified block" {
   holder_lab("here", lab="tests/viewer-lab")
 }
+
+///|
+async test "only the registered SSH stream and matching static account get one native login" {
+  holder_lab("here", lab="tests/login-lab")
+}

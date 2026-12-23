@@ -54,6 +54,10 @@ let here_action : String =
   #|    if args==['status']:
   #|        return status()
   #|    holder()
+  #|    if args in (['screen-id'],['screen-stream']):
+  #|        return own_screen(args[0])
+  #|    if args[:1]==['screen-route']:
+  #|        return ssh_route(*args[1:])
   #|    if args[:1]==['screen']:
   #|        return screen(args[1:])
   #|    fix = 'Use dockhand here open FILE_OR_URL --client FULL_ID or give the full text in your reply.'
@@ -77,6 +81,13 @@ let here_action : String =
   #|           {k:v for k,v in os.environ.items() if k!='REX_CLIENT'})
   #|    return subprocess.check_output(['rex','--autostart=false',*argv],env=env,
   #|           timeout=30,stdin=subprocess.DEVNULL,stderr=subprocess.DEVNULL,text=True)
+  #|
+  #|def destination(args):
+  #|    action,client,scope,block = args
+  #|    require(action=='--client' and scope=='--block')
+  #|    for prefix,value in [('client:',client),('block:',block)]:
+  #|        require(re.fullmatch(prefix+r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}',value))
+  #|    return client,block
   #|
   #|def rex_live(client,block):
   #|    global fix
