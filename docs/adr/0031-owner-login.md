@@ -6,7 +6,7 @@ One holder invocation authorizes one attempt on the registered route. Pin the fu
 
 List before get and deny network access to both local reads. optokens 0.1.158 can sync a miss and push unrelated pending changes. Reject a conflicting staged change and check a local miss against a separate empty Copy. Stage just the named Secret. Forward the native form for at most 600 seconds through the selected holder or live Rex app under ADR 0030. Keep the link upstream. Never log the link or fields.
 
-Use the pinned [noVNC client](https://novnc.com/noVNC/docs/API.html) with Node 22+ and Apache-2.0 [Playwright Core 1.65.1](https://playwright.dev/docs/api/class-websocketroute). The latter connects an isolated Chromium page directly to inherited pipes. The existing viewer needs a human and a live browser. Accept only the Apple credential request once. Limit each field to 63 encoded bytes to prevent client truncation. Never type into a lock screen.
+Use the pinned [noVNC client](https://novnc.com/noVNC/docs/API.html) with Node 22+ and Apache-2.0 [Playwright Core 1.65.1](https://playwright.dev/docs/api/class-websocketroute). The latter connects an isolated Chromium page directly to inherited pipes. Accept only the Apple credential request once. Each fragment can trigger the same request while the console check runs. Coalesce identical notifications only until submission on that stream. Stop on a changed or later challenge. Limit each field to 63 encoded bytes to prevent client truncation. Never type into a lock screen.
 
 ## Evidence
 
@@ -16,6 +16,6 @@ The controller saw false over SSH and twice saw true with protocol 2 and exit 0 
 
 ## Replay
 
-Run `. scripts/moon-path && moon test --target native service/holder_wbtest.mbt cmd/main/holder_wbtest.mbt`. With the optional viewer installed run `tests/login-browser "$HOME/.dockhand/viewer"`. Chromium 1255 requested credentials for ARD and stopped for legacy password authentication.
+Run `. scripts/moon-path && moon test --target native service/holder_wbtest.mbt cmd/main/holder_wbtest.mbt`. With the optional viewer installed run `tests/login-browser "$HOME/.dockhand/viewer"`. Chromium 1255 replays fragmented ARD through cancellation, connection and rejection. Legacy password authentication stops before submission.
 
 Reserve the live replay for the controller. Repeat `dockhand here screen "$FQDN" --tailhopper "$CONFIG" --login-once --hold 660` and `~/.local/bin/dockhand mac settings diagnose "$EXE" "$SHA256"`. Recheck the application records per ADR 0029 and the lock separately with `~/.local/bin/dockhand here screen-id`. No device trial gates a release under ADR 0023.

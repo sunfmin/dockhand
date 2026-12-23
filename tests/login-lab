@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """One registered synthetic Mac. No access to a real vault, SSH or desktop."""
-import io, json, os, socket, subprocess, sys
+import io, json, os, shutil, socket, subprocess, sys
 from contextlib import contextmanager, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 work = Path(sys.argv[1]).resolve()
+node = shutil.which('node')
 os.environ.clear()
 os.environ.update(HOME=str(work),PATH='/nonexistent')
 c = dict(__name__='lab')
 exec((work/'client').read_text(),c)
+if node:
+    subprocess.run([node,'tests/login-events.cjs'],input=c['client_program'],text=True,check=True,timeout=5)
 host = 'mini.family.ts.net'
 route = ['--socks-port','1080']
 registered = dict(pin='1'*64,uid=601,service='screen',account='mini',route=route,key='ssh-ed25519 '+'A'*68)
@@ -43,6 +46,8 @@ def child(args,*pos,**kw):
                         writer.write(b'stopped\n')
                     return
                 assert calls.count('check')==2 and json.loads(data)==dict(username='alice',password='private-value')
+                if mode=='broken':
+                    raise BrokenPipeError('raw-channel')
                 calls.append('sent')
                 writer.write(b'stopped\n' if mode=='failure' else b'connected\n')
             yield SimpleNamespace(stdout=events,stdin=SimpleNamespace(write=send),
@@ -107,7 +112,7 @@ def attempt(kind,accepted=False,via=route,options=delivery,seconds='90'):
     with patch.dict(c,child=child,enroll=enroll), patch('subprocess.check_output',output), redirect_stdout(out):
         try:
             result = c['command'](['screen',host,*via,'--login-once','--hold',seconds,*options])
-        except (ValueError,subprocess.SubprocessError):
+        except (ValueError,subprocess.SubprocessError,BrokenPipeError):
             assert not accepted
         else:
             assert accepted and result['stage']=='closed'
@@ -115,11 +120,13 @@ def attempt(kind,accepted=False,via=route,options=delivery,seconds='90'):
     assert all(s not in out.getvalue()+hint for s in ('private-value','alice','http://',registered['pin'],'raw-channel'))
     assert calls.count('sent')<=1 and calls.count('get')<=1
     if accepted:
-        assert calls[-1]=='check' and '--resume ' in result['next'] and result['reason']=='handoff'
+        assert calls[-1]=='check' and '--resume '+reference in result['next'] and result['reason']=='handoff'
+        assert result['last_connected']==result['lock']=='locked'
         assert [json.loads(line) for line in out.getvalue().splitlines()]==[
             dict(stage='connected'),dict(stage='desktop',lock='locked'),dict(stage='disconnected',lock='locked')]
     return hint
 
+reference = c['digest'](host+'/'+row['pin']+'/'+row['session'])
 attempt('timeout',seconds='901')
 assert not calls
 attempt('route',via=['--direct'])
@@ -134,7 +141,7 @@ for mode in ('pending','ambiguous'):
 for mode in ('disappeared','name','host','long','switched','challenge','focus'):
     attempt(mode)
     assert 'sent' not in calls
-for mode in ('stopping','exited'):
+for mode in ('stopping','exited','broken'):
     hint = attempt(mode)
     assert 'Viewer stopped' in hint and 'SSH' not in hint and 'screen-id' not in hint
     assert calls.count('check')==3 and 'sent' not in calls
@@ -147,7 +154,6 @@ for mode in ('present','missing','stale'):
     assert calls.count('put')==int(mode=='missing') and 'sent' in calls and 'closed' in calls
     assert calls.count('status')==int(mode!='present')+int(mode=='missing')
 
-reference = c['digest'](host+'/'+row['pin']+'/'+row['session'])
 with redirect_stdout(io.StringIO()),patch('subprocess.check_output',output), patch.dict(c,view=lambda *a,**kw:dict(stage='manual')):
     calls.clear()
     for ref in ('c'*64,reference):
@@ -175,6 +181,8 @@ def timeline(states,lost=False):
 
 answer,events = timeline(['unlocked']*3)
 assert answer==dict(stage='closed',reason='expired',lock='unlocked') and len(events)==1
+answer,events = timeline([c['lock_state']({})]*3)
+assert answer==dict(stage='closed',reason='expired',lock='unknown') and reference in events[0]['next']
 answer,events = timeline(['unlocked','locked'])
 assert [e['lock'] for e in events]==['unlocked','relocked'] and answer['reason']=='handoff'
 answer,events = timeline([c['lock_state']({})],True)

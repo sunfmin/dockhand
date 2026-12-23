@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Optional offline replay against the upstream noVNC distribution and Chromium."""
-import hashlib, json, os, select, signal, subprocess, sys, zipfile
+import hashlib, json, os, select, signal, struct, subprocess, sys, zipfile
 from pathlib import Path
 
 viewer = Path(sys.argv[1])
@@ -9,9 +9,10 @@ assert hashlib.sha256(dist.read_bytes()).hexdigest()=='d55e9cce9a611294df33c7200
 source = '\n'.join(line[4:] for line in Path('service/screen_client.mbt').read_text().splitlines() if line.startswith('  #|'))
 ctx={}
 exec(source,ctx)
+subprocess.run(['node','tests/login-events.cjs'],input=ctx['client_program'],text=True,check=True,timeout=5)
 with zipfile.ZipFile(dist) as archive:
     files={k.removeprefix('noVNC-1.7.0'):archive.read(k).decode() for k in archive.namelist() if k.startswith(('noVNC-1.7.0/core/','noVNC-1.7.0/vendor/')) and k.endswith('.js')}
-def smoke(scheme):
+def smoke(scheme,outcome='cancel'):
     r,w=os.pipe()
     a,b=os.pipe()
     program=ctx['client_program']
@@ -20,8 +21,16 @@ def smoke(scheme):
         os.close(r)
         os.close(b)
         def read(fd,length):
-            assert select.select([fd],[],[],10)[0]
-            return os.read(fd,length)
+            data = b''
+            while len(data)<length:
+                assert select.select([fd],[],[],10)[0]
+                chunk = os.read(fd,length-len(data))
+                assert chunk
+                data += chunk
+            return data
+        def event(name):
+            line = name.encode()+b'\n'
+            assert read(proc.stdout.fileno(),len(line))==line
         try:
             proc.stdin.write(json.dumps(files).encode()+b'\n')
             proc.stdin.flush()
@@ -29,13 +38,31 @@ def smoke(scheme):
             assert read(a,12)==b'RFB 003.008\n'
             os.write(w,bytes([1,scheme])+(bytes(16) if scheme==2 else b""))
             assert read(a,1)==bytes([scheme])
-            line=read(proc.stdout.fileno(),128)
-            assert line==(b'credentials\n' if scheme==30 else b'stopped\n'),line
             if scheme==30:
-                os.write(w,bytes(2))
+                event('credentials')
+                os.write(w,bytes(2) if outcome=='cancel' else b'\x00\x02')
                 assert not select.select([proc.stdout,a],[],[],1)[0], 'viewer stopped or answered while credentials pending'
-            print('noVNC',scheme,'ok')
-            if scheme==2: proc.wait(timeout=4)
+                if outcome=='cancel':
+                    proc.stdin.close()
+                else:
+                    # Synthetic ARD challenge. Count the reply without logging it.
+                    os.write(w,b'\x00\x80'+bytes(range(128))+bytes(range(128)))
+                    proc.stdin.write(b'{"username":"test","password":"mock"}\n')
+                    proc.stdin.flush()
+                    read(a,128+128)
+                    if outcome=='reject':
+                        os.write(w,struct.pack('>II',1,6)+b'denied')
+                    else:
+                        os.write(w,bytes(4))
+                        assert read(a,1)==b'\x01'  # shared ClientInit
+                        os.write(w,struct.pack('>HH4B3H3B3xI',64,64,32,24,0,1,255,255,255,16,8,0,0))
+                        event('connected')
+                        proc.stdin.close()
+            event('stopped')
+            assert proc.wait(timeout=4)==0 and not proc.stdout.read()
+            if outcome!='connect':
+                assert not os.read(a,1)
+            print('noVNC',scheme,outcome,'ok')
         finally:
             os.close(a)
             os.close(w)
@@ -44,4 +71,6 @@ def smoke(scheme):
             except subprocess.TimeoutExpired: proc.kill()
 signal.alarm(50)
 smoke(30)
-smoke(2)
+smoke(30,'connect')
+smoke(30,'reject')
+smoke(2,'reject')
