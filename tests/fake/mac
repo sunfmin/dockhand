@@ -53,10 +53,22 @@ case "$tool $*" in
   'codesign -dr - /usr/local/bin/tailscaled') echo "# designated => $(cat signature)" ;;
   'csreq -r- -b /dev/stdout')
     if [[ $(cat) == 'identifier "test" and anchor apple' ]]; then printf '\372\336\014\000\001'; else printf '\372\336\014\000\002'; fi ;;
-  'sqlite3 -readonly -init /dev/null /Library/Application Support/com.apple.TCC/TCC.db SELECT count(*) FROM access WHERE auth_value=2 AND '*)
+  'tccutil --info')
+    if [[ -f modern ]]; then
+      echo '  list -s SERVICE -b BUNDLE_ID       Show granted or denied for BUNDLE_ID and SERVICE' >&2
+    else
+      echo 'tccutil: Usage: tccutil reset SERVICE [BUNDLE_ID]' >&2
+    fi
+    exit 64 ;;
+  'tccutil list -s '*' -b '*)
+    [[ $# == 5 && -f modern ]] || exit 64
+    read -r code answer < "$3"
+    echo "$answer"; exit "$code" ;;
+  'sqlite3 -readonly -init /dev/null /Library/'*) echo '│ 1 │' ;;
+  'sqlite3 -readonly -batch -noheader -list -init /dev/null /Library/Application Support/com.apple.TCC/TCC.db SELECT count(*) FROM access WHERE auth_value=2 AND '*)
     [[ ! -f denied ]] || exit 1
-    case "$5" in
-      *SystemPolicyAllFiles*"/usr/local/bin/tailscaled"*"X'fade0c00"*) grep -q "$(cat grant)" <<<"$5" && echo 1 ;;
+    case "$8" in
+      *SystemPolicyAllFiles*"/usr/local/bin/tailscaled"*"X'fade0c00"*) grep -q "$(cat grant)" <<<"$8" && echo 1 ;;
       *ScreenCapture*com.apple.screensharing.agent*) [[ -f recording ]] && echo 1 ;;
       *PostEvent*com.apple.screensharing.agent*) [[ -f control ]] && echo 1 ;;
       *) exit 64 ;;

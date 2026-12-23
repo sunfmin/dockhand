@@ -4,13 +4,31 @@ fn mac_help() -> @help.CommandHelp {
     "mac",
     group="Run by the operator",
     text=(
-      #|Prepare a Mac desktop for Hexnode or check and repair the local or serving Mac as owner. Each command returns one report. No SSH client, interactive prompt or stored login.
+      #|Check your desktop or an app on this Mac. As owner, prepare a Mac for Hexnode or check and repair the local or serving Mac. Each command returns one report. No SSH client, interactive prompt or stored login.
       #|
       #|## Before Dockhand
       #|
       #|On a machine with Dockhand run dockhand mac bootstrap desk | jq -er .script > setup.sh. The answer {"mac":"bootstrap","script":"…"} contains a standalone Bash script. Review it and use Hexnode Execute Custom Script with /bin/bash on that Mac. Use a trusted system PATH. Preview with --dry-run (default). Run with --apply as root after approval. Run one setup at a time. Each step reports status, fix when pending and repair when selected for a write. Repeat after each pending step.
       #|
       #|Deploy the approved open source tailscale CLI and tailscaled with its system LaunchDaemon through Hexnode. On a fresh Mac an administrator can run tailscaled install-system-daemon from a verified staging directory. Keep the desktop app off this host. Avoid reinstalling over a live daemon. No automatic download or daemon replacement. Keep console access, check network and SSH ACLs and drain existing sessions before changing Tailscale SSH. Enabling it takes over tailnet port 22. Complete login at the console. Never pass keys in the script. Install Dockhand, then continue as the intended agent user.
+      #|
+      #|## Desktop over SSH
+      #|
+      #|Run dockhand mac desktop status on the target Mac as the account holder with /usr/bin/python3 3.9+ and trusted tools on PATH. Put mac first without --server or --db for both desktop and permission. These local reads use no store, sudo or HTTP. They never capture the screen, open an app or send input.
+      #|
+      #|Example {"mac":"desktop","status":"observed","gui":"present","console":"self","lock":"unknown","here":{"desktop":false,"ssh":true,"rex":false},"sharing":"not_running","rfb":"RFB 003.889","mdm":"enrolled","permissions":{"recording":"granted","control":"not_granted"},"peekaboo":{"source":"local","recording":"granted","accessibility":"unknown"},"next":["…"],"resume":"dockhand mac desktop status"}. Unsupported platform or unavailable holder gives status unsupported or unavailable with fix. Read status even on exit 0.
+      #|
+      #|GUI is your launchd login domain (present, absent, unknown). Console is self, other, empty or unknown. Lock is locked, unlocked or unknown for your own console. Only here.desktop concerns local foreground delivery. See dockhand here --help. At the login window sign in as yourself. FileVault preboot may require someone authorized at the Mac to unlock the disk before SSH works.
+      #|
+      #|Sharing is running, not_running, loaded, absent or unknown before the loopback check. Launchd may start on demand. RFB reads the banner on 127.0.0.1 port 5900 for up to one second, sending nothing. A timeout, refused, invalid or unavailable result needs a local recheck. Even a banner leaves remote reachability, login, viewing and control unverified. Check MDM enrollment and Sharing access with the administrator, follow next and run resume.
+      #|
+      #|Permissions cover Screen Sharing only. Optional peekaboo bridge status --json and peekaboo permissions status --json report separate evidence. Source local means the local tool was selected. Missing permissions are unknown. Check the intended Bridge separately.
+      #|
+      #|## Read one app locally
+      #|
+      #|On the target Mac with a trusted PATH run dockhand mac permission ScreenCapture com.apple.screensharing.agent or dockhand mac permission PostEvent com.apple.screensharing.agent. Replace the bundle ID with the app to check. Choose one of {const:APP_SERVICES}. The bundle query for SystemPolicyAllFiles cannot verify the running daemon's signature.
+      #|
+      #|Example {"mac":"permission","bundle":"org.example.App","service":"Accessibility","source":"tccutil","status":"not_granted","resume":"dockhand mac permission Accessibility org.example.App"}. Status is granted, not_granted (including no record), limited or unavailable with a reason. Source sqlite covers only Screen Sharing on older systems. Unknown source means the interface could not be identified. Check Privacy & Security and run resume to read again. This never requests or resets permissions.
       #|
       #|## Installed Mac
       #|

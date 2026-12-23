@@ -534,8 +534,14 @@ name = "mac"
 run = ["tests/tool-contract", "tests/fake/mac"]
 real = ["tests/tool-contract", "/usr/bin/plutil"]
 version = ["sw_vers", "-productVersion"]
-needs = "macOS plutil with raw JSON extraction"
-faults = ["missing-key"]
+needs = "macOS plutil with raw JSON extraction and tccutil with scoped list"
+faults = ["missing-key", "unregistered-bundle"]
+
+[[standin.case]]
+name = "regression-unregistered-bundle"
+args = ["unregistered-bundle"]
+fault = "unregistered-bundle"
+ready = ["sh", "-c", '/usr/bin/tccutil --info 2>&1 | grep -q "list -s SERVICE -b BUNDLE_ID"']
 
 [[standin.case]]
 name = "backend-state"
@@ -749,15 +755,27 @@ source = "docs/adr/0025-personal-proxy.md:13"
 check = ["contract dev-curl", "test personal proxy checks both credentials, scopes children and recovers exclusive handoff"]
 
 [[promise]]
+name = "mac-scoped-permission"
+says = "Accept a grant from tccutil when exit 0 agrees with granted."
+source = "docs/adr/0010-mac-acceptance.md:19"
+check = ["contract mac", "test a Mac permission query binds the service and bundle to the exit and output", "test Mac checks prefer scoped tccutil answers to stale database grants", "test report keeps screen booleans and timed gaps without personal desktop fields"]
+
+[[promise]]
+name = "desktop-holder"
+says = "The lock bit requires a unique on-console record for this UID with login complete."
+source = "docs/adr/0027-desktop-evidence.md:7"
+check = ["test SSH desktop separates login and foreground from a locked on-demand display", "test local desktop and permission commands give full help and reject server or store arguments"]
+
+[[promise]]
 name = "screen-route"
 says = "Use only the selected route."
-source = "docs/adr/0027-screen-sharing.md:7"
+source = "docs/adr/0028-screen-sharing.md:7"
 check = ["test screen sharing checks the chosen RFB path and closes the one local connection"]
 
 [[promise]]
 name = "screen-foreground"
 says = "Launch the system app only from the holder's verified foreground terminal under ADR 0022."
-source = "docs/adr/0027-screen-sharing.md:9"
+source = "docs/adr/0028-screen-sharing.md:9"
 check = [
   "test display follows the verified console or the explicit live Rex app",
   "test screen sharing checks the chosen RFB path and closes the one local connection",
@@ -767,5 +785,5 @@ check = [
 [[promise]]
 name = "screen-manual"
 says = "For manual use on the same Mac, --url-only skips launch."
-source = "docs/adr/0027-screen-sharing.md:9"
+source = "docs/adr/0028-screen-sharing.md:9"
 check = ["test screen sharing checks the chosen RFB path and closes the one local connection"]

@@ -27,6 +27,9 @@ async fn daemon_signature() -> (String, String)? {
 async fn tcc_count(condition : String) -> Result[String, String] {
   inspect_local("sqlite3", [
     "-readonly",
+    "-batch",
+    "-noheader",
+    "-list",
     "-init",
     "/dev/null",
     "/Library/Application Support/com.apple.TCC/TCC.db",

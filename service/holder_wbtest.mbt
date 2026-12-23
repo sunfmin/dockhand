@@ -2,7 +2,14 @@
 async fn holder_lab(name : String, lab~ : String = "tests/holder-lab") -> Unit {
   let root = @tempdir.make("holder-")
   defer @fs.remove(root, recursive=true)
-  @fs.write_text(root + "/client", holder_script(name))
+  @fs.write_text(
+    root + "/client",
+    if name == "desktop" {
+      desktop_script()
+    } else {
+      holder_script(name)
+    },
+  )
   test_path_lock.acquire()
   defer test_path_lock.release()
   let result = @process.run(
@@ -29,6 +36,11 @@ async test "personal installs respect the home, pin, cache, budget and bottle bo
 ///|
 async test "return SSH verifies the peer, retries loss and drains connections before revocation" {
   holder_lab("back")
+}
+
+///|
+async test "SSH desktop separates login and foreground from a locked on-demand display" {
+  holder_lab("desktop")
 }
 
 ///|

@@ -1,6 +1,6 @@
 {
   "mark": "not",
   "sentence": "With --url-only a same-UID reader got 12 bytes, disconnected and verified exit 0 and a closed port.",
-  "source": "docs/adr/0027-screen-sharing.md:15",
+  "source": "docs/adr/0028-screen-sharing.md:15",
   "why": "These are observations from the controller trials. The flag name --url-only occurs in the measured commands. The screen-manual and screen-route promises cover the behavior separately."
 }

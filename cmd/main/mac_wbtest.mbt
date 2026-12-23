@@ -5,7 +5,8 @@ async fn mac_fixture(root : String) -> Map[String, String] {
   for
     tool in [
       "uname", "id", "scutil", "defaults", "pmset", "launchctl", "plutil", "tailscale",
-      "socketfilterfw", "profiles", "codesign", "csreq", "sqlite3", "ssh", "stat",
+      "socketfilterfw", "profiles", "codesign", "csreq", "sqlite3", "tccutil", "ssh",
+      "stat",
     ] {
     let path = root + "/" + tool
     @fs.write_text(path, fake)
