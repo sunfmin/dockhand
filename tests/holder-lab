@@ -342,6 +342,48 @@ def lab_controls(records,mine):
         assert run(change)['status']=='unverified'
 
 
+def permissions():
+    import sqlite3
+    from contextlib import closing
+    sender = home/"sender's app"
+    display = home/'display'
+    link = home/'link'
+    link.symlink_to(sender)
+    for item in (sender,display):
+        item.write_text('#!/bin/sh\ntouch "$HOME/ran"')
+        item.chmod(0o700)
+    db = home/'permissions'
+    c['database'] = db.as_uri()+'?mode=ro'
+    def check(item=sender):
+        return run(['ScreenCapture',str(item)])
+    assert check()=='unreadable' and not db.exists()
+    assert run(['RemoteDesktop',str(sender)])=='unsupported'
+    service = 'kTCCServiceScreenCapture'
+    with closing(sqlite3.connect(db,isolation_level=None)) as conn:
+        conn.execute('create table access(service,client_type,client,auth_value)')
+        def add(key,kind,item,value):
+            conn.execute('insert into access values(?,?,?,?)',(key,kind,str(item),value))
+        add(service,0,sender,2)
+        add(service,1,display,2)
+        add('kTCCServiceAccessibility',1,sender,2)
+        assert check()=='no_record' and check(display)=='granted'
+        add(service,1,sender,0)
+        assert check()=='not_granted'
+        for value,expected in [(3,'limited'),(1,'invalid'),(2,'granted')]:
+            conn.execute('update access set auth_value=? where client=? and client_type=1',(value,str(sender)))
+            assert check()==expected
+        add(service,1,sender,2)
+        assert check()=='ambiguous'
+    refuse('ScreenCapture',str(link))
+    refuse('ScreenCapture',str(home))
+    with patch.dict(c,uid=c['uid']+1):
+        refuse('ScreenCapture',str(display))
+    for mode in (0o777,0o600):
+        sender.chmod(mode)
+        refuse('ScreenCapture',str(sender))
+    assert not (home/'ran').exists()
+
+
 def tools():
     import hashlib, tarfile
     cache = home/'.dockhand/cache'

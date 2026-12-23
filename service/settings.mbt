@@ -1,6 +1,9 @@
 ///|
 /// Holder-only. Never deserialize a Settings action from an operator request.
 pub async fn mac_settings(args : Array[String]) -> @core.Answer {
+  if args is ["handoff", service, target] {
+    return app_permission(service, target, handoff=true)
+  }
   let valid = match args {
     ["open", page] => settings_pages.contains(page)
     ["view", "dock"] => true

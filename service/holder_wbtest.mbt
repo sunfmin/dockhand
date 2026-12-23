@@ -6,6 +6,8 @@ async fn holder_lab(name : String) -> Unit {
     root + "/client",
     if name == "desktop" {
       desktop_script()
+    } else if name == "permissions" {
+      holder_boundary + "\n" + path_reader
     } else if name == "settings" {
       settings_script()
     } else {
@@ -48,4 +50,9 @@ async test "SSH desktop separates login and foreground from a locked on-demand d
 ///|
 async test "only a completed console login can receive a locked Settings handoff" {
   holder_lab("settings")
+}
+
+///|
+async test "only a unique exact path record answers for an owned executable" {
+  holder_lab("permissions")
 }

@@ -60,3 +60,98 @@ async test "Settings restricts navigation and changes to a reviewed Dock control
     }
   })
 }
+
+///|
+async test "privacy handoff rereads one bundle without inferring consent from a visit or cancellation" {
+  let root = @tempdir.make("dockhand-handoff-")
+  defer @fs.remove(root, recursive=true)
+  let env = mac_fixture(root)
+  let exe = binary()
+  @fs.write_text(root + "/modern", "")
+  let app = "org.example.Agent"
+  let args = ["mac", "settings", "handoff", "ScreenCapture", app]
+  let recheck = ["mac", "permission", "ScreenCapture", app]
+  @fs.write_text(root + "/ScreenCapture", "1 denied\n")
+  let pending = invoke(exe, env, args)
+  assert_eq(field(pending, "status"), "not_granted")
+  assert_eq(
+    field(pending, "open"),
+    "dockhand mac settings open screen-recording",
+  )
+  assert_eq(field(pending, "resume"), "dockhand " + recheck.join(" "))
+  assert_true(pending.stringify().contains("Screen Sharing"))
+  // No response, or closing the sheet, leaves the same observation.
+  assert_eq(invoke(exe, env, args), pending)
+  assert_eq(field(invoke(exe, env, recheck), "status"), "not_granted")
+  for
+    (reply, expected) in [
+      ("2 limited", "limited"),
+      ("1 private", "unavailable"),
+      ("0 granted", "granted"),
+    ] {
+    @fs.write_text(root + "/ScreenCapture", reply + "\n")
+    let data = invoke(exe, env, args)
+    assert_eq(field(data, "status"), expected)
+    assert_eq(field(invoke(exe, env, recheck), "status"), expected)
+    assert_false(data.stringify().contains("private"))
+    if expected == "granted" {
+      assert_false(data.stringify().contains("settings open"))
+    }
+  }
+  let calls = @fs.read_text(root + "/calls")
+  assert_true(
+    calls.contains("tccutil list -s ScreenCapture -b org.example.Agent"),
+  )
+  assert_false(
+    calls.contains("reset") ||
+    calls.contains("sqlite") ||
+    calls.contains("open "),
+  )
+  for
+    bad in [
+      [..args, "--server", "invalid"],
+      ["mac", "settings", "handoff", "Unknown", app],
+      ["mac", "settings", "approve", "ScreenCapture", app],
+    ] {
+    invoke(exe, env, bad, code=2) |> ignore
+  }
+  assert_eq(@fs.read_text(root + "/calls"), calls)
+}
+
+///|
+async test "path targets and Remote Desktop never borrow a bundle answer" {
+  let root = @tempdir.make("dockhand-path-")
+  defer @fs.remove(root, recursive=true)
+  let env = mac_fixture(root)
+  let exe = binary()
+  @fs.write_text(root + "/modern", "")
+  let path = root + "/my sender"
+  @fs.write_text(path, "#!/bin/sh\ntouch \"$HOME/ran\"\n", permission=0o700)
+  for prefix in [["mac", "settings", "handoff"], ["mac", "permission"]] {
+    let data = invoke(exe, env, [..prefix, "ScreenCapture", path])
+    assert_eq(field(data, "status"), "unavailable")
+    assert_eq(field(data, "path"), path)
+    assert_eq(
+      field(data, "resume"),
+      "dockhand mac permission ScreenCapture '" + path + "'",
+    )
+    let remote = invoke(
+      exe,
+      env,
+      [..prefix, "RemoteDesktop", "org.example.Agent"],
+    )
+    assert_eq(field(remote, "status"), "unavailable")
+    assert_eq(field(remote, "reason"), "unsupported")
+    if prefix.length() == 3 {
+      assert_eq(
+        field(remote, "open"),
+        "dockhand mac settings open remote-desktop",
+      )
+    }
+    for bad in ["../sender", "/tmp/bad\nname", "--server"] {
+      invoke(exe, env, [..prefix, "ScreenCapture", bad], code=2) |> ignore
+    }
+  }
+  assert_false(@fs.exists(root + "/ran"))
+  assert_false(@fs.read_text(root + "/calls").contains("tccutil"))
+}

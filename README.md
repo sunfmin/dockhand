@@ -39,7 +39,7 @@ Use a launchd GUI session or systemd user manager. For unattended Linux start it
 
 ## Mac setup
 
-See `dockhand mac --help` for Hexnode bootstrap and permission checks. Use an approved open source Tailscale daemon and keep console access.
+See `dockhand mac --help` for Hexnode bootstrap and permission checks. For System Settings over SSH see `dockhand mac settings --help`. Use system Python 3.9+ and existing Accessibility access for the Dock switch. Use an approved open source Tailscale daemon and keep console access.
 
 ## Rex
 

@@ -46,6 +46,18 @@ fn mac_help() -> @help.CommandHelp {
       #|
       #|Example {"mac":"permission","bundle":"org.example.App","service":"Accessibility","source":"tccutil","status":"not_granted","resume":"dockhand mac permission Accessibility org.example.App"}. Status is granted, not_granted (including no record), limited or unavailable with a reason. Source sqlite covers only Screen Sharing on older systems. Unknown source means the interface could not be identified. Check Privacy & Security and run resume to read again. This never requests or resets permissions.
       #|
+      #|## Hand off consent and recheck
+      #|
+      #|Start with dockhand mac settings handoff ScreenCapture org.example.App on the target. Handoff reads the same evidence as permission. It never opens a page or approves anything. Use ScreenCapture, Accessibility, AppleEvents, SystemPolicyAllFiles, RemoteDesktop or PostEvent for com.apple.screensharing.agent. RemoteDesktop has its own page and no direct query here. Its list can be empty with no Add button.
+      #|
+      #|For an unbundled executable run dockhand mac settings handoff ScreenCapture '/Users/me/work/my sender'. Use the verified absolute path of each executable separately, even for temporary builds. The file must belong to you, be executable, have no links in the path and deny group and other writes. Check again after replacement. Dockhand never runs the target. Use only nonsecret paths in arguments and reports.
+      #|
+      #|Example {"mac":"settings","service":"ScreenCapture","path":"/Users/me/work/sender","source":"path","status":"unavailable","reason":"unreadable","effective":"unknown","open":"dockhand mac settings open screen-recording","next":["…"],"resume":"dockhand mac permission ScreenCapture '/Users/me/work/sender'"}. Source path reads only a matching system ScreenCapture record in read-only mode. An unreadable, missing or ambiguous path record stays unavailable. Other path services are unsupported for direct inquiry. Do not expand access to inspect the database.
+      #|
+      #|For a granted record, skip Settings. Otherwise review next, run open if supplied and verify the destination on Standard Screen Sharing. For an app check its bundle and the exact service. For a file use Add if offered, then Command-Shift-G and its exact path. If missing, use the app’s own request flow. Check the receiving app for app control. Decide in the native UI yourself, including any protected button, password or Touch ID. Restart the app if prompted. Run resume even if you did nothing or cancelled. Only a new observation can report a change. Limited remains partial. Unavailable requires manual verification.
+      #|
+      #|Effective access remains unknown from a record alone. Run the target’s own diagnostic again from the same path in the intended GUI login. A launch from SSH can be attributed to a different responsible process. Do not grant access to an entire terminal or substitute a bundle for an executable.
+      #|
       #|## Installed Mac
       #|
       #|Run dockhand mac check desk. Expect {"mac":"check","name":"desk","host":"net-a/self","ready":false,"steps":[{"step":"login","status":"pending","fix":"…"}],"resume":"dockhand mac check desk"}. Follow each pending fix with the responsible person, then run resume on the same Mac and account. Check uses live local evidence without opening a local store. Host is the system node ID or null. Verify remote access independently. Local readiness cannot prove ACLs or interactive control. Use dockhand ls and enroll for duties. Use service install as the agent user in a GUI session. The scheduler starts at login, the system daemon at boot.
