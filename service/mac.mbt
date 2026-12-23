@@ -257,20 +257,15 @@ async fn mac_check(name : String, observed : Array[Json]) -> @core.Answer {
     full_disk(),
     "Run dockhand mac profile on this Mac, replace the profile in Hexnode and recheck with permission to read TCC.",
   )
-  for
-    (key, service, fix) in [
-      (
-        "recording", "ScreenCapture", "Grant Screen Recording to Screen Sharing.",
-      ),
-      (
-        "control", "PostEvent", "Allow Screen Sharing to control input in Sharing.",
-      ),
-    ] {
+  for (key, grant) in screen_grants() {
+    let fix = if key == "recording" {
+      "Grant Screen Recording to Screen Sharing."
+    } else {
+      "Allow Screen Sharing to control input in Sharing."
+    }
     check(
       key,
-      tcc(
-        "service='kTCCService\{service}' AND client='com.apple.screensharing.agent' AND client_type=0",
-      ),
+      grant is Ok("granted"),
       fix + " Recheck with permission to read TCC.",
     )
   }

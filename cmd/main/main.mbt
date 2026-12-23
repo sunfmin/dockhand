@@ -631,6 +631,7 @@ fn manual() -> Manual {
     .constant("TRANSFER_BYTES", @core.TRANSFER_BYTES)
     .constant("READ_MS", @service.READ_MS)
     .constant("PROBE_MS", @service.PROBE_MS)
+    .constant("APP_SERVICES", @service.APP_SERVICES)
     .constant("SETUP_MS", @service.SETUP_MS)
     .constant("MAX_FILE", @core.MAX_FILE)
     .constant("SCHEMA", @core.migrations.length())
@@ -727,6 +728,9 @@ async fn main {
   if argv == ["--version"] {
     @output.markdown("\{@core.binary} \{version}")
     return
+  }
+  if argv is ["mac", "permission", ..] {
+    return finish(@service.mac_permission(argv[2:].to_owned()))
   }
   if argv is ["here" | "tools" | "back" | "proxy", verb, ..] &&
     !(verb is ("--help" | "-h")) {

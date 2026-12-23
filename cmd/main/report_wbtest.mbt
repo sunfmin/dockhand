@@ -32,7 +32,10 @@ async test "report keeps a timed reason for missing collectors without creating 
 ///|
 async fn vitals(root : String) -> Unit {
   let fake = @fs.read_text("tests/fake/vitals")
-  for tool in ["hostvitals", "df", "cat", "ps", "sqlite3", "sysctl", "sw_vers"] {
+  for
+    tool in [
+      "hostvitals", "df", "cat", "ps", "sqlite3", "tccutil", "sysctl", "sw_vers",
+    ] {
     @fs.write_text(root + "/" + tool, fake, permission=0o700)
   }
 }

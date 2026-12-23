@@ -12,6 +12,12 @@ fn mac_help() -> @help.CommandHelp {
       #|
       #|Deploy the approved open source tailscale CLI and tailscaled with its system LaunchDaemon through Hexnode. On a fresh Mac an administrator can run tailscaled install-system-daemon from a verified staging directory. Keep the desktop app off this host. Avoid reinstalling over a live daemon. No automatic download or daemon replacement. Keep console access, check network and SSH ACLs and drain existing sessions before changing Tailscale SSH. Enabling it takes over tailnet port 22. Complete login at the console. Never pass keys in the script. Install Dockhand, then continue as the intended agent user.
       #|
+      #|## Read one app locally
+      #|
+      #|On the target Mac with a trusted PATH run dockhand mac permission ScreenCapture com.apple.screensharing.agent or dockhand mac permission PostEvent com.apple.screensharing.agent. Replace the bundle ID with the app to check. Put mac first without --server or --db. Choose one of {const:APP_SERVICES}. The bundle query for SystemPolicyAllFiles cannot verify the running daemon's signature.
+      #|
+      #|Example {"mac":"permission","bundle":"org.example.App","service":"Accessibility","source":"tccutil","status":"not_granted","resume":"dockhand mac permission Accessibility org.example.App"}. Status is granted, not_granted (including no record), limited or unavailable with a reason. Source sqlite covers only Screen Sharing on older systems. Unknown source means the interface could not be identified. Check Privacy & Security and run resume to read again. This never requests or resets permissions.
+      #|
       #|## Installed Mac
       #|
       #|Run dockhand mac check desk. Expect {"mac":"check","name":"desk","host":"net-a/self","ready":false,"steps":[{"step":"login","status":"pending","fix":"…"}],"resume":"dockhand mac check desk"}. Follow each pending fix with the responsible person, then run resume on the same Mac and account. Check uses live local evidence without opening a local store. Host is the system node ID or null. Verify remote access independently. Local readiness cannot prove ACLs or interactive control. Use dockhand ls and enroll for duties. Use service install as the agent user in a GUI session. The scheduler starts at login, the system daemon at boot.
