@@ -789,6 +789,24 @@ source = "docs/adr/0028-screen-sharing.md:9"
 check = ["test screen sharing checks the chosen RFB path and closes the one local connection"]
 
 [[promise]]
+name = "settings-handoff"
+says = "A locked holder can request only a fixed destination without a bridge."
+source = "docs/adr/0029-settings.md:7"
+check = ["test only a completed console login can receive a locked Settings handoff", "test settings uses only the holder login and a fixed page on this Mac"]
+
+[[promise]]
+name = "settings-control"
+says = "Press only the unique exposed Dock animation switch in the focused system window."
+source = "docs/adr/0029-settings.md:13"
+check = ["test Settings restricts navigation and changes to a reviewed Dock control", "test only a completed console login can receive a locked Settings handoff"]
+
+[[promise]]
+name = "settings-permission"
+says = "A path record cannot prove effective access."
+source = "docs/adr/0029-settings.md:19"
+check = ["test only a unique exact path record answers for an owned executable", "test path targets and Remote Desktop never borrow a bundle answer", "test privacy handoff rereads one bundle without inferring consent from a visit or cancellation"]
+
+[[promise]]
 name = "screen-rex"
 says = "Require a full block and a unique connected app in its session at delivery and again before forwarding."
 source = "docs/adr/0030-rex-screen.md:3"

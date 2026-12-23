@@ -33,12 +33,13 @@ async fn permission_source() -> Result[String, String] {
 async fn permission(
   source : Result[String, String],
   service : String,
-  bundle : String,
+  target : String,
 ) -> Result[String, String] {
   match source {
     Err(reason) => Err(reason)
+    Ok("path") => path_permission(service, target)
     Ok("sqlite") => {
-      guard bundle == SCREEN_AGENT && service is ("ScreenCapture" | "PostEvent") else {
+      guard target == SCREEN_AGENT && service is ("ScreenCapture" | "PostEvent") else {
         return Err("unsupported")
       }
       match
@@ -58,7 +59,7 @@ async fn permission(
       match
         run_local(
           "tccutil",
-          ["list", "-s", service, "-b", bundle],
+          ["list", "-s", service, "-b", target],
           timeout_ms=PROBE_MS,
         ) {
         Ok((Some(code), out, err)) if err.is_empty() =>
@@ -102,37 +103,107 @@ async fn screen_grants() -> Array[(String, Result[String, String], String)] {
 ///|
 /// Kept outside Request so the HTTP server cannot inspect arbitrary apps.
 pub async fn mac_permission(args : Array[String]) -> @core.Answer {
-  guard args is [service, bundle] &&
-    APP_SERVICES.split(", ").any(name => name == service) &&
-    bundle.length() <= 255 &&
-    bundle.contains(".") &&
-    bundle
-    .split(".")
-    .all(part => {
-      part != "" &&
-      !part.has_prefix("-") &&
-      part.iter().all(c => c is ('A'..<='Z' | 'a'..<='z' | '0'..<='9' | '-'))
+  guard args is [service, target] else {
+    return @core.Answer::usage("See dockhand mac permission --help.")
+  }
+  app_permission(service, target, handoff=false)
+}
+
+///|
+fn valid_bundle(bundle : String) -> Bool {
+  bundle.length() <= 255 &&
+  bundle.contains(".") &&
+  bundle
+  .split(".")
+  .all(part => {
+    part != "" &&
+    !part.has_prefix("-") &&
+    part.iter().all(c => c is ('A'..<='Z' | 'a'..<='z' | '0'..<='9' | '-'))
+  })
+}
+
+///|
+async fn app_permission(
+  service : String,
+  target : String,
+  handoff~ : Bool,
+) -> @core.Answer {
+  let page = match service {
+    "ScreenCapture" => "screen-recording"
+    "Accessibility" => "accessibility"
+    "SystemPolicyAllFiles" => "full-disk-access"
+    "AppleEvents" => "automation"
+    "RemoteDesktop" => "remote-desktop"
+    "PostEvent" if target == SCREEN_AGENT => "sharing"
+    _ => ""
+  }
+  let path = target.has_prefix("/")
+  guard (!handoff || page != "") &&
+    (
+      service == "RemoteDesktop" ||
+      APP_SERVICES.split(", ").any(name => name == service)
+    ) &&
+    (if path {
+      target.length() <= 1024 &&
+      target.iter().all(c => c >= ' ' && c != '\u007f') &&
+      target[1:].split("/").all(part => !(part is ("" | "." | "..")))
+    } else {
+      valid_bundle(target)
     }) else {
     return @core.Answer::usage(
-      "Run dockhand mac permission ScreenCapture com.apple.screensharing.agent or see dockhand mac --help.",
+      "Choose a service and bundle ID or exact executable path. See dockhand mac --help.",
     )
   }
-  let source = match inspect_local("uname", ["-s"]) {
-    Ok(os) if os.trim() == "Darwin" => permission_source()
-    Ok(_) => Err("unsupported")
+  let source = match mac_platform() {
     Err(reason) => Err(reason)
+    Ok(_) if path => Ok("path")
+    Ok(_) if service == "RemoteDesktop" => Err("unsupported")
+    Ok(_) => permission_source()
   }
-  let result = permission(source, service, bundle)
+  let result = permission(source, service, target)
+  let arg = if path {
+    "'" + target.replace(old="'", new="'\\''") + "'"
+  } else {
+    target
+  }
   let fields : Map[String, Json] = {
-    "mac": "permission",
-    "bundle": Json::string(bundle),
+    "mac": Json::string(if handoff { "settings" } else { "permission" }),
     "service": Json::string(service),
     "source": Json::string(source.unwrap_or("unknown")),
     "status": Json::string(result.unwrap_or("unavailable")),
-    "resume": Json::string("dockhand mac permission \{service} \{bundle}"),
+    "resume": Json::string("dockhand mac permission \{service} \{arg}"),
   }
+  fields[if path { "path" } else { "bundle" }] = Json::string(target)
   if result is Err(reason) {
     fields["reason"] = Json::string(reason)
+  }
+  if handoff || path {
+    fields["effective"] = "unknown"
+    let steps : Array[Json] = if result is Ok("granted") {
+      ["Already granted in this record. No Settings change needed."]
+    } else if result is Err("unverified_path") {
+      [
+        "Verify your login, canonical path, ownership and execute permission. Retry with the exact file, without links.",
+      ]
+    } else if handoff {
+      fields["open"] = Json::string("dockhand mac settings open \{page}")
+      [
+        "See dockhand here --help on the viewing Mac. Use Standard Screen Sharing as yourself on the verified host. Unlock and check the named page and target. Opening it proves no grant.",
+        if path {
+          "Verify this exact executable and its build. Where available use Add and Go to Folder to select that file. Never substitute a bundle, SSH, Rex, shell or terminal."
+        } else {
+          "Verify the application and bundle ID. Check the intended destination for app control."
+        },
+        "If the target is missing and Add is unavailable, check for a request from the app. Handle protected controls, consent, passwords and Touch ID yourself. You may cancel or leave unchanged.",
+        "After your decision, follow any app restart prompt and run resume. An unavailable check needs manual verification.",
+      ]
+    } else {
+      []
+    }
+    steps.push(
+      "Check the same app in its intended launch context. SSH and your GUI login can have different responsible processes.",
+    )
+    fields["next"] = Json::array(steps)
   }
   report(Json::object(fields))
 }

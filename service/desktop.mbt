@@ -1,23 +1,37 @@
 ///|
+async fn mac_platform() -> Result[Unit, String] {
+  match inspect_local("uname", ["-s"]) {
+    Ok(os) if os.trim() == "Darwin" => Ok(())
+    Ok(_) => Err("unsupported")
+    Err(reason) => Err(reason)
+  }
+}
+
+///|
+fn desktop_failure(
+  command : String,
+  fix : String,
+  reason~ : String = "unavailable",
+) -> @core.Answer {
+  report({
+    "mac": Json::string(command),
+    "status": if reason == "unsupported" {
+      "unsupported"
+    } else {
+      "unavailable"
+    },
+    "fix": Json::string(fix),
+  })
+}
+
+///|
 /// Keep stdout on the original terminal for the exact same foreground test
 /// as here. The isolated reader returns its projection on a private pipe.
 /// No holder observations enter a Request or the machine report.
 pub async fn mac_desktop() -> @core.Answer {
   let retry = "Run dockhand mac desktop status as the signed-in account with its own home and /usr/bin/python3 on the target Mac."
-  let absent : Json = {
-    "mac": "desktop",
-    "status": "unavailable",
-    "fix": Json::string(retry),
-  }
-  match inspect_local("uname", ["-s"]) {
-    Ok(os) if os.trim() == "Darwin" => ()
-    Ok(_) =>
-      return report({
-        "mac": "desktop",
-        "status": "unsupported",
-        "fix": Json::string(retry),
-      })
-    Err(_) => return report(absent)
+  if mac_platform() is Err(reason) {
+    return desktop_failure("desktop", retry, reason~)
   }
   let result = @async.with_timeout_opt(20000, () => {
     @process.run(
@@ -35,7 +49,7 @@ pub async fn mac_desktop() -> @core.Answer {
     p.exit_code == 0 &&
     (@json.parse(p.stderr_text()) catch { _ => Json::null() }) is Object(fields) &&
     fields.get("next") is Some(Array(steps)) else {
-    return report(absent)
+    return desktop_failure("desktop", retry)
   }
   let mdm = mdm_status()
   fields["mdm"] = Json::string(mdm)
@@ -57,11 +71,11 @@ pub async fn mac_desktop() -> @core.Answer {
 
 ///|
 fn desktop_script() -> String {
-  [holder_boundary, here_session, desktop_action].join("\n")
+  [holder_boundary, here_session, desktop_session, desktop_action].join("\n")
 }
 
 ///|
-let desktop_action : String =
+let desktop_session : String =
   #|import plistlib, socket, time
   #|
   #|def read(*args):
@@ -72,20 +86,22 @@ let desktop_action : String =
   #|    except (OSError, subprocess.SubprocessError):
   #|        return None, b''
   #|
-  #|def lock_state():
+  #|def console_session(strict=False):
   #|    code, data = read('/usr/sbin/ioreg','-a','-l','-d','1')
   #|    if code == 0:
   #|        try:
   #|            rows = plistlib.loads(data)['IOConsoleUsers']
-  #|            mine = [r for r in rows if r.get('kCGSSessionUserIDKey') == uid
-  #|                    and r.get('kCGSSessionOnConsoleKey') is True]
-  #|            if len(mine) == 1 and mine[0].get('kCGSessionLoginDoneKey') is True:
-  #|                locked = mine[0].get('CGSSessionScreenIsLocked')
-  #|                if isinstance(locked,bool):
-  #|                    return 'locked' if locked else 'unlocked'
+  #|            active = [r for r in rows if r.get('kCGSSessionOnConsoleKey') is True]
+  #|            mine = [r for r in active if r.get('kCGSSessionUserIDKey') == uid]
+  #|            if (not strict or len(active)==1) and len(mine)==1 and mine[0].get('kCGSessionLoginDoneKey') is True:
+  #|                return mine[0]
   #|        except Exception:
   #|            pass
-  #|    return 'unknown'
+  #|    return {}
+  #|
+  #|def lock_state(row):
+  #|    locked = row.get('CGSSessionScreenIsLocked')
+  #|    return 'locked' if locked is True else 'unlocked' if locked is False else 'unknown'
   #|
   #|def launch(label):
   #|    code, data = read('/bin/launchctl','print',label)
@@ -102,6 +118,9 @@ let desktop_action : String =
   #|            return 'running'
   #|    return 'loaded'
   #|
+
+///|
+let desktop_action : String =
   #|def banner():
   #|    end = time.monotonic()+1
   #|    try:
@@ -156,7 +175,7 @@ let desktop_action : String =
   #|    here = status()
   #|    console = here['console']
   #|    gui = launch(f'gui/{uid}')
-  #|    lock = lock_state() if console=='self' else 'unknown'
+  #|    lock = lock_state(console_session()) if console=='self' else 'unknown'
   #|    sharing = launch('system/com.apple.screensharing')
   #|    rfb = banner()
   #|    steps = []

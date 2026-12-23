@@ -28,6 +28,8 @@ pub async fn mac_desktop() -> @core.Answer
 
 pub async fn mac_permission(Array[String]) -> @core.Answer
 
+pub async fn mac_settings(Array[String]) -> @core.Answer
+
 pub async fn read_input(String, timed? : Bool) -> Result[@json.Json, @core.Answer]
 
 pub async fn read_request(String, replay? : Bool) -> Result[@core.Request, @core.Answer]
