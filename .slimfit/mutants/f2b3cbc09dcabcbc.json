@@ -1,0 +1,7 @@
+{
+  "tree": "70d68248cd087a725caa23a014f02359584bcacc+d1fba762150c532c",
+  "picker": "agy:e1871d7d-5c85-4363-8da5-37f8d3290529:default",
+  "author": "codex:b88b8f8e-dee1-5eeb-98f6-ad0f3a850c60:default",
+  "none": "Slimfit lists no candidates because the only MoonBit source change in service/screen_client.mbt is inside the embedded JS/Python string literal, and the remaining changes are docs, config, and test scripts.",
+  "added_lines": 38
+}
