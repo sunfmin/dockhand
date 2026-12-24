@@ -603,6 +603,14 @@
       "end": 42,
       "hash": "dd4d377b17efa6d9",
       "reason": "run through the built program by cmd/main/settings_wbtest.mbt (\"settings uses only the holder login and a fixed page on this Mac\", \"Settings restricts navigation and changes to a reviewed Dock control\", \"privacy handoff rereads one bundle without inferring consent from a visit or cancellation\", \"path targets and Remote Desktop never borrow a bundle answer\") and cmd/main/holder_wbtest.mbt (\"personal commands refuse a substituted home and explain the next step\", \"the registered screen and exact sender commands reject operator and shell arguments\"), which assert mac_settings handoff delegation, boltdisplay diagnose path/checksum validation and holder dispatch, open/view/set argument and token validation, platform unsupported fallback and python3 execution reporting"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 1109,
+      "end": 1202,
+      "hash": "8265cdc23dba1816",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt (\"all served commands authenticate and enforce roles on decoded requests\", \"every command in the manual has its path, served, with no list of its own\", \"an unknown path is refused unknown_path, 404, its request id echoed and logged\", \"serve refuses an address other than loopback: not_loopback, exit 8\", \"sent SIGTERM, serve answers readyz not_ready and the request in flight, then ends\", \"serve started where no runner can be spawned is refused no_runner, each lost job canceled\", \"versioned files stdin and HTTP reject malformed or unknown inputs before writes\", \"clients refuse external endpoints before optokens and authenticate loopback\"), which assert HTTP response serialization (replied), server refusal translation (turned: UnknownPath, BadRequest, NotReady, TooLarge), serve/client error translation (failed: NotLoopback, NoServer, TooLarge, ListenFailed, NoFile; unanswered) and lost-job requeue/spawn recovery on startup (resume_lost)"
     }
   ],
   "kept_mutants": [
