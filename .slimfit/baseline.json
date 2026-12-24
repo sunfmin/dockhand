@@ -595,6 +595,14 @@
       "end": 69,
       "hash": "2af90ca55f5901cf",
       "reason": "run through the built program by cmd/main/desktop_wbtest.mbt (\"desktop status stays local and reports missing platform or holder evidence\", \"local desktop and permission commands give full help and reject server or store arguments\", \"observed desktop status names each missing enrollment and grant with its recovery step\"), which assert mac_platform Darwin vs Linux unsupported fallback, desktop_failure unavailable handling when holder evidence fails, and mac_desktop MDM enrollment status plus screen_grants permissions and recovery step synthesis"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/settings.mbt",
+      "start": 4,
+      "end": 42,
+      "hash": "dd4d377b17efa6d9",
+      "reason": "run through the built program by cmd/main/settings_wbtest.mbt (\"settings uses only the holder login and a fixed page on this Mac\", \"Settings restricts navigation and changes to a reviewed Dock control\", \"privacy handoff rereads one bundle without inferring consent from a visit or cancellation\", \"path targets and Remote Desktop never borrow a bundle answer\") and cmd/main/holder_wbtest.mbt (\"personal commands refuse a substituted home and explain the next step\", \"the registered screen and exact sender commands reject operator and shell arguments\"), which assert mac_settings handoff delegation, boltdisplay diagnose path/checksum validation and holder dispatch, open/view/set argument and token validation, platform unsupported fallback and python3 execution reporting"
     }
   ],
   "kept_mutants": [
