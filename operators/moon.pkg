@@ -1,4 +1,4 @@
-// tide-cli skeleton 44, 5caed0199afb4d13: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+// tide-cli skeleton 49, 5caed0199afb4d13: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 // The runtime of the capability `operators`: the credentials of a tool's
 // operators, the audit of every write, and the plans of its irreversible
 // commands, every rule of `tide-cli help operators` but the tool's roles

@@ -1,4 +1,4 @@
-// tide-cli skeleton 44, 3c37e6541a66a80d: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+// tide-cli skeleton 49, d9004d584b57eff6: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 
 ///|
 /// The largest file the tests' server takes, in bytes.
@@ -45,7 +45,8 @@ async fn until(what : String, met : async () -> Bool) -> Unit {
 ///|
 /// Runs `body` against a server on a free loopback port that answers
 /// `POST /echo` and `POST /db/export` with the request it was sent, each
-/// file field with what its file holds and a bearer token with its path, and streams `POST /count`: an event
+/// file field with what its file holds and a bearer token with its path, its
+/// status the request's `status`, 200 without one, and streams `POST /count`: an event
 /// `{"read": <bytes>}` for each chunk it reads, then `{"bytes": <all>}`;
 /// `body` is given the server's URL.
 async fn with_server(body : async (String) -> Unit) -> Unit {
@@ -68,7 +69,11 @@ async fn with_server(body : async (String) -> Unit) -> Unit {
           if fields.get("photo") is Some(String(at)) && absolute(at) {
             echoed["photo"] = Json::string(@fs.read_text(at))
           }
-          (200, Json::object(echoed))
+          let status = match fields.get("status") {
+            Some(Number(status, ..)) => status.to_int()
+            _ => 200
+          }
+          (status, Json::object(echoed))
         },
         refused~,
         listening=at => url.val = at,
@@ -515,6 +520,44 @@ async test "a request refused with its body left unread is its connection's last
     exchange(conn, post("/echo", big.length()) + big) |> ignore
     let next = exchange(conn, "GET /readyz HTTP/1.1\r\nHost: x\r\n\r\n")
     assert_false(next.contains("HTTP/1.1"), msg=next)
+  })
+}
+
+///|
+async test "a body whose chunks are malformed is refused bad_request, a command's and a stream's" {
+  with_server(url => {
+    let address = @socket.Addr::parse(url.strip_prefix("http://").unwrap())
+    for path in ["/echo", "/count"] {
+      let conn = @socket.Tcp::connect(address)
+      defer conn.close()
+      let got = exchange(
+        conn,
+        "POST \{path} HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\nnope\r\n",
+      )
+      assert_true(
+        got.has_prefix("HTTP/1.1 400 Bad Request\r\n") &&
+        got.contains("\"code\":\"bad_request\""),
+        msg="\{path}: \{got}",
+      )
+    }
+  })
+}
+
+///|
+async test "a refusal's status line names its reason" {
+  with_server(url => {
+    for
+      expected in [
+        (401, "Unauthorized"),
+        (403, "Forbidden"),
+        (409, "Conflict"),
+        (410, "Gone"),
+      ] {
+      let (head, _) = @http.post_json(url + "/echo", {
+        "status": Json::number(expected.0.to_double()),
+      })
+      assert_eq((head.code, head.reason), expected)
+    }
   })
 }
 

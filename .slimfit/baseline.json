@@ -273,6 +273,30 @@
       "commits_90d": 6,
       "commits_total": 6,
       "reason": "Already deep: holds one cohesive security and protocol slice (screen_client) embedded into service/holder.mbt, exposing only authenticate (plus check_stream/client_event for screen_unlock.mbt) to hide the entire headless Playwright/noVNC authentication and one-time unlock boundary (inherited binary SSH pipes with no HTTP server, in-memory JS module routing, ARD scheme-30 and view-only guards, caret/frame verification and atomic keystroke buffering that discards partial prefixes on cancellation). Splitting the embedded client_program from its Python pipe handshake would fragment a tightly coupled framing boundary; its 6 commits in 90 days were distinct feature and hardening steps, tested through service/holder_wbtest.mbt (tests/login-lab and tests/login-events.cjs) and cmd/main/holder_wbtest.mbt."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/screen_owner.mbt",
+      "prod_lines": 259,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "Already deep: one embedded slice (screen_owner) of the here client that service/holder.mbt assembles, entered by here through own_screen, ssh_route and registered_screen, and giving the login slices watch_desktop and the identity checks observe_peer and same_lock; behind them it hides console and machine identity pins, the locked-cycle comparison, the private 0600 registration and its lock, the pinned ssh command, peer rechecks before and after a session, hold and signal limits, and what a lost submission may claim. Splitting it would spread one verified-identity protocol over files that share its globals. Its 6 commits in 90 days are the feature and its hardening steps, tested through the assembled client by service/holder_wbtest.mbt (\"only the registered SSH stream and matching static account get one native login\", through tests/login-lab) and cmd/main/holder_wbtest.mbt"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/back.mbt",
+      "prod_lines": 236,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "Already deep: back_action exposes one command(args) for enable, status, revoke and receive, and hides the ssh transport, its one-byte R/C/X handshake, sshd ownership checks, retry, the flock and token that bind a revoke to one connection, and draining on revoke. holder_bridge beside it is the one shared piece, bridge and caller, used by here too rather than copied. Splitting either would expose the handshake or the lock. Its 6 commits in 90 days are return SSH, then the Screen Sharing features that extended the shared bridge, tested through the assembled client by service/holder_wbtest.mbt (\"return SSH verifies the peer, retries loss and drains connections before revocation\", and tests/screen-lab and tests/viewer-lab for the bridge)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/mac.mbt",
+      "prod_lines": 104,
+      "commits_90d": 11,
+      "commits_total": 11,
+      "reason": "Already deep enough: one function, mac_help, the single home of the mac command's manual and argument declarations, with no logic to move; main.mbt only lists it, as it does each sibling command file. Its lines are help text, and its 11 commits in 90 days each document a behaviour as it landed (setup, permissions, desktop, settings, TCC scope), which is where that text belongs. Asserted by cmd/main/main_wbtest.mbt (\"the manual is whole\", \"help explains Mac privacy/TCC, Screen Sharing and unlock automation boundaries upfront\")"
     }
   ],
   "kept_spans": [
@@ -619,6 +643,30 @@
       "end": 1202,
       "hash": "8265cdc23dba1816",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt (\"all served commands authenticate and enforce roles on decoded requests\", \"every command in the manual has its path, served, with no list of its own\", \"an unknown path is refused unknown_path, 404, its request id echoed and logged\", \"serve refuses an address other than loopback: not_loopback, exit 8\", \"sent SIGTERM, serve answers readyz not_ready and the request in flight, then ends\", \"serve started where no runner can be spawned is refused no_runner, each lost job canceled\", \"versioned files stdin and HTTP reject malformed or unknown inputs before writes\", \"clients refuse external endpoints before optokens and authenticate loopback\"), which assert HTTP response serialization (replied), server refusal translation (turned: UnknownPath, BadRequest, NotReady, TooLarge), serve/client error translation (failed: NotLoopback, NoServer, TooLarge, ListenFailed, NoFile; unanswered) and lost-job requeue/spawn recovery on startup (resume_lost)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "start": 693,
+      "end": 1279,
+      "hash": "6ac9a0fd4b48feff",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt (\"all served commands authenticate and enforce roles on decoded requests\" runs every manual path through this dispatch, locally and with --server, and asserts equal answers and codes; \"--version names the binary and its stamped version\", \"--help answers the manual's index\", \"changes --since a cursor answers each change after it once, and db export the store\", \"preflight preview, retry and follow preserve a single intent and job\", \"a killed runner resumes after its last checkpoint\", \"cancel a queued check once and refuse its wait\", \"operator issue shows its token once and list never; a contact is masked unless an admin reveals it, and the reveal is audited\"), cmd/main/network_wbtest.mbt (\"refuse unrecognized network inputs with actionable faults\": options of another network verb, bad --relay-port), cmd/main/history_wbtest.mbt (\"history rejects ambiguous windows and network writes reject unscoped targets\"), cmd/main/management_wbtest.mbt (\"enroll and undo compare revisions and expire on both transports\"), cmd/main/service_wbtest.mbt (\"concurrent boots isolate a third failure and reverify only an approved recovery\": inspect --incident), cmd/main/desktop_wbtest.mbt (\"local desktop and permission commands give full help and reject server or store arguments\") and cmd/main/holder_wbtest.mbt (\"personal commands refuse a substituted home and explain the next step\"): main, exit, dispatch and the per-command argument decoding only run in a spawned process"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/mac_profile.mbt",
+      "start": 5,
+      "end": 72,
+      "hash": "09643e955448e485",
+      "reason": "run through the built program by cmd/main/mac_wbtest.mbt (\"Mac acceptance requires live screen grants and the current daemon requirement\", which spawns main.exe against stand-in launchctl, codesign, csreq and sqlite3 and asserts mac profile refused without a running daemon or with an invalid requirement, the resolved daemon path and escaped requirement in the profile, and full_disk pending until the TCC grant holds the current requirement, or when TCC cannot be read); it only reads host programs, so no in-process test can assert it"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 304,
+      "end": 368,
+      "hash": "4d64038bf314e21d",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt (\"a store at a newer version is refused store_newer, exit 4, and not written\", \"a --since older than the retention is refused cursor_expired, exit 5\", \"a store that cannot be opened is refused bad_store; a cursor not handed out, usage\", \"a job whose runner cannot be spawned is refused no_runner and canceled, and its command runs again\", \"preflight preview, retry and follow preserve a single intent and job\" for no_job, \"a caller below a command's role is refused role_needed, 403, and the audit keeps the call; one with no credential, no_credential\" for bad_credential, \"an irreversible command without --confirm answers its plan and changes nothing; a plan unknown, another's, used or changed is refused and nothing runs; its plan runs it once\" for no_plan, plan_used and plan_changed) and cmd/main/management_wbtest.mbt (\"enroll and undo compare revisions and expire on both transports\" for plan_expired). The NotLost arm alone is reached by none: only the skeleton's @jobs.requeue raises it, and job resume goes through @jobs.transition, which answers a job not lost unchanged; it keeps the map of the skeleton's JobError whole"
     }
   ],
   "kept_mutants": [
