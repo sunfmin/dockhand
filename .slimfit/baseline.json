@@ -156,14 +156,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "db/db.mbt",
-      "prod_lines": 285,
-      "commits_90d": 6,
-      "commits_total": 6,
-      "reason": "Already deep: open, Store::read, Store::write, Tx::change, Store::changes and Store::dump hide WAL setup, busy timeouts, version-checked transactional migrations, change-log pruning, dry-run rollbacks and whole-store JSON export behind one Store/Tx interface, while pure cursor and change rules live in store/. db_test tests strictly through @store.Contract and the public interface. Five of its six commits in 90 days were tide-cli skeleton upgrades."
-    },
-    {
-      "suite": "moonbit",
       "file": "service/manager.mbt",
       "prod_lines": 242,
       "commits_90d": 6,
@@ -265,6 +257,14 @@
       "commits_90d": 12,
       "commits_total": 12,
       "reason": "Verbatim tide-cli skeleton 44 file (all commits after initial addition are tide-cli skeleton upgrades 25..44; its skeleton hash still holds). Already deep: issue, live, revoke, verify, bearer, audit, audited and irreversible hide SHA-256 credential hashing, non-personal change logging, SQLite-enforced append-only audit triggers and the atomic single-write --confirm plan/verify/mark-used/run protocol behind one small public interface, tested black-box in operators/operators_test.mbt. Splitting or editing it here would expose transaction ordering and fork it from tide-cli upgrade."
+    },
+    {
+      "suite": "moonbit",
+      "file": "db/db.mbt",
+      "prod_lines": 285,
+      "commits_90d": 12,
+      "commits_total": 12,
+      "reason": "Verbatim tide-cli skeleton 44 file (all commits after initial addition are tide-cli skeleton upgrades 25..44; its skeleton hash still holds). Already deep: path, open, Store::read, Store::write, Tx::change, Tx::cursor, Store::changes and Store::dump hide WAL setup, busy timeouts, version-checked BEGIN IMMEDIATE migrations, dry-run rollbacks, change-log pruning and whole-store JSON export behind one opaque Store/Tx interface while pure cursor/change rules stay in store/ and Dockhand's read-only open_current stays in db/online.mbt. Tested strictly through @store.Contract in db/db_test.mbt; editing it here would fork it from tide-cli upgrade."
     }
   ],
   "kept_spans": [
