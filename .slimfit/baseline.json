@@ -273,6 +273,14 @@
       "commits_90d": 6,
       "commits_total": 6,
       "reason": "Already deep: holds one cohesive security and protocol slice (screen_client) embedded into service/holder.mbt, exposing only authenticate (plus check_stream/client_event for screen_unlock.mbt) to hide the entire headless Playwright/noVNC authentication and one-time unlock boundary (inherited binary SSH pipes with no HTTP server, in-memory JS module routing, ARD scheme-30 and view-only guards, caret/frame verification and atomic keystroke buffering that discards partial prefixes on cancellation). Splitting the embedded client_program from its Python pipe handshake would fragment a tightly coupled framing boundary; its 6 commits in 90 days were distinct feature and hardening steps, tested through service/holder_wbtest.mbt (tests/login-lab and tests/login-events.cjs) and cmd/main/holder_wbtest.mbt."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/screen_owner.mbt",
+      "prod_lines": 259,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "Already deep: one embedded slice (screen_owner) of the here client that service/holder.mbt assembles, entered by here through own_screen, ssh_route and registered_screen, and giving the login slices watch_desktop and the identity checks observe_peer and same_lock; behind them it hides console and machine identity pins, the locked-cycle comparison, the private 0600 registration and its lock, the pinned ssh command, peer rechecks before and after a session, hold and signal limits, and what a lost submission may claim. Splitting it would spread one verified-identity protocol over files that share its globals. Its 6 commits in 90 days are the feature and its hardening steps, tested through the assembled client by service/holder_wbtest.mbt (\"only the registered SSH stream and matching static account get one native login\", through tests/login-lab) and cmd/main/holder_wbtest.mbt"
     }
   ],
   "kept_spans": [
