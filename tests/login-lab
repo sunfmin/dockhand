@@ -8,6 +8,9 @@ from unittest.mock import patch
 
 work = Path(sys.argv[1]).resolve()
 node = shutil.which('node')
+if node:
+    # A version manager's shim needs the user's environment; the program it runs does not.
+    node = subprocess.run([node,'-p','process.execPath'],capture_output=True,text=True,check=True,timeout=5).stdout.strip()
 os.environ.clear()
 os.environ.update(HOME=str(work),PATH='/nonexistent')
 c = dict(__name__='lab')
