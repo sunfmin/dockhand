@@ -265,6 +265,14 @@
       "commits_90d": 12,
       "commits_total": 12,
       "reason": "Verbatim tide-cli skeleton 44 file (all commits after initial addition are tide-cli skeleton upgrades 25..44; its skeleton hash still holds). Already deep: path, open, Store::read, Store::write, Tx::change, Tx::cursor, Store::changes and Store::dump hide WAL setup, busy timeouts, version-checked BEGIN IMMEDIATE migrations, dry-run rollbacks, change-log pruning and whole-store JSON export behind one opaque Store/Tx interface while pure cursor/change rules stay in store/ and Dockhand's read-only open_current stays in db/online.mbt. Tested strictly through @store.Contract in db/db_test.mbt; editing it here would fork it from tide-cli upgrade."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/screen_client.mbt",
+      "prod_lines": 292,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "Already deep: holds one cohesive security and protocol slice (screen_client) embedded into service/holder.mbt, exposing only authenticate (plus check_stream/client_event for screen_unlock.mbt) to hide the entire headless Playwright/noVNC authentication and one-time unlock boundary (inherited binary SSH pipes with no HTTP server, in-memory JS module routing, ARD scheme-30 and view-only guards, caret/frame verification and atomic keystroke buffering that discards partial prefixes on cancellation). Splitting the embedded client_program from its Python pipe handshake would fragment a tightly coupled framing boundary; its 6 commits in 90 days were distinct feature and hardening steps, tested through service/holder_wbtest.mbt (tests/login-lab and tests/login-events.cjs) and cmd/main/holder_wbtest.mbt."
     }
   ],
   "kept_spans": [
