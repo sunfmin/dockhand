@@ -281,6 +281,14 @@
       "commits_90d": 6,
       "commits_total": 6,
       "reason": "Already deep: one embedded slice (screen_owner) of the here client that service/holder.mbt assembles, entered by here through own_screen, ssh_route and registered_screen, and giving the login slices watch_desktop and the identity checks observe_peer and same_lock; behind them it hides console and machine identity pins, the locked-cycle comparison, the private 0600 registration and its lock, the pinned ssh command, peer rechecks before and after a session, hold and signal limits, and what a lost submission may claim. Splitting it would spread one verified-identity protocol over files that share its globals. Its 6 commits in 90 days are the feature and its hardening steps, tested through the assembled client by service/holder_wbtest.mbt (\"only the registered SSH stream and matching static account get one native login\", through tests/login-lab) and cmd/main/holder_wbtest.mbt"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/back.mbt",
+      "prod_lines": 236,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "Already deep: back_action exposes one command(args) for enable, status, revoke and receive, and hides the ssh transport, its one-byte R/C/X handshake, sshd ownership checks, retry, the flock and token that bind a revoke to one connection, and draining on revoke. holder_bridge beside it is the one shared piece, bridge and caller, used by here too rather than copied. Splitting either would expose the handshake or the lock. Its 6 commits in 90 days are return SSH, then the Screen Sharing features that extended the shared bridge, tested through the assembled client by service/holder_wbtest.mbt (\"return SSH verifies the peer, retries loss and drains connections before revocation\", and tests/screen-lab and tests/viewer-lab for the bridge)"
     }
   ],
   "kept_spans": [
