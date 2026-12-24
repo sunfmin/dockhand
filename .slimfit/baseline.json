@@ -627,6 +627,14 @@
       "end": 1279,
       "hash": "6ac9a0fd4b48feff",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt (\"all served commands authenticate and enforce roles on decoded requests\" runs every manual path through this dispatch, locally and with --server, and asserts equal answers and codes; \"--version names the binary and its stamped version\", \"--help answers the manual's index\", \"changes --since a cursor answers each change after it once, and db export the store\", \"preflight preview, retry and follow preserve a single intent and job\", \"a killed runner resumes after its last checkpoint\", \"cancel a queued check once and refuse its wait\", \"operator issue shows its token once and list never; a contact is masked unless an admin reveals it, and the reveal is audited\"), cmd/main/network_wbtest.mbt (\"refuse unrecognized network inputs with actionable faults\": options of another network verb, bad --relay-port), cmd/main/history_wbtest.mbt (\"history rejects ambiguous windows and network writes reject unscoped targets\"), cmd/main/management_wbtest.mbt (\"enroll and undo compare revisions and expire on both transports\"), cmd/main/service_wbtest.mbt (\"concurrent boots isolate a third failure and reverify only an approved recovery\": inspect --incident), cmd/main/desktop_wbtest.mbt (\"local desktop and permission commands give full help and reject server or store arguments\") and cmd/main/holder_wbtest.mbt (\"personal commands refuse a substituted home and explain the next step\"): main, exit, dispatch and the per-command argument decoding only run in a spawned process"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/mac_profile.mbt",
+      "start": 5,
+      "end": 72,
+      "hash": "09643e955448e485",
+      "reason": "run through the built program by cmd/main/mac_wbtest.mbt (\"Mac acceptance requires live screen grants and the current daemon requirement\", which spawns main.exe against stand-in launchctl, codesign, csreq and sqlite3 and asserts mac profile refused without a running daemon or with an invalid requirement, the resolved daemon path and escaped requirement in the profile, and full_disk pending until the TCC grant holds the current requirement, or when TCC cannot be read); it only reads host programs, so no in-process test can assert it"
     }
   ],
   "kept_mutants": [
