@@ -635,6 +635,14 @@
       "end": 72,
       "hash": "09643e955448e485",
       "reason": "run through the built program by cmd/main/mac_wbtest.mbt (\"Mac acceptance requires live screen grants and the current daemon requirement\", which spawns main.exe against stand-in launchctl, codesign, csreq and sqlite3 and asserts mac profile refused without a running daemon or with an invalid requirement, the resolved daemon path and escaped requirement in the profile, and full_disk pending until the TCC grant holds the current requirement, or when TCC cannot be read); it only reads host programs, so no in-process test can assert it"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 304,
+      "end": 368,
+      "hash": "4d64038bf314e21d",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt (\"a store at a newer version is refused store_newer, exit 4, and not written\", \"a --since older than the retention is refused cursor_expired, exit 5\", \"a store that cannot be opened is refused bad_store; a cursor not handed out, usage\", \"a job whose runner cannot be spawned is refused no_runner and canceled, and its command runs again\", \"preflight preview, retry and follow preserve a single intent and job\" for no_job, \"a caller below a command's role is refused role_needed, 403, and the audit keeps the call; one with no credential, no_credential\" for bad_credential, \"an irreversible command without --confirm answers its plan and changes nothing; a plan unknown, another's, used or changed is refused and nothing runs; its plan runs it once\" for no_plan, plan_used and plan_changed) and cmd/main/management_wbtest.mbt (\"enroll and undo compare revisions and expire on both transports\" for plan_expired). The NotLost arm alone is reached by none: only the skeleton's @jobs.requeue raises it, and job resume goes through @jobs.transition, which answers a job not lost unchanged; it keeps the map of the skeleton's JobError whole"
     }
   ],
   "kept_mutants": [
