@@ -289,6 +289,14 @@
       "commits_90d": 6,
       "commits_total": 6,
       "reason": "Already deep: back_action exposes one command(args) for enable, status, revoke and receive, and hides the ssh transport, its one-byte R/C/X handshake, sshd ownership checks, retry, the flock and token that bind a revoke to one connection, and draining on revoke. holder_bridge beside it is the one shared piece, bridge and caller, used by here too rather than copied. Splitting either would expose the handshake or the lock. Its 6 commits in 90 days are return SSH, then the Screen Sharing features that extended the shared bridge, tested through the assembled client by service/holder_wbtest.mbt (\"return SSH verifies the peer, retries loss and drains connections before revocation\", and tests/screen-lab and tests/viewer-lab for the bridge)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/mac.mbt",
+      "prod_lines": 104,
+      "commits_90d": 11,
+      "commits_total": 11,
+      "reason": "Already deep enough: one function, mac_help, the single home of the mac command's manual and argument declarations, with no logic to move; main.mbt only lists it, as it does each sibling command file. Its lines are help text, and its 11 commits in 90 days each document a behaviour as it landed (setup, permissions, desktop, settings, TCC scope), which is where that text belongs. Asserted by cmd/main/main_wbtest.mbt (\"the manual is whole\", \"help explains Mac privacy/TCC, Screen Sharing and unlock automation boundaries upfront\")"
     }
   ],
   "kept_spans": [
