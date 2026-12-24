@@ -76,41 +76,42 @@ test "a refusal exits with its code, an answer 0" {
 }
 
 ///|
-test "every refusal maps to its HTTP status and answers mirror their first fault" {
-  let cases : Array[(@core.Refusal, Int32)] = [
-    (Usage, 400),
-    (BadStore, 500),
-    (StoreNewer, 409),
-    (CursorExpired, 410),
-    (UnknownPath, 404),
-    (BadRequest, 400),
-    (NotLoopback, 400),
-    (ListenFailed, 500),
-    (NoServer, 502),
-    (NotReady, 503),
-    (TooLarge, 413),
-    (Closed, 499),
-    (BadInput, 400),
-    (UnknownKind, 400),
-    (UnknownVersion, 400),
-    (UnknownField, 400),
-    (CredentialExists, 409),
-    (NoJob, 404),
-    (NotLost, 409),
-    (NoRunner, 500),
-    (Canceled, 409),
-    (JobFailed, 500),
-    (NoCredential, 401),
-    (BadCredential, 401),
-    (RoleNeeded, 403),
-    (NoPlan, 404),
-    (PlanUsed, 409),
-    (PlanChanged, 409),
-    (PlanExpired, 410),
+test "every refusal maps to its HTTP status and exit code and answers mirror their first fault" {
+  let cases : Array[(@core.Refusal, Int32, Int32)] = [
+    (Usage, 400, 2),
+    (BadStore, 500, 3),
+    (StoreNewer, 409, 4),
+    (CursorExpired, 410, 5),
+    (UnknownPath, 404, 6),
+    (BadRequest, 400, 7),
+    (NotLoopback, 400, 8),
+    (ListenFailed, 500, 9),
+    (NoServer, 502, 10),
+    (NotReady, 503, 11),
+    (TooLarge, 413, 12),
+    (Closed, 499, 13),
+    (BadInput, 400, 14),
+    (UnknownKind, 400, 33),
+    (UnknownVersion, 400, 34),
+    (UnknownField, 400, 35),
+    (CredentialExists, 409, 36),
+    (NoJob, 404, 15),
+    (NotLost, 409, 16),
+    (NoRunner, 500, 37),
+    (Canceled, 409, 17),
+    (JobFailed, 500, 18),
+    (NoCredential, 401, 21),
+    (BadCredential, 401, 23),
+    (RoleNeeded, 403, 28),
+    (NoPlan, 404, 29),
+    (PlanUsed, 409, 30),
+    (PlanChanged, 409, 32),
+    (PlanExpired, 410, 31),
   ]
   for pair in cases {
-    let (code, status) = pair
+    let (code, status, exit) = pair
     assert_eq(code.status(), status)
+    assert_eq(code.exit_code().get(), exit)
     assert_eq(@core.Answer::refuse(code, "m", "f").status(), status)
   }
   assert_eq(@core.Answer::Doctor(findings=[]).status(), 200)
