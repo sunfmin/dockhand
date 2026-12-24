@@ -619,6 +619,30 @@ test "only an owner may inspect Rex or confirm a specific interruption" {
 }
 
 ///|
+test "Rex sessions are the complete sorted list, or nothing is known of them" {
+  fn row(id : String) -> Json {
+    { "session_id": id, "secret": "x" }
+  }
+  let two : Json = { "sessions": [row("session:b"), row("session:a")] }
+  assert_true(@core.rex_ids(two, 2) == ["session:a", "session:b"])
+  assert_eq(@core.rex_ids({ "sessions": [] }, 0).length(), 0)
+  for
+    pair in (
+      [
+        (two, 3),
+        ({ "sessions": null }, 0),
+        ({ "sessions": [row("session:a"), row("session:a")] }, 2),
+        ({ "sessions": [row("a")] }, 1),
+        ({ "sessions": [row("session:a b")] }, 1),
+        ({ "sessions": [{ "id": "session:a" }] }, 1),
+      ] : Array[(Json, Int32)]) {
+    let (rows, count) = pair
+    let refused = (Some(@core.rex_ids(rows, count)) catch { _ => None }) is None
+    assert_true(refused, msg=rows.stringify())
+  }
+}
+
+///|
 test "Rex acceptance checks every session and the new process independently of identity" {
   let old : @core.RexView = {
     manager: "agent",
