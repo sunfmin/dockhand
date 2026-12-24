@@ -1,0 +1,7 @@
+{
+  "tree": "093d5b19f6b23431efbb1c7d1c76216ab91baca4+d1fba762150c532c",
+  "picker": "agy:bea8ecc5-f995-4953-a834-101ec78992ba:default",
+  "author": "agy:b505726b-8ef0-58f0-ac11-4d88e832f1e6:default",
+  "none": "No candidates were listed because the change only edits static CLI help text string literals in here.mbt, mac.mbt, and main.mbt and adds a test asserting their contents, introducing no runtime logic or decisions.",
+  "added_lines": 14
+}
