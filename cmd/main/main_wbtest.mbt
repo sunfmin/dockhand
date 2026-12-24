@@ -199,6 +199,32 @@ test "help covers slow-host report, local remote runs and network target formats
 }
 
 ///|
+test "help explains Mac privacy/TCC, Screen Sharing and unlock automation boundaries upfront" {
+  let index = test_manual.help.index()
+  assert_true(index.contains("never auto-approves macOS privacy/TCC"))
+  assert_true(index.contains("AXPress"))
+  assert_true(index.contains("view-only"))
+  let mac = test_manual.help.command_help("mac")
+  let lead = mac[:2600].to_owned()
+  for
+    term in [
+      "Scope and subcommands", "dockhand mac desktop status", "dockhand mac permission",
+      "dockhand mac settings handoff", "dockhand mac settings open", "AXPress", "dockhand mac settings diagnose",
+      "com.apple.screensharing", "SystemPolicyAllFiles", "never Screen Recording",
+      "--login-once", "--unlock-once", "TCC.db",
+    ] {
+    assert_true(lead.contains(term), msg=term)
+  }
+  let here = test_manual.help.command_help("here")
+  assert_true(here.contains("never clicks UI or approves privacy/TCC prompts"))
+  assert_true(
+    here.contains(
+      "Neither --login-once nor --unlock-once clicks UI buttons, drags apps",
+    ),
+  )
+}
+
+///|
 /// A directory of its own for one test, which `body` uses and the test then
 /// removes, given the path of a store in it.
 async fn with_store(body : async (String) -> Unit) -> Unit {

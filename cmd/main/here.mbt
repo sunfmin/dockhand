@@ -4,7 +4,7 @@ fn here_help() -> @help.CommandHelp {
     "here",
     group="Run by the account holder",
     text=(
-      #|Locate the user, deliver a file, page or text, or connect to your Mac with Screen Sharing. Run dockhand here status first on the executing Mac with /usr/bin/python3 3.9+. All holder commands go first without --server or --db.
+      #|Locate the user, deliver a file, page or text, or connect to your Mac with Screen Sharing (view-only ARD login and optional one-time lock-screen unlock; never clicks UI or approves privacy/TCC prompts). Run dockhand here status first on the executing Mac with /usr/bin/python3 3.9+. All holder commands go first without --server or --db.
       #|
       #|Example {"account":"ana","uid":600,"role":"standard","console":"self","ssh":true,"rex":false,"location":"ssh","desktop":false}. Over SSH run dockhand mac desktop status to check your GUI login even if desktop is false. Role can also be admin, root or unknown. Console is self, other, empty or unknown. Rex takes precedence over SSH for location. Check both flags. An absent SSH variable proves nothing.
       #|
@@ -106,7 +106,7 @@ fn here_help() -> @help.CommandHelp {
       #|
       #|Use this only if you accept the risk that focus can change between the last check and typing, exposing the password. Verification and input are not atomic. Keep others off the console. Update both Dockhand binaries including the target copy. Use the existing local Secret without enrollment options. Requires the same locked session, a printable ASCII password, the Simplified Chinese password and Touch ID prompts and local Apple Vision. The holder may move the pointer once without clicking to wake the display.
       #|
-      #|After authentication Dockhand checks the short name, empty field and blinking caret. It types the verified password and Return at most once, then resumes view-only mode. The hold includes these checks. The submitted event means the keys were sent. A null submitted field means the receipt is missing. Only an explicit unlocked observation confirms unlock. On handoff, lost, unknown or interruption verify the console yourself. Input may have started. Never retry automatically.
+      #|After authentication Dockhand checks the short name, empty field and blinking caret. It types the verified password and Return at most once, then resumes view-only mode. The hold includes these checks. The submitted event means the keys were sent. A null submitted field means the receipt is missing. Only an explicit unlocked observation confirms unlock. On handoff, lost, unknown or interruption verify the console yourself. Input may have started. Never retry automatically. Neither --login-once nor --unlock-once clicks UI buttons, drags apps, opens System Settings or enters passwords into privacy/TCC or Screen Recording prompts: any separate prompt or permission approval requires manual holder operation via --resume or Apple Screen Sharing.
       #|
       #|For a separate challenge, confirm the original host, user and focused field yourself. Use the session reference from next on the same route. This opens the manual phone viewer after checking the same boot and login. It does not read optokens. Handle Touch ID at the Mac. On authentication failure or changed identity stop and investigate without retrying.
       #|
