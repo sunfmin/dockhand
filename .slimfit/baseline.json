@@ -156,14 +156,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "operators/operators.mbt",
-      "prod_lines": 313,
-      "commits_90d": 5,
-      "commits_total": 5,
-      "reason": "issue, verify and revoke keep token hashing and credential changes together. irreversible checks the actor, request, expiry and current plan before consuming it in the same transaction as the action. Dockhand supplies grant policy through reviewed. Splitting confirmation would expose transaction ordering to callers. operators_test checks revocation, audit immutability and single use. Three of five commits changed only the tide-cli header."
-    },
-    {
-      "suite": "moonbit",
       "file": "db/db.mbt",
       "prod_lines": 285,
       "commits_90d": 6,
@@ -265,6 +257,14 @@
       "commits_90d": 10,
       "commits_total": 10,
       "reason": "Verbatim tide-cli skeleton 44 file (all 11 commits in 90d are tide-cli skeleton upgrades; its skeleton hash still holds). Already deep: FieldType, Help::request_source, Help::request, tagged, nullable and the strict key-tracking Fields decoder hide the single-source mapping from manual argument declarations to generated Request types, JSON codecs and argv-to-JSON conversion, tested through help/request_test.mbt. Editing it here would fork it from tide-cli upgrade without deepening any seam."
+    },
+    {
+      "suite": "moonbit",
+      "file": "operators/operators.mbt",
+      "prod_lines": 313,
+      "commits_90d": 12,
+      "commits_total": 12,
+      "reason": "Verbatim tide-cli skeleton 44 file (all commits after initial addition are tide-cli skeleton upgrades 25..44; its skeleton hash still holds). Already deep: issue, live, revoke, verify, bearer, audit, audited and irreversible hide SHA-256 credential hashing, non-personal change logging, SQLite-enforced append-only audit triggers and the atomic single-write --confirm plan/verify/mark-used/run protocol behind one small public interface, tested black-box in operators/operators_test.mbt. Splitting or editing it here would expose transaction ordering and fork it from tide-cli upgrade."
     }
   ],
   "kept_spans": [
