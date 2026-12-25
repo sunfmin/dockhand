@@ -18,7 +18,7 @@ regenerated = [".slimfit/baseline.json", ".docfit/baseline.json"]
 # lets truefit next reuse the fresh passing moon-test.txt that slimfit next
 # just wrote in this run instead of running a second cold moon test suite.
 [idle]
-tasks = "DOCKHAND_GATE=$(mktemp -d \"${TMPDIR:-/tmp}/dockhand-idle.XXXXXX\") && export DOCKHAND_GATE && trap 'rmdir \"$DOCKHAND_GATE\" 2>/dev/null || :; scripts/scratch-left.sh sweep' EXIT && trap 'exit 129' HUP && trap 'exit 130' INT && trap 'exit 143' TERM && rm -f .slimfit/out/measurement.json .slimfit/out/timed.json .slimfit/out/moonbit/moon-test.txt && . scripts/moon-path && tide-cli --version && slimfit --version && truefit --version && docfit --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all && tide-cli next --all"
+tasks = "DOCKHAND_GATE=$(mktemp -d \"${TMPDIR:-/tmp}/dockhand-idle.XXXXXX\") && export DOCKHAND_GATE && trap 'rmdir \"$DOCKHAND_GATE\" 2>/dev/null || :; scripts/scratch-left.sh sweep' EXIT && trap 'exit 129' HUP && trap 'exit 130' INT && trap 'exit 143' TERM && rm -f .slimfit/out/measurement.json .slimfit/out/timed.json .slimfit/out/moonbit/moon-test.txt && . scripts/moon-path && tide-cli --version && slimfit --version && truefit --version && docfit --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all && tide-cli next --all --json"
 every = 86400
 limit = 600
 
