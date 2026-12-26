@@ -2,11 +2,11 @@
   "suites": {
     "moonbit": {
       "prod_lines": 22973,
-      "test_lines": 12099,
-      "tests": 311,
+      "test_lines": 12160,
+      "tests": 314,
       "failures": 0,
       "test_seconds": 3.076,
-      "covered_lines": 3374,
+      "covered_lines": 3412,
       "uncovered_lines": 195
     }
   },
@@ -667,6 +667,14 @@
       "end": 368,
       "hash": "4d64038bf314e21d",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt (\"a store at a newer version is refused store_newer, exit 4, and not written\", \"a --since older than the retention is refused cursor_expired, exit 5\", \"a store that cannot be opened is refused bad_store; a cursor not handed out, usage\", \"a job whose runner cannot be spawned is refused no_runner and canceled, and its command runs again\", \"preflight preview, retry and follow preserve a single intent and job\" for no_job, \"a caller below a command's role is refused role_needed, 403, and the audit keeps the call; one with no credential, no_credential\" for bad_credential, \"an irreversible command without --confirm answers its plan and changes nothing; a plan unknown, another's, used or changed is refused and nothing runs; its plan runs it once\" for no_plan, plan_used and plan_changed) and cmd/main/management_wbtest.mbt (\"enroll and undo compare revisions and expire on both transports\" for plan_expired). The NotLost arm alone is reached by none: only the skeleton's @jobs.requeue raises it, and job resume goes through @jobs.transition, which answers a job not lost unchanged; it keeps the map of the skeleton's JobError whole"
+    },
+    {
+      "suite": "moonbit",
+      "file": "network/check.mbt",
+      "start": 105,
+      "end": 136,
+      "hash": "36ed3b32b7797810",
+      "reason": "run through the built program by local status projects metadata and counters without disclosing identities or inferring payload (doctor checks missing mappings and port drift, diagnose checks unknown accounting)"
     }
   ],
   "kept_mutants": [
@@ -706,8 +714,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 3855,
-      "test_seconds": 111.899
+      "uncovered_lines": 3817,
+      "test_seconds": 124.782
     }
   }
 }
