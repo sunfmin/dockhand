@@ -683,6 +683,14 @@
       "end": 73,
       "hash": "65ab0db95ad45ed3",
       "reason": "run through the built program by cmd/main/report_wbtest.mbt \"Linux report preserves network and recovery when an account read or process probe fails\" (the ps rows for /private/claude and claude count twice and 10 + 20 KiB become 30720 bytes for UID 803) and \"served report limits UID details to the owner and requires authentication\" (three processes, two users, two agents)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/dev_install.mbt",
+      "start": 180,
+      "end": 193,
+      "hash": "873e401803a1aeb4",
+      "reason": "run through the built program by cmd/main/dev_wbtest.mbt \"cached tools deduplicate and verify as standard users with explicit login handoff\" (preview leaves current absent, apply activates both pins and returns login status) and \"a personal proxy never falls through to direct and failed downloads resume from verified tools\" (port 30098, offline refusal and approved retry through the proxy)"
     }
   ],
   "kept_mutants": [
