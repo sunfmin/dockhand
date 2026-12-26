@@ -731,6 +731,30 @@
       "end": 159,
       "hash": "9f48d056b73f1053",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt \"changes --follow prints each change as its write commits, until its reader closes it\", \"changes --since a cursor answers each change after it once, and db export the store\", \"preflight preview, retry and follow preserve a single intent and job\" and cmd/main/backup_wbtest.mbt \"backup carries only portable intent and verifies without a live store\""
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/management.mbt",
+      "start": 81,
+      "end": 96,
+      "hash": "04b0222483be481c",
+      "reason": "run through the built program by cmd/main/management_wbtest.mbt \"enroll and undo compare revisions and expire on both transports\" (--dry-run and an unchanged or --if-revision write answer at once, a change answers a plan whose confirmation applies it, and an expired, used or competing one is refused) and \"grants restrict host duties and environment and revocation ends a pending plan\" (a plan is refused to another credential and to a revoked one)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/management.mbt",
+      "start": 238,
+      "end": 260,
+      "hash": "3f8959d1c6394085",
+      "reason": "run through the built program by cmd/main/management_wbtest.mbt \"enroll and undo compare revisions and expire on both transports\" (a competing plan is refused once the host's intent changed), \"concurrent enrollment against one inspected revision allows one change\" (--if-revision applies without a plan) and \"revoking a live credential closes its changes stream\" (bad_credential, exit 23, on the open stream)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/permission_path.mbt",
+      "start": 48,
+      "end": 66,
+      "hash": "3858474093779dbc",
+      "reason": "run through the built program by cmd/main/settings_wbtest.mbt \"path targets and Remote Desktop never borrow a bundle answer\" (the holder's unverified_path reaches the answer as its reason, never a grant); a granted or denied record needs the login's own home and the system TCC database, and service/holder_wbtest.mbt \"only a unique exact path record answers for an owned executable\" checks the script that reads it"
     }
   ],
   "kept_mutants": [

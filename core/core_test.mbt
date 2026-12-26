@@ -1305,3 +1305,42 @@ test "an account change resumes only its pending verb and names its undo" {
     }
   }
 }
+
+///|
+test "a stored tool receipt keeps only pins, versions and steps, and refuses a false one" {
+  fn receipt(pin : String, observed : String, proxy : String) -> Json {
+    {
+      "state": "active",
+      "writable": true,
+      "proxy": Json::string(proxy),
+      "rows": [
+        {
+          "pin": Json::string(pin),
+          "observed": Json::string(observed),
+          "step": "ready",
+          "login": "authenticated",
+          "cached": true,
+          "extra": "private",
+        },
+      ],
+    }
+  }
+
+  assert_eq(@core.tool_receipt(receipt("codex@1.2", "1.2", "off")), {
+    "state": "active",
+    "rows": [{ "pin": "codex@1.2", "observed": "1.2", "step": "ready" }],
+  })
+  for
+    bad in [
+      receipt("codex@1.2", "1.3", "off"),
+      receipt("codex@1.2", "1.2", "private"),
+      receipt("codex@unknown", "unknown", "off"),
+    ] {
+    let refused = try @core.tool_receipt(bad) catch {
+      _ => true
+    } noraise {
+      _ => false
+    }
+    assert_true(refused, msg=bad.stringify())
+  }
+}
