@@ -691,6 +691,14 @@
       "end": 193,
       "hash": "873e401803a1aeb4",
       "reason": "run through the built program by cmd/main/dev_wbtest.mbt \"cached tools deduplicate and verify as standard users with explicit login handoff\" (preview leaves current absent, apply activates both pins and returns login status) and \"a personal proxy never falls through to direct and failed downloads resume from verified tools\" (port 30098, offline refusal and approved retry through the proxy)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "core/dev.mbt",
+      "start": 170,
+      "end": 215,
+      "hash": "2557b9e411b7bb1d",
+      "reason": "run through the built program by cmd/main/dev_wbtest.mbt \"development templates are versioned locally and refuse incompatible pins\" (executing the printed confirmation for both pins matches the dry run) and \"a personal proxy never falls through to direct and failed downloads resume from verified tools\" (executes the printed source and apply commands with checksum, size, URL, cost, template, proxy and download allowance)"
     }
   ],
   "kept_mutants": [
