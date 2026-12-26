@@ -1,0 +1,40 @@
+{
+  "tree": "ba1666131ee74a75c0ad2334f81fcf935d02de11+04cdc44bf0245e87",
+  "picker": "codex:01a2b44d-de39-7531-8d74-2c5ade93f4bc:default",
+  "author": "claude-code:37dd6f2a-a0b9-5a4c-9f84-2dc1ab71a9f0:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "db/db.mbt:137:31: replace + with - in set_wal [m-2b3dfb17b6846136]",
+        "why": "An already expired deadline disables retries, which uncontended store opens will never expose.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/help.mbt:339:13: replace || with && in by_hand [m-e1f5cf0ed9f03ce5]",
+        "why": "A manually declared --json at only one scope would escape validation, and the added tests declare neither.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/help.mbt:657:74: replace false with true in Help::whole [m-a997681abfc45041]",
+        "why": "The full manual would repeat shared arguments under every command while standalone command help remains correct.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/parse.mbt:178:36: replace && with || in Help::json [m-3a256ae32d5e921f]",
+        "why": "An unrelated streaming command could force JSON output for ordinary commands, even on refused arguments.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/words.mbt:63:6: replace line == \"\" with false in indented [m-41b5773f507d0bfe]",
+        "why": "Blank lines inside nested multiline values would acquire spaces, which the two-line example without blank lines cannot detect.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 172
+}
