@@ -313,6 +313,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "The holder's command(args) hides foreground checks, target validation and Rex delivery. Desktop, Settings, sender and Screen Sharing reuse status() so the meaning of the console and foreground stays in one place. The viewer and enrollment share rex_live and rex_open for the stricter connected app and block check. Inlining them would duplicate the two delivery rules in ADRs 0022 and 0030. The holder and viewer labs exercise delivery and refusal with simulated host observations."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/settings.mbt",
+      "prod_lines": 102,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "mac_settings(args) keeps the holder's actions off the served paths and hides the platform checks, permission handoff, sender and reviewed Dock operations. One page map drives validation and execution. Settings, the screen owner and the sender share the completed login check. Moving those decisions to CLI dispatch would spread the rules of ADR 0029. CLI tests cover refusals and handoff, and the holder lab checks page selection, stale reviews and readback through command(args)."
     }
   ],
   "kept_spans": [
