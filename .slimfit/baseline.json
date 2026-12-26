@@ -699,6 +699,14 @@
       "end": 215,
       "hash": "2557b9e411b7bb1d",
       "reason": "run through the built program by cmd/main/dev_wbtest.mbt \"development templates are versioned locally and refuse incompatible pins\" (executing the printed confirmation for both pins matches the dry run) and \"a personal proxy never falls through to direct and failed downloads resume from verified tools\" (executes the printed source and apply commands with checksum, size, URL, cost, template, proxy and download allowance)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 145,
+      "end": 159,
+      "hash": "9f48d056b73f1053",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt \"changes --follow prints each change as its write commits, until its reader closes it\", \"changes --since a cursor answers each change after it once, and db export the store\", \"preflight preview, retry and follow preserve a single intent and job\" and cmd/main/backup_wbtest.mbt \"backup carries only portable intent and verifies without a live store\""
     }
   ],
   "kept_mutants": [
