@@ -675,6 +675,14 @@
       "end": 136,
       "hash": "36ed3b32b7797810",
       "reason": "run through the built program by local status projects metadata and counters without disclosing identities or inferring payload (doctor checks missing mappings and port drift, diagnose checks unknown accounting)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "core/resources.mbt",
+      "start": 59,
+      "end": 73,
+      "hash": "65ab0db95ad45ed3",
+      "reason": "run through the built program by cmd/main/report_wbtest.mbt \"Linux report preserves network and recovery when an account read or process probe fails\" (the ps rows for /private/claude and claude count twice and 10 + 20 KiB become 30720 bytes for UID 803) and \"served report limits UID details to the owner and requires authentication\" (three processes, two users, two agents)"
     }
   ],
   "kept_mutants": [
