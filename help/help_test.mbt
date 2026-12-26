@@ -74,3 +74,33 @@ test "manual validation reports missing code help and all topic faults together"
     "two topics are named `setup`", "topic `setup` does not open with a sentence",
   ])
 }
+
+///|
+test "a refused command line says every wrong value or the parser's reason, and whose help to read" {
+  let choice = (name, values) => {
+    @help.Arg::option(name, help="A choice.", values~)
+  }
+  let manual = @help.Help::new(
+    "tool",
+    text="Manage hosts.",
+    commands=[Entry("list")],
+    args=[
+      choice("sort", [("name", "By name."), ("age", "By age.")]),
+      choice("show", [("all", "Every host.")]),
+    ],
+  )
+  fn refused(argv : Array[String]) -> String raise {
+    guard manual.parse(argv) is Refused(why) else { fail("not refused") }
+    why
+  }
+
+  assert_eq(
+    refused(["list", "--sort", "size", "--show", "none"]),
+    "`--sort` takes `name`, `age`, not `size`; `--show` takes `all`, not `none`; run `tool list --help`",
+  )
+  let unknown = refused(["list", "--nosuch"])
+  assert_true(unknown.contains("--nosuch"), msg=unknown)
+  assert_true(unknown.has_suffix("; run `tool list --help`"), msg=unknown)
+  assert_false(unknown.has_prefix("error: "), msg=unknown)
+  assert_true(refused(["nosuch"]).has_suffix("; run `tool --help`"))
+}
