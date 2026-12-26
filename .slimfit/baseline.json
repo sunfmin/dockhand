@@ -739,6 +739,14 @@
       "end": 96,
       "hash": "04b0222483be481c",
       "reason": "run through the built program by cmd/main/management_wbtest.mbt \"enroll and undo compare revisions and expire on both transports\" (--dry-run and an unchanged or --if-revision write answer at once, a change answers a plan whose confirmation applies it, and an expired, used or competing one is refused) and \"grants restrict host duties and environment and revocation ends a pending plan\" (a plan is refused to another credential and to a revoked one)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/management.mbt",
+      "start": 238,
+      "end": 260,
+      "hash": "3f8959d1c6394085",
+      "reason": "run through the built program by cmd/main/management_wbtest.mbt \"enroll and undo compare revisions and expire on both transports\" (a competing plan is refused once the host's intent changed), \"concurrent enrollment against one inspected revision allows one change\" (--if-revision applies without a plan) and \"revoking a live credential closes its changes stream\" (bad_credential, exit 23, on the open stream)"
     }
   ],
   "kept_mutants": [
