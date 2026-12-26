@@ -731,6 +731,14 @@
       "end": 159,
       "hash": "9f48d056b73f1053",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt \"changes --follow prints each change as its write commits, until its reader closes it\", \"changes --since a cursor answers each change after it once, and db export the store\", \"preflight preview, retry and follow preserve a single intent and job\" and cmd/main/backup_wbtest.mbt \"backup carries only portable intent and verifies without a live store\""
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/management.mbt",
+      "start": 81,
+      "end": 96,
+      "hash": "04b0222483be481c",
+      "reason": "run through the built program by cmd/main/management_wbtest.mbt \"enroll and undo compare revisions and expire on both transports\" (--dry-run and an unchanged or --if-revision write answer at once, a change answers a plan whose confirmation applies it, and an expired, used or competing one is refused) and \"grants restrict host duties and environment and revocation ends a pending plan\" (a plan is refused to another credential and to a revoked one)"
     }
   ],
   "kept_mutants": [
