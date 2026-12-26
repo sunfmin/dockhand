@@ -305,6 +305,14 @@
       "commits_90d": 9,
       "commits_total": 9,
       "reason": "One private here_help supplies the Command manual with the holder's page for the index, here --help and help all. The changes track new delivery routes and Screen Sharing procedures. Moving them into dispatch or splitting the shared route and foreground instructions across pages would give callers no simpler interface. The manual and CLI tests check rendered guidance and the exclusion of /here from served paths."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/here.mbt",
+      "prod_lines": 105,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "The holder's command(args) hides foreground checks, target validation and Rex delivery. Desktop, Settings, sender and Screen Sharing reuse status() so the meaning of the console and foreground stays in one place. The viewer and enrollment share rex_live and rex_open for the stricter connected app and block check. Inlining them would duplicate the two delivery rules in ADRs 0022 and 0030. The holder and viewer labs exercise delivery and refusal with simulated host observations."
     }
   ],
   "kept_spans": [
