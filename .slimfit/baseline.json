@@ -2,11 +2,11 @@
   "suites": {
     "moonbit": {
       "prod_lines": 22973,
-      "test_lines": 12099,
-      "tests": 311,
+      "test_lines": 12160,
+      "tests": 314,
       "failures": 0,
       "test_seconds": 3.076,
-      "covered_lines": 3374,
+      "covered_lines": 3412,
       "uncovered_lines": 195
     }
   },
@@ -297,6 +297,30 @@
       "commits_90d": 11,
       "commits_total": 11,
       "reason": "Already deep enough: one function, mac_help, the single home of the mac command's manual and argument declarations, with no logic to move; main.mbt only lists it, as it does each sibling command file. Its lines are help text, and its 11 commits in 90 days each document a behaviour as it landed (setup, permissions, desktop, settings, TCC scope), which is where that text belongs. Asserted by cmd/main/main_wbtest.mbt (\"the manual is whole\", \"help explains Mac privacy/TCC, Screen Sharing and unlock automation boundaries upfront\")"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/here.mbt",
+      "prod_lines": 121,
+      "commits_90d": 9,
+      "commits_total": 9,
+      "reason": "One private here_help supplies the Command manual with the holder's page for the index, here --help and help all. The changes track new delivery routes and Screen Sharing procedures. Moving them into dispatch or splitting the shared route and foreground instructions across pages would give callers no simpler interface. The manual and CLI tests check rendered guidance and the exclusion of /here from served paths."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/here.mbt",
+      "prod_lines": 105,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "The holder's command(args) hides foreground checks, target validation and Rex delivery. Desktop, Settings, sender and Screen Sharing reuse status() so the meaning of the console and foreground stays in one place. The viewer and enrollment share rex_live and rex_open for the stricter connected app and block check. Inlining them would duplicate the two delivery rules in ADRs 0022 and 0030. The holder and viewer labs exercise delivery and refusal with simulated host observations."
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/settings.mbt",
+      "prod_lines": 102,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "mac_settings(args) keeps the holder's actions off the served paths and hides the platform checks, permission handoff, sender and reviewed Dock operations. One page map drives validation and execution. Settings, the screen owner and the sender share the completed login check. Moving those decisions to CLI dispatch would spread the rules of ADR 0029. CLI tests cover refusals and handoff, and the holder lab checks page selection, stale reviews and readback through command(args)."
     }
   ],
   "kept_spans": [
@@ -667,6 +691,46 @@
       "end": 368,
       "hash": "4d64038bf314e21d",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt (\"a store at a newer version is refused store_newer, exit 4, and not written\", \"a --since older than the retention is refused cursor_expired, exit 5\", \"a store that cannot be opened is refused bad_store; a cursor not handed out, usage\", \"a job whose runner cannot be spawned is refused no_runner and canceled, and its command runs again\", \"preflight preview, retry and follow preserve a single intent and job\" for no_job, \"a caller below a command's role is refused role_needed, 403, and the audit keeps the call; one with no credential, no_credential\" for bad_credential, \"an irreversible command without --confirm answers its plan and changes nothing; a plan unknown, another's, used or changed is refused and nothing runs; its plan runs it once\" for no_plan, plan_used and plan_changed) and cmd/main/management_wbtest.mbt (\"enroll and undo compare revisions and expire on both transports\" for plan_expired). The NotLost arm alone is reached by none: only the skeleton's @jobs.requeue raises it, and job resume goes through @jobs.transition, which answers a job not lost unchanged; it keeps the map of the skeleton's JobError whole"
+    },
+    {
+      "suite": "moonbit",
+      "file": "network/check.mbt",
+      "start": 105,
+      "end": 136,
+      "hash": "36ed3b32b7797810",
+      "reason": "run through the built program by local status projects metadata and counters without disclosing identities or inferring payload (doctor checks missing mappings and port drift, diagnose checks unknown accounting)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "core/resources.mbt",
+      "start": 59,
+      "end": 73,
+      "hash": "65ab0db95ad45ed3",
+      "reason": "run through the built program by cmd/main/report_wbtest.mbt \"Linux report preserves network and recovery when an account read or process probe fails\" (the ps rows for /private/claude and claude count twice and 10 + 20 KiB become 30720 bytes for UID 803) and \"served report limits UID details to the owner and requires authentication\" (three processes, two users, two agents)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/dev_install.mbt",
+      "start": 180,
+      "end": 193,
+      "hash": "873e401803a1aeb4",
+      "reason": "run through the built program by cmd/main/dev_wbtest.mbt \"cached tools deduplicate and verify as standard users with explicit login handoff\" (preview leaves current absent, apply activates both pins and returns login status) and \"a personal proxy never falls through to direct and failed downloads resume from verified tools\" (port 30098, offline refusal and approved retry through the proxy)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "core/dev.mbt",
+      "start": 170,
+      "end": 215,
+      "hash": "2557b9e411b7bb1d",
+      "reason": "run through the built program by cmd/main/dev_wbtest.mbt \"development templates are versioned locally and refuse incompatible pins\" (executing the printed confirmation for both pins matches the dry run) and \"a personal proxy never falls through to direct and failed downloads resume from verified tools\" (executes the printed source and apply commands with checksum, size, URL, cost, template, proxy and download allowance)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 145,
+      "end": 159,
+      "hash": "9f48d056b73f1053",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt \"changes --follow prints each change as its write commits, until its reader closes it\", \"changes --since a cursor answers each change after it once, and db export the store\", \"preflight preview, retry and follow preserve a single intent and job\" and cmd/main/backup_wbtest.mbt \"backup carries only portable intent and verifies without a live store\""
     }
   ],
   "kept_mutants": [
@@ -706,8 +770,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 3855,
-      "test_seconds": 111.899
+      "uncovered_lines": 3817,
+      "test_seconds": 124.782
     }
   }
 }
