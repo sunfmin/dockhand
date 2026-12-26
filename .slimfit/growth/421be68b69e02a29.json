@@ -1,0 +1,10 @@
+{
+  "tree": "c308220223a4f0c3e98509adf897ab58f39c1ee2+d1fba762150c532c",
+  "lines": 148,
+  "serves": "dockhand#50",
+  "considered": "core/words.mbt, help/words.mbt and the --json code, which dockhand's own main.mbt does not call yet: tide-cli upgrade writes them whole, and writes them again if deleted",
+  "reviewer": "codex:01a2b446-6b0d-76c2-9daf-7ec8dbdd147e:default",
+  "author": "claude-code:5af8a251-df35-523e-a053-ecf28f1cbf5b:opus",
+  "cut": "help/help.mbt: derive whether to list shared arguments from the existing heading level and drop the shared parameter and both call-site arguments. help/words.mbt: replace the holds match with a single condition checking multiple lines or a nonempty object or array. output/output.mbt: expose print_line as words and reuse it in answer and markdown, removing the forwarding wrapper.",
+  "answer": "Not made: all three files are the tide-cli skeleton's, held by the hash in their header. An edit here makes them neither the skeleton's nor dockhand's (tide-cli doctor's edited rule) and undoes the upgrade this change is; such a cut belongs in tide-cli's skeleton."
+}
