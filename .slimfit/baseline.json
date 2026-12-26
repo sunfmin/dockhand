@@ -297,6 +297,14 @@
       "commits_90d": 11,
       "commits_total": 11,
       "reason": "Already deep enough: one function, mac_help, the single home of the mac command's manual and argument declarations, with no logic to move; main.mbt only lists it, as it does each sibling command file. Its lines are help text, and its 11 commits in 90 days each document a behaviour as it landed (setup, permissions, desktop, settings, TCC scope), which is where that text belongs. Asserted by cmd/main/main_wbtest.mbt (\"the manual is whole\", \"help explains Mac privacy/TCC, Screen Sharing and unlock automation boundaries upfront\")"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/here.mbt",
+      "prod_lines": 121,
+      "commits_90d": 9,
+      "commits_total": 9,
+      "reason": "One private here_help supplies the Command manual with the holder's page for the index, here --help and help all. The changes track new delivery routes and Screen Sharing procedures. Moving them into dispatch or splitting the shared route and foreground instructions across pages would give callers no simpler interface. The manual and CLI tests check rendered guidance and the exclusion of /here from served paths."
     }
   ],
   "kept_spans": [
