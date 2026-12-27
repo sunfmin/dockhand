@@ -3,7 +3,6 @@ fn back_help() -> @help.CommandHelp {
   @help.CommandHelp::new(
     "back",
     group="Run by the account holder",
-    request=false,
     text=(
       #|Let an authorized peer SSH back to your personal Mac after login or during a foreground session.
       #|
@@ -45,41 +44,5 @@ fn back_help() -> @help.CommandHelp {
       #|
       #|Review dockhand back revoke 30096 and run its confirm line with the current ID. Draining preserves active work until logout. Ctrl-C also requests shutdown. Check status for stopped. A stopped supervisor leaves inert records under ~/.dockhand/back and no authorization to restart. After interruption check both ports, then authorize again if needed. Leave prior services and aliases intact for rollback.
     ),
-    args=[
-      @help.Arg::positional(
-        "verb",
-        required=false,
-        help="Return SSH operation.",
-        values=[
-          ("setup", "Install or update the login jobs and peer alias."),
-          ("status", "List login jobs, or inspect one foreground port."),
-          ("remove", "Remove one login tunnel and its grant on both sides."),
-          ("enable", "Run one foreground connection."),
-          ("revoke", "Drain a foreground connection."),
-          ("receive", "Internal foreground receiver on the peer."),
-          ("tunnel", "Internal runner for the personal Mac’s LaunchAgent."),
-        ],
-      ),
-      @help.Arg::positional(
-        "target",
-        required=false,
-        help="SSH destination for setup, remove, enable and tunnel. Port for receive, revoke or foreground status.",
-      ),
-      @help.Arg::positional(
-        "peer-port",
-        required=false,
-        help="Peer port for enable or tunnel.",
-      ),
-      @help.Arg::positional(
-        "local-port",
-        required=false,
-        help="Personal sshd port for enable.",
-      ),
-      @help.Arg::option("port", help="Select the peer port during setup."),
-      @help.Arg::flag("dry-run", help="Preview the change."),
-      @help.Arg::flag("apply", help="Apply setup or removal."),
-      @help.Arg::flag("authorize", help="Approve a foreground session."),
-      @help.Arg::option("confirm", help="Current foreground ID to revoke."),
-    ],
   )
 }

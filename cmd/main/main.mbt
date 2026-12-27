@@ -721,12 +721,6 @@ fn help(manual : @help.Help[Command], args : @argparse.Matches) -> Unit {
 }
 
 ///|
-fn local_holder(argv : Array[String]) -> Unit {
-  @service.holder(argv[0], argv[1:].to_owned())
-  finish(@core.Answer::usage("Check /usr/bin/python3 on the local Mac."))
-}
-
-///|
 /// Entry point: parse argv into a `Request`, carry it to `handle`, print its
 /// `Answer` with the exit code it derives.
 async fn main {
@@ -747,9 +741,19 @@ async fn main {
   if argv is ["mac", "permission", ..] {
     return finish(@service.mac_permission(argv[2:].to_owned()))
   }
-  if argv is ["here" | "tools" | "proxy", verb, ..] &&
-    !(verb is ("--help" | "-h")) {
-    return local_holder(argv)
+  let back_global = argv is ["back", ..] &&
+    argv.any(arg => {
+      arg is ("--help" | "-h" | "--db" | "--server") ||
+      arg.has_prefix("--db=") ||
+      arg.has_prefix("--server=")
+    })
+  if argv is ["here" | "tools" | "back" | "proxy", verb, ..] &&
+    !(verb is ("--help" | "-h")) &&
+    !back_global {
+    @service.holder(argv[0], argv[1:].to_owned())
+    return finish(
+      @core.Answer::usage("Check /usr/bin/python3 on the local Mac."),
+    )
   }
   let manual = manual()
   match manual.help.parse(argv, env=@env.get_env_vars()) {
@@ -838,22 +842,9 @@ async fn main {
       )
     Run(Here, _) => @output.markdown(manual.help.command_help("here"))
     Run(Tools, _) => @output.markdown(manual.help.command_help("tools"))
-    Run(Back, args) => {
-      guard argv[0] == "back" &&
-        given(args, "server") is None &&
-        given(args, "db") is None else {
-        return finish(
-          @core.Answer::usage(
-            "Run dockhand back locally without --server or --db.",
-          ),
-        )
-      }
-      if argv.length() == 1 {
-        @output.markdown(manual.help.command_help("back"))
-      } else {
-        local_holder(argv)
-      }
-    }
+    Run(Back, _) if argv.length() != 1 =>
+      finish(@core.Answer::usage("Omit --server and --db for dockhand back."))
+    Run(Back, _) => @output.markdown(manual.help.command_help("back"))
     Run(Proxy, _) => @output.markdown(manual.help.command_help("proxy"))
     Run(Dev, args) => {
       fn amount(key : String) {
