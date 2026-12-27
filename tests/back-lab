@@ -1,0 +1,454 @@
+#!/usr/bin/env python3
+"""Run the installed holder code in disposable Mac homes. All host calls are intercepted."""
+import base64, os, plistlib, subprocess, sys
+from pathlib import Path
+from unittest.mock import patch
+
+work = Path(sys.argv[1]).resolve()
+source = (work/'client').read_text()
+os.environ.clear()
+peer = 'ana@studio'
+domain = 'gui/'+str(os.getuid())
+sshd = 'ssh-back.sshd'
+tunnel = 'ssh-back.tunnel.ana-studio'
+state = Path('.local/state/ssh-back')
+agents = Path('Library/LaunchAgents')
+prefix = work/'brew'
+installed = prefix/'bin/dockhand'
+cellar = prefix/'Cellar/dockhand/1.0/bin/dockhand'
+cellar.parent.mkdir(parents=True)
+cellar.touch(mode=0o700)
+installed.parent.mkdir()
+installed.symlink_to(cellar)
+os.environ['PATH'] = str(installed.parent)
+real_run, real_popen = subprocess.run, subprocess.Popen
+bin_dir = work/'peer-bin'
+bin_dir.mkdir()
+remote = work/'studio'
+remote.mkdir()
+keys = remote/'.ssh'
+config, pins = keys/'config', keys/'known_hosts.ssh-back'
+identity = keys/'id_ed25519_back'
+
+
+def public(letter):
+    raw = b'\0\0\0\x0bssh-ed25519\0\0\0 '+letter*32
+    return b'ssh-ed25519 '+base64.b64encode(raw)
+
+
+def program(name, script):
+    file = bin_dir/name
+    file.write_text('#!/bin/sh\nset -eu\n'+script)
+    file.chmod(0o700)
+
+
+program('ssh-keygen', r'''
+while [ "$1" != -f ]; do shift; done
+[ "$2" = "$HOME/.ssh/id_ed25519_back" ] && [ ! -f "$2" ] || exit 1
+echo dedicated-private > "$2"
+echo "$PUBLIC peer" > "$2.pub"
+''')
+program('ssh', r'''
+echo "$*" >> "$HOME/checked"
+echo BACK-OK
+''')
+# A real Perl and shell run the peer payload, with no network or host PATH.
+socket = bin_dir/'IO/Socket/INET.pm'
+socket.parent.mkdir(parents=True)
+socket.write_text(r'''
+package IO::Socket::INET;
+sub new {
+    my ($class,%args) = @_;
+    if ($args{LocalAddr} eq '127.0.0.1') {
+        return undef if grep { $_ eq $args{LocalPort} } split /,/, $ENV{BUSY};
+        return bless {}, $class;
+    }
+    die unless $args{PeerAddr} eq '127.0.0.1' && $args{PeerPort} == 20296;
+    open my $fh, '<', \$ENV{BANNER} or die;
+    return $fh;
+}
+1;
+''')
+
+
+class Host:
+    """One launchd domain per home, a single SSH account shared by both."""
+    def __init__(self):
+        self.jobs = {}
+        self.events = []
+        self.busy = ''
+        self.base = '20200'
+        self.banner = 'SSH-2.0-Lab\n'
+        self.replies = []
+        self.conflict = None
+        self.attempts = 0
+        self.delay = 0
+
+    def ssh(self,argv,data):
+        assert argv[-2] in (peer,peer+'2')
+        assert 'BatchMode=yes' in argv and 'StrictHostKeyChecking=yes' in argv
+        assert b'private' not in data and 'private' not in argv[-1]
+        assert b'/usr/bin/ssh' not in data and '/usr/bin/ssh' not in argv[-1]
+        if self.replies:
+            return self.replies.pop(0)
+        env = dict(HOME=str(remote),PATH=str(bin_dir),DEV_PORT_BASE=self.base,
+                   PERL5LIB=str(bin_dir),BUSY=self.busy,BANNER=self.banner,PUBLIC=public(b'P').decode())
+        with patch('subprocess.Popen',real_popen):
+            p = real_run(['/bin/sh','-c',argv[-1]],input=data,cwd=remote,env=env,
+                         timeout=10,capture_output=True)
+        if p.stderr:
+            sys.stderr.buffer.write(p.stderr)
+        return p.stdout  # Tailscale reports exit 0 even on failure.
+
+    def call(self,argv,**kw):
+        home = Path(kw['env']['HOME'])
+        assert home.parent==work
+        exe,*args = map(str,argv)
+        data,rc = b'',0
+        if exe=='/usr/sbin/scutil':
+            assert args==['--get','LocalHostName']
+            data = home.name.encode()+b'\n'
+        elif exe=='/usr/bin/ssh-keygen':
+            key = home/state/'ssh_host_ed25519_key'
+            assert args[args.index('-f')+1]==str(key) and not key.exists()
+            key.write_bytes(b'local-private')
+            Path(str(key)+'.pub').write_bytes(public(home.name[0].encode())+b' host\n')
+        elif exe=='/usr/sbin/sshd':
+            assert args==['-t','-f',str(home/state/'sshd_config')]
+        elif exe=='/usr/sbin/lsof':
+            assert '-iTCP:2222' in args
+            data = f'p42\ncsshd\nu{os.getuid()}\nn127.0.0.1:2222\n'.encode()
+        elif exe=='/usr/bin/nettop':
+            assert args==['-P','-L','1','-n','-x','-p','12345','-J','bytes_in']
+            data = f',bytes_in,\nssh.12345,{self.received},\n'.encode()
+        elif exe=='/bin/launchctl':
+            verb,target,*rest = args
+            if verb=='bootstrap':
+                assert target==domain
+                file = Path(rest[0])
+                plist = plistlib.loads(file.read_bytes())
+                label = plist['Label']
+                assert file==home/agents/(label+'.plist')
+                assert plist['RunAtLoad'] and plist['KeepAlive'] and plist['ThrottleInterval']==30
+                assert (home,label) not in self.jobs
+                self.jobs[home,label] = plist
+                self.events.append((verb,label))
+            else:
+                assert target.startswith(domain+'/')
+                label = target.split('/')[-1]
+                if (home,label) not in self.jobs:
+                    rc = 113
+                elif verb=='print':
+                    file = home/agents/(label+'.plist')
+                    pid = 42 if label==sshd else os.getpid()
+                    data = f'{target} = {{\n\tpath = {file}\n\tstate = running\n\tpid = {pid}\n}}\n'.encode()
+                else:
+                    assert verb=='bootout'
+                    del self.jobs[home,label]
+                    self.events.append((verb,label))
+        elif exe=='/usr/bin/ssh':
+            if not kw.get('input'):
+                self.attempts += 1
+                if self.conflict:
+                    assert kw['timeout']<=5 and self.attempts==1
+                    with (home/state/(tunnel+'.log')).open('ab') as log:
+                        log.write(self.conflict)
+                    raise subprocess.TimeoutExpired(argv,kw['timeout'])
+                if self.attempts<=self.delay:
+                    return subprocess.CompletedProcess(argv,0,b'\nssh-back-exit 255\n')
+            data = self.ssh(argv,kw.get('input') or b'')
+        else:
+            raise AssertionError(argv)
+        if kw.get('text'):
+            data = data.decode()
+        p = subprocess.CompletedProcess(argv,rc,data,b'')
+        if kw.get('check'):
+            p.check_returncode()
+        return p
+
+
+def mac(name):
+    home = work/name
+    home.mkdir(exist_ok=True)
+    os.environ['HOME'] = str(home)
+    c = dict(__name__='lab')
+    exec(source,c)
+    c.update(holder=lambda:'ana',dockhand=str(cellar))
+    return c
+
+
+def refuse(c, *args):
+    try:
+        c['command'](list(args))
+    except (ValueError,OSError,subprocess.SubprocessError):
+        return c['fix']
+    raise AssertionError(args)
+
+
+def preview():
+    c = mac('Air')
+    run = c['command']
+    with patch('subprocess.run') as call:
+        call.return_value = subprocess.CompletedProcess([],0,b'Air\n')
+        plan = run(['setup',peer])
+        assert plan==run(['setup',peer,'--dry-run'])
+        assert plan['peer']==peer and plan['port'] is None and plan['alias']=='air'
+        assert plan['undo']==['dockhand back remove ana@studio --apply']
+        assert run(['setup',peer,'--port','20295','--dry-run'])['port']==20295
+        assert run(['remove',peer])==run(['remove',peer,'--dry-run'])
+        for args in (['setup','-bad'],['setup','test;id'],['setup','studio\nHost *'],
+                     ['setup',peer,'--port','22'],['setup',peer,'--port','65536'],
+                     ['setup',peer,'--dry-run','--apply'],['remove',peer,'--port','20296'],
+                     ['remove',peer,'--confirm'],['tunnel',peer,'20296'],['status','--apply']):
+            refuse(c,*args)
+        assert all(a.args[0]==['/usr/sbin/scutil','--get','LocalHostName'] for a in call.call_args_list)
+        assert not list(c['home'].iterdir())
+        del c['holder']
+        exec(source,c)
+        c['uid'] = 0
+        call.reset_mock()
+        for verb in ('setup','remove','tunnel'):
+            assert 'login' in refuse(c,verb,peer,'--apply')
+        assert 'login' in refuse(c,'status')
+        call.assert_not_called()
+
+
+def setup():
+    host = Host()
+    air,pro = mac('Air'),mac('Pro')
+    apply = ['setup',peer,'--apply']
+    a,b = air['home'],pro['home']
+    with patch('subprocess.run',host.call):
+        assert air['command'](apply)['port']==20296
+        assert pro['command'](apply)['port']==20295
+        assert len(host.jobs)==4
+        for home,alias,port in [(a,'air',20296),(b,'pro',20295)]:
+            root = home/state
+            assert host.jobs[home,sshd]['ProgramArguments']==[
+                '/usr/sbin/sshd','-D','-f',str(root/'sshd_config'),'-E',str(root/'sshd.log')]
+            assert host.jobs[home,tunnel]['ProgramArguments']==[
+                str(installed),'back','tunnel',peer,str(port),'--apply']
+            assert host.jobs[home,tunnel]['StandardErrorPath']==str(root/(tunnel+'.log'))
+            lines = (root/'sshd_config').read_text().splitlines()
+            for line in ('Port 2222','ListenAddress 127.0.0.1','AllowUsers ana','PermitRootLogin no',
+                         'PubkeyAuthentication yes','PasswordAuthentication no','KbdInteractiveAuthentication no',
+                         'UsePAM no','AuthorizedKeysFile .ssh/authorized_keys','Subsystem sftp /usr/libexec/sftp-server'):
+                assert line in lines, line
+            assert (home/'.ssh/authorized_keys').read_bytes()==(
+                b'from="127.0.0.1,::1",no-agent-forwarding '+public(b'P')+b' ssh-back:ana@studio\n')
+            assert (root.stat().st_mode & 0o777)==0o700
+            assert (home/'.ssh/authorized_keys').stat().st_mode & 0o777==0o600
+            block = config.read_text().split('Host '+alias+'\n')[1].split('# <<< ssh-back '+alias)[0]
+            for line in ('HostName 127.0.0.1','Port '+str(port),'User ana',
+                         'IdentityFile ~/.ssh/id_ed25519_back','IdentitiesOnly yes',
+                         'HostKeyAlias '+alias,'UserKnownHostsFile ~/.ssh/known_hosts.ssh-back',
+                         'StrictHostKeyChecking yes'):
+                assert '  '+line+'\n' in block, line
+            assert alias.encode()+b' '+public(home.name[0].encode()) in pins.read_bytes().splitlines()
+        assert identity.read_bytes()==b'dedicated-private\n'
+        checks = (remote/'checked').read_text().splitlines()
+        assert ' air ' in checks[0] and ' pro ' in checks[1]
+        host.events.clear()
+        assert air['command'](apply)['port']==20296 and not host.events
+        assert pro['command'](['setup',peer,'--port','20245','--apply'])['port']==20245
+        assert host.events==[('bootout',tunnel),('bootstrap',tunnel)]
+        host.events.clear()
+        assert pro['command'](apply)['port']==20245 and not host.events
+        assert config.read_text().count('Host pro\n')==1
+        assert pins.read_bytes().count(b'pro ')==1
+        assert (b/'.ssh/authorized_keys').read_bytes().count(b'ssh-back:')==1
+
+
+def ports():
+    c = mac('Air')
+    host = Host()
+    keys.mkdir()
+    old = b'# >>> ssh-back pro\nHost pro\n  Port 20296\n# <<< ssh-back pro\nHost kept\n\tport=20295\n'
+    config.write_bytes(old)
+    host.busy = '20294'
+    run = c['command']
+    with patch('subprocess.run',host.call), patch('time.sleep') as sleep:
+        for value in ['20296','20294']:
+            fix = refuse(c,'setup',peer,'--port',value,'--apply')
+            assert 'in use' in fix and value in fix and '--port' in fix,fix
+        for value in ['20199','20297','20298','20299','20300']:
+            assert 'DEV_PORT_BASE' in refuse(c,'setup',peer,'--port',value,'--apply')
+        assert config.read_bytes()==old and not identity.exists()
+        host.base = ''
+        assert '--port' in refuse(c,'setup',peer,'--apply')
+        host.base = '20200'
+        host.busy = ','.join(str(n) for n in range(20200,20297))
+        assert 'free' in refuse(c,'setup',peer,'--apply')
+        assert config.read_bytes()==old and host.attempts==0
+        host.busy = '20294'
+        log = c['home']/state/(tunnel+'.log')
+        log.write_bytes(b'Error: remote port forwarding failed for listen port 20293\n')
+        host.delay = 2
+        assert run(['setup',peer,'--apply'])['port']==20293 and host.attempts==3
+        host.attempts = 0
+        sleep.reset_mock()
+        host.conflict = b'Error: remote port forwarding failed for listen port 20292\r\n'
+        fix = refuse(c,'setup',peer,'--port','20292','--apply')
+        assert '20292' in fix and 'in use' in fix and '--port' in fix,fix
+        assert host.attempts==1 and sum(a.args[0] for a in sleep.call_args_list)<1
+
+
+def failed():
+    c = mac('Air')
+    host = Host()
+    good = b'PORT 20296\nPUBKEY '+public(b'P')+b'\n'
+    with patch('subprocess.run',host.call):
+        for reply in (b'',good,good+b'\nssh-back-exit 23\n',
+                      good+b'\nssh-back-exit 0\nssh-back-exit 1\n',
+                      good+b'injected\n\nssh-back-exit 0\n'):
+            host.replies = [reply]
+            assert 'SSH' in refuse(c,'setup',peer,'--apply')
+            assert (c['home'],tunnel) not in host.jobs
+            assert not (c['home']/'.ssh/authorized_keys').exists()
+
+
+def watch():
+    c = mac('Air')
+    host = Host()
+    run = c['command']
+    class Tunnel:
+        pid = 12345
+        stopped = False
+        def __init__(self,argv,**kwargs):
+            assert argv[0]=='/usr/bin/ssh' and argv[-1]==peer
+            assert argv[argv.index('-R')+1]=='127.0.0.1:20296:127.0.0.1:2222'
+            for arg in ('-N','ExitOnForwardFailure=yes','ServerAliveInterval=30','ServerAliveCountMax=3',
+                        'ControlPath=none','ControlMaster=no','BatchMode=yes','StrictHostKeyChecking=yes'):
+                assert arg in argv,arg
+            assert kwargs.get('stderr') is None  # Inherit the LaunchAgent's log.
+        def poll(self):
+            return 1 if self.stopped else None
+        def wait(self,timeout=None):
+            if self.stopped:
+                return 1
+            assert timeout==60 and steps
+            banner,amount = steps.pop(0)
+            if banner is None:
+                host.replies = [b'NO-BANNER\n\nssh-back-exit 1\n']
+            elif banner=='gone':
+                self.stopped = True
+                return 255
+            else:
+                host.banner = banner
+            host.received += amount
+            raise subprocess.TimeoutExpired('ssh',60)
+        def terminate(self):
+            assert not self.stopped and not steps,steps
+            self.stopped = True
+            ended.append(True)
+        def send_signal(self,_):
+            pass
+    bad = ('SSH-1.0-old\n',65535)
+    good = ('SSH-2.0-OpenSSH_10.5\n',0)
+    busy = ('',65536)
+    with patch('subprocess.run',host.call), patch('signal.signal'):
+        run(['setup',peer,'--apply'])
+        args = host.jobs[c['home'],tunnel]['ProgramArguments'][2:]
+        refuse(c,'tunnel',peer,'20295','--apply')
+        for steps in ([bad,bad],[bad,good,bad,bad],[bad,busy,bad,bad],
+                      [bad,(None,0),bad],[good,('gone',0)]):
+            ended = []
+            host.received = 1_000_000
+            lost = steps[-1][0]=='gone'
+            with patch('subprocess.Popen',Tunnel):
+                try:
+                    run(args)
+                except SystemExit as e:
+                    assert e.code==1
+                else:
+                    raise AssertionError('expected a restart')
+            assert not steps and ended==([] if lost else [True])
+            assert not host.replies
+
+
+def takeover():
+    host = Host()
+    c = mac('Air')
+    run = c['command']
+    home = c['home']
+    old = home/'.ssh/ssh-back'
+    old.mkdir(parents=True)
+    key = 'ssh_host_ed25519_key'
+    (old/key).write_bytes(b'original local private')
+    (old/(key+'.pub')).write_bytes(public(b'Z')+b' legacy\n')
+    auth = home/'.ssh/authorized_keys'
+    foreign = b'# local\r\nkeep ssh-back:ana@studio2\nkeep ssh-back:ana@studio more\n\xffno newline'
+    auth.write_bytes(b'old ssh-back:ana@studio\n'+foreign)
+    (home/agents).mkdir(parents=True)
+    def seed(label,argv):
+        plist = dict(Label=label,ProgramArguments=argv,RunAtLoad=True,KeepAlive=True,
+                     ThrottleInterval=30,StandardErrorPath=str(old/(label+'.log')))
+        (home/agents/(label+'.plist')).write_bytes(plistlib.dumps(plist))
+        host.jobs[home,label] = plist
+    seed(sshd,['/usr/sbin/sshd','-D','-f',str(old/'sshd_config'),'-E',str(old/'sshd.log')])
+    seed(tunnel,['/bin/bash','/old/ssh-back.sh','--run',peer,'20242'])
+    seed(tunnel+'2',['/usr/bin/ssh','-N','-R','127.0.0.1:20496:127.0.0.1:2222',peer+'2'])
+    keys.mkdir()
+    identity.write_bytes(b'original peer private')
+    Path(str(identity)+'.pub').write_bytes(public(b'P')+b' peer\n')
+    legacy = '# >>> ssh-back air（由 ssh-back.sh 管理）\nHost air\n  Port 20242\n# <<< ssh-back air\n'.encode()
+    theirs = (b'# >>> ssh-back air2\nHost air2\n  Port 20296\n# <<< ssh-back air2\n'
+              b'Host elsewhere\r\n  User somebody\r\n#\xffno newline')
+    config.write_bytes(legacy+theirs)
+    other_pins = b'air2 not-ours\r\nelsewhere keep\xff'
+    pins.write_bytes(b'air '+public(b'Z')+b'\n'+other_pins)
+    host.busy = '20242'
+    with patch('subprocess.run',host.call):
+        status = run(['status'])
+        assert status['sshd']=='running' and status['tunnels']==[
+            dict(peer=peer,port=20242,state='running',runner='ssh-back.sh'),
+            dict(peer=peer+'2',port=20496,state='running',runner='ssh')]
+        assert not host.events
+        assert run(['setup',peer,'--apply'])['port']==20242
+        assert not old.exists() and (home/state/key).read_bytes()==b'original local private'
+        assert pins.read_bytes()==b'air '+public(b'Z')+b'\n'+other_pins
+        assert config.read_bytes().endswith(theirs) and config.read_bytes().count(b'Host air\n')==1
+        assert len(host.jobs)==3 and len(list((home/agents).iterdir()))==3
+        assert run(['status'])['tunnels'][0]==dict(peer=peer,port=20242,state='running',runner='dockhand')
+        assert auth.read_bytes().endswith(foreign) and b'old ' not in auth.read_bytes()
+        assert identity.read_bytes()==b'original peer private'
+        host.events.clear()
+        remove = ['remove',peer,'--apply']
+        assert not run(['remove',peer,'--dry-run'])['applied'] and not host.events
+        # Two different destinations can have the same legacy label.
+        refuse(c,'remove','ana-studio','--apply')
+        refuse(c,'setup','ana-studio','--apply')
+        assert not host.events
+        assert run(remove)['remote_removed']
+        assert host.events==[('bootout',tunnel)]
+        assert run(['status'])['tunnels']==status['tunnels'][1:]
+        assert not (home/state/(tunnel+'.log')).exists()
+        assert config.read_bytes()==theirs and pins.read_bytes()==other_pins and auth.read_bytes()==foreign
+        assert (home/state/key).exists() and identity.read_bytes()==b'original peer private'
+        assert run(remove)['remote_removed'] and host.events==[('bootout',tunnel)]
+
+
+def offline():
+    host = Host()
+    c = mac('Air')
+    run = c['command']
+    home = c['home']
+    with patch('subprocess.run',host.call):
+        assert run(['status'])==dict(sshd='not loaded',tunnels=[])
+        run(['setup',peer,'--apply'])
+        host.replies = [b'REMOVED\n\nssh-back-exit 12\n']
+        remove = ['remove',peer,'--apply']
+        fix = refuse(c,*remove)
+        assert 'local' in fix.lower() and 'peer' in fix.lower() and 'back remove ana@studio --apply' in fix
+        assert not host.jobs and not list((home/agents).iterdir())
+        assert (home/'.ssh/authorized_keys').read_bytes()==b''
+        assert (home/state/'ssh_host_ed25519_key').exists()
+        assert config.read_bytes() and pins.read_bytes()
+        assert run(remove)['remote_removed']
+        assert not config.read_bytes() and not pins.read_bytes() and identity.exists()
+        assert run(['status'])==dict(sshd='not loaded',tunnels=[])
+
+
+with patch('subprocess.Popen',side_effect=AssertionError('unexpected host process')):
+    globals()[sys.argv[3]]()
+print('passed')

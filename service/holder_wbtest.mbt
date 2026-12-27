@@ -1,5 +1,9 @@
 ///|
-async fn holder_lab(name : String, lab~ : String = "tests/holder-lab") -> Unit {
+async fn holder_lab(
+  name : String,
+  lab~ : String = "tests/holder-lab",
+  args~ : Array[String] = [],
+) -> Unit {
   let root = @tempdir.make("holder-")
   defer @fs.remove(root, recursive=true)
   @fs.write_text(
@@ -18,7 +22,7 @@ async fn holder_lab(name : String, lab~ : String = "tests/holder-lab") -> Unit {
   defer test_path_lock.release()
   let result = @process.run(
     "python3",
-    ["-I", "-S", lab, root, name],
+    ["-I", "-S", lab, root, name, ..args],
     stdout=Collect,
     stderr=Collect,
     accepted_exit_code=_ => true,

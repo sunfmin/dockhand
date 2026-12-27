@@ -1,0 +1,257 @@
+///|
+let back_login : String =
+  #|import plistlib
+  #|agents = home/'Library/LaunchAgents'
+  #|private = home/'.local/state/ssh-back'
+  #|keys = home/'.ssh'
+  #|legacy = keys/'ssh-back'
+  #|domain = 'gui/'+str(uid)
+  #|sshd = 'ssh-back.sshd'
+  #|local_port = 2222
+  #|
+  #|def installed():
+  #|    # Python replaced Dockhand. Keep the invoking link, or recover the
+  #|    # stable Homebrew link when argv[0] was already resolved.
+  #|    path = Path(shutil.which(dockhand) or '').absolute()
+  #|    require(path.name=='dockhand' and path.is_file() and os.access(path,os.X_OK))
+  #|    for parent in path.parents:
+  #|        if parent.name=='Cellar':
+  #|            for link in ('bin/dockhand','opt/dockhand/bin/dockhand'):
+  #|                candidate = parent.parent/link
+  #|                if candidate.resolve()==path.resolve():
+  #|                    return str(candidate)
+  #|            raise ValueError()
+  #|    return str(path)
+  #|
+  #|def read(path):
+  #|    require(path.resolve()==path and not path.is_symlink())
+  #|    if path.exists():
+  #|        require(path.is_file() and path.stat().st_uid==uid)
+  #|        return path.read_bytes()
+  #|    return b''
+  #|
+  #|def directory(path):
+  #|    require(path.resolve()==path)
+  #|    path.mkdir(parents=True,exist_ok=True)
+  #|    require(path.stat().st_uid==uid)
+  #|
+  #|def authorize(peer,public):
+  #|    path = keys/'authorized_keys'
+  #|    marker = b' ssh-back:'+peer.encode()
+  #|    old = read(path)
+  #|    rest = b''.join(line for line in old.splitlines(True) if not line.rstrip(b'\r\n').endswith(marker))
+  #|    line = b'from="127.0.0.1,::1",no-agent-forwarding '+public+marker+b'\n' if public else b''
+  #|    if line+rest!=old:
+  #|        write(path,line+rest)
+  #|    if public:
+  #|        path.chmod(0o600)
+  #|
+  #|def tunnel_label(peer):
+  #|    require(re.fullmatch(r'(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9_.-]*',peer))
+  #|    return 'ssh-back.tunnel.'+re.sub('[^A-Za-z0-9.]','-',peer)
+  #|
+  #|def launch(*args):
+  #|    return subprocess.run(['/bin/launchctl',*args],stdin=subprocess.DEVNULL,env=clean,
+  #|        stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=5)
+  #|
+  #|def job(label):
+  #|    p = launch('print',domain+'/'+label)
+  #|    if p.returncode in (113,125):
+  #|        return None
+  #|    p.check_returncode()
+  #|    fields = dict(re.findall(r'^\t(\w+) = (.*)$',p.stdout.decode(),re.M))
+  #|    require(fields.get('path')==str(agents/(label+'.plist')))
+  #|    return fields
+  #|
+  #|def agent_args(label):
+  #|    plist = plistlib.loads(read(agents/(label+'.plist')))
+  #|    require(plist['Label']==label)
+  #|    return plist['ProgramArguments']
+  #|
+  #|def tunnel_info(label):
+  #|    args = agent_args(label)
+  #|    if len(args)==6 and args[1:3]==['back','tunnel'] and args[-1]=='--apply':
+  #|        peer,value,runner = args[3],args[4],'dockhand'
+  #|    elif len(args)==5 and args[0]=='/bin/bash' and args[2]=='--run':
+  #|        peer,value,runner = args[3],args[4],'ssh-back.sh'
+  #|    else:
+  #|        require(args[0]=='/usr/bin/ssh' and '-R' in args)
+  #|        bind,value,dest,target = args[args.index('-R')+1].split(':')
+  #|        require(bind==dest==loopback and number(target)==local_port)
+  #|        peer,runner = args[-1],'ssh'
+  #|    require(tunnel_label(peer)==label)
+  #|    return dict(peer=peer,port=number(value),runner=runner)
+  #|
+  #|def login_status():
+  #|    def state(label):
+  #|        record = job(label)
+  #|        return record.get('state','unknown') if record else 'not loaded'
+  #|    tunnels = [dict(tunnel_info(p.stem),state=state(p.stem))
+  #|               for p in sorted(agents.glob('ssh-back.tunnel.*.plist'))]
+  #|    return dict(sshd=state(sshd),tunnels=tunnels)
+  #|
+  #|def install_agent(label,argv):
+  #|    path = agents/(label+'.plist')
+  #|    plist = dict(Label=label,ProgramArguments=argv,RunAtLoad=True,KeepAlive=True,
+  #|        ThrottleInterval=30,StandardErrorPath=str(private/(label+'.log')))
+  #|    before = read(path)
+  #|    if job(label):
+  #|        if before and plistlib.loads(before)==plist:
+  #|            return
+  #|        launch('bootout',domain+'/'+label).check_returncode()
+  #|    write(path,plistlib.dumps(plist))
+  #|    for _ in range(5):
+  #|        if launch('bootstrap',domain,str(path)).returncode==0:
+  #|            return
+  #|        time.sleep(1)
+  #|    launch('bootstrap',domain,str(path)).check_returncode()
+  #|
+  #|def start_sshd(user,alias):
+  #|    directory(keys)
+  #|    keys.chmod(0o700)
+  #|    if legacy.exists() and not private.exists():
+  #|        directory(private.parent)
+  #|        require(legacy.resolve()==legacy and legacy.is_dir() and legacy.stat().st_uid==uid)
+  #|        legacy.rename(private)
+  #|    directory(private)
+  #|    private.chmod(0o700)
+  #|    directory(agents)
+  #|    key = private/'ssh_host_ed25519_key'
+  #|    require(not key.is_symlink())
+  #|    if not key.exists():
+  #|        subprocess.check_output(['/usr/bin/ssh-keygen','-q','-t','ed25519','-N','','-C',
+  #|            'ssh-back@'+alias,'-f',str(key)],env=clean,stderr=subprocess.DEVNULL,stdin=subprocess.DEVNULL,timeout=10)
+  #|    public = b' '.join(read(key.with_suffix('.pub')).split()[:2])
+  #|    require(re.fullmatch(rb'ssh-ed25519 [A-Za-z0-9+/=]+',public))
+  #|    path = private/'sshd_config'
+  #|    config = f'''Port {local_port}
+  #|ListenAddress {loopback}
+  #|HostKey "{key}"
+  #|PidFile "{private}/sshd.pid"
+  #|AuthorizedKeysFile .ssh/authorized_keys
+  #|AuthenticationMethods publickey
+  #|PubkeyAuthentication yes
+  #|PasswordAuthentication no
+  #|KbdInteractiveAuthentication no
+  #|UsePAM no
+  #|PermitRootLogin no
+  #|AllowUsers {user}
+  #|Subsystem sftp /usr/libexec/sftp-server
+  #|'''.encode()
+  #|    if read(path)!=config:
+  #|        write(path,config)
+  #|    daemon = '/usr/sbin/sshd'
+  #|    subprocess.check_output([daemon,'-t','-f',str(path)],env=clean,stderr=subprocess.DEVNULL,timeout=5)
+  #|    install_agent(sshd,[daemon,'-D','-f',str(path),'-E',str(private/'sshd.log')])
+  #|    for _ in range(10):
+  #|        try:
+  #|            if local_owner(local_port)==(job(sshd) or {}).get('pid'):
+  #|                return public.decode()
+  #|        except subprocess.CalledProcessError:
+  #|            pass
+  #|        time.sleep(1)
+  #|    raise ValueError()
+  #|
+  #|def occupied(peer,port):
+  #|    require(False,f'Peer port {port} is in use. Leave its listener alone. '
+  #|            f'Choose another assigned port with dockhand back setup {peer} --port N --apply.')
+  #|
+  #|def start_tunnel(exe,peer,alias,port):
+  #|    global fix
+  #|    label = tunnel_label(peer)
+  #|    log = private/(label+'.log')
+  #|    require(not log.is_symlink())
+  #|    # Read just this start's stderr. An old conflict is not evidence now.
+  #|    with log.open('ab+') as errors:
+  #|        errors.seek(0,os.SEEK_END)
+  #|        install_agent(label,[exe,'back','tunnel',peer,str(port),'--apply'])
+  #|        fix = 'Check the peer login and ~/.local/state/ssh-back/'+log.name+'. Retry setup or run back remove.'
+  #|        deadline = time.monotonic()+15
+  #|        check = ['ssh','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ConnectTimeout=3',
+  #|                 '-o','ControlPath=none',alias,'echo BACK-OK']
+  #|        report = b''
+  #|        while time.monotonic()<deadline:
+  #|            ok = False
+  #|            try:
+  #|                ok = remote(peer,check,timeout=4)==b'BACK-OK\n'
+  #|            except (ValueError,subprocess.TimeoutExpired):
+  #|                pass
+  #|            report += errors.read()
+  #|            if b'remote port forwarding failed' in report:
+  #|                occupied(peer,port)
+  #|            if ok:
+  #|                return
+  #|            time.sleep(.4)
+  #|    raise ValueError()
+  #|
+  #|def setup(user,plan):
+  #|    global fix
+  #|    peer,alias = plan['peer'],plan['alias']
+  #|    fix = 'Run setup from the installed dockhand binary or its Homebrew link.'
+  #|    exe = installed()
+  #|    fix = 'Check your GUI login, 127.0.0.1:2222 and ~/.local/state/ssh-back/sshd.log.'
+  #|    hostkey = start_sshd(user,alias)
+  #|    fix = 'Check batch SSH, host trust and the marked peer config. Set DEV_PORT_BASE or specify --port in your block (offset 0 to 96).'
+  #|    out = remote(peer,['/usr/bin/perl','-','setup',alias,user,hostkey,str(plan['port'] or '')],peer_files)
+  #|    busy = re.fullmatch(rb'BUSY (\d+)\n',out)
+  #|    if busy:
+  #|        occupied(peer,number(busy[1].decode()))
+  #|    require(out!=b'FULL\n','No free peer port in DEV_PORT_BASE + 0 to 96. Review unused assignments before retrying.')
+  #|    result = re.fullmatch(rb'PORT (\d+)\nPUBKEY (ssh-ed25519 [A-Za-z0-9+/=]+)\n',out)
+  #|    require(result)
+  #|    port = number(result[1].decode())
+  #|    require(plan['port'] in (None,port))
+  #|    fix = 'Check ~/.ssh/authorized_keys and your login jobs. Retry setup or run back remove.'
+  #|    authorize(peer,result[2])
+  #|    start_tunnel(exe,peer,alias,port)
+  #|    return dict(plan,port=port,ssh='ssh '+alias)
+  #|
+  #|def remove_agent(label):
+  #|    path = agents/(label+'.plist')
+  #|    if job(label):
+  #|        require(path.exists())
+  #|        launch('bootout',domain+'/'+label).check_returncode()
+  #|    path.unlink(missing_ok=True)
+  #|
+  #|def remove_login(plan,label):
+  #|    global fix
+  #|    peer = plan['peer']
+  #|    fix = 'Check the local login jobs and authorized_keys. Retry removal before disconnecting.'
+  #|    remove_agent(label)
+  #|    authorize(peer,None)
+  #|    (private/(label+'.log')).unlink(missing_ok=True)
+  #|    if not any(agents.glob('ssh-back.tunnel.*.plist')):
+  #|        remove_agent(sshd)
+  #|    fix = ('Local tunnel and grant removed. Peer unreachable or cleanup unconfirmed. '
+  #|           f'Retry dockhand back remove {peer} --apply to clear its alias and pin.')
+  #|    require(remote(peer,['/usr/bin/perl','-','remove',plan['alias']],peer_files)==b'REMOVED\n')
+  #|    return dict(plan,remote_removed=True)
+  #|
+  #|def login_change(user,verb,peer,*options):
+  #|    label = tunnel_label(peer)
+  #|    port = None
+  #|    if verb=='setup' and options[:1]==('--port',):
+  #|        port = number(options[1])
+  #|        options = options[2:]
+  #|    require(options in ((),('--dry-run',),('--apply',)))
+  #|    alias = subprocess.check_output(['/usr/sbin/scutil','--get','LocalHostName'],
+  #|        env=clean,stderr=subprocess.DEVNULL,timeout=5).decode('ascii').strip().lower()
+  #|    require(re.fullmatch('[a-z0-9][a-z0-9-]*',alias) and re.fullmatch('[a-zA-Z0-9_][a-zA-Z0-9_.-]*',user))
+  #|    plan = dict(peer=peer,alias=alias,port=port,local=local_port,action=verb,applied=options==('--apply',))
+  #|    if verb=='setup':
+  #|        plan.update(undo=['dockhand back remove '+peer+' --apply'])
+  #|    if not plan['applied']:
+  #|        return plan
+  #|    # One user owns both the shared daemon and all the grant lines.
+  #|    lock = os.open(home,os.O_RDONLY)
+  #|    try:
+  #|        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+  #|        require(agents.resolve()==agents and private.resolve()==private)
+  #|        if (agents/(label+'.plist')).exists():
+  #|            require(tunnel_info(label)['peer']==peer,'Another peer uses this login label. Check dockhand back status.')
+  #|        if (agents/(sshd+'.plist')).exists():
+  #|            args = agent_args(sshd)
+  #|            require(args[:3]==['/usr/sbin/sshd','-D','-f'] and Path(args[3]).parent in (private,legacy))
+  #|        return setup(user,plan) if verb=='setup' else remove_login(plan,label)
+  #|    finally:
+  #|        os.close(lock)

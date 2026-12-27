@@ -41,7 +41,11 @@ async test "legacy inventory never approves retirement or initializes a store" {
             assert_eq(command, "here status")
           "mac-host/scripts/homebrew.sh" => assert_eq(command, "tools path")
           "mac-host/scripts/mihomo.sh" => assert_eq(command, "proxy legacy")
-          "mac-host/scripts/ssh-back.sh" => assert_eq(command, "back status")
+          "mac-host/scripts/ssh-back.sh" => {
+            assert_eq(command, "back setup")
+            assert_true(field(row, "verify").contains("back status"))
+            assert_true(field(row, "rollback").contains("back remove"))
+          }
           _ => ()
         }
         let words = command.split(" ").collect()

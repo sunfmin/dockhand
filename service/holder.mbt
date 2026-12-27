@@ -27,7 +27,16 @@ fn holder_script(name : String) -> String {
         here_session, desktop_session, settings_session, owned_executable, sender_action,
       ].join("\n")
     "tools" => [package_files, tools_action, brew_action].join("\n")
-    "back" => [holder_write, holder_bridge, back_action].join("\n")
+    "back" =>
+      [
+        holder_write,
+        holder_bridge,
+        back_action,
+        back_peer,
+        back_login,
+        back_tunnel,
+        "dockhand = " + Json::string(@env.args()[0]).stringify(),
+      ].join("\n")
     _ => ""
   }
   [holder_boundary, action, holder_main].join("\n")

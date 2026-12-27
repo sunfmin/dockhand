@@ -157,9 +157,9 @@ pub fn replacements(version : String) -> Json {
     "manager traffic unmetered and Mac packages need independent checks", "reapply prior pins and restore the prefix and apps while idle",
   )
   item(
-    "mac-host/scripts/ssh-back.sh", "authorized return SSH", "back status", "two authorized Mac accounts and private loopback sshd",
-    "verify identity, reconnect and revoke while busy", "foreground single session, existing keys and listener required",
-    "back revoke then drain, retain prior configuration",
+    "mac-host/scripts/ssh-back.sh", "authorized return SSH", "back setup", "personal Mac login and approved batch SSH to the peer",
+    "check back status, the peer alias, host pin and reconnect after login", "two-Mac login and forwarding checks pending",
+    "back remove PEER --apply while idle, repeat when the peer is reachable",
   )
   item(
     "mac-host/scripts/mihomo.sh", "personal proxy", "proxy legacy", "holder reviews proxy takeover --dry-run and approved mihomo pin",

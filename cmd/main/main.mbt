@@ -59,7 +59,7 @@ impl @help.Command for Command with fn help(self) {
           #|
           #|Use Dockhand independently first. For rebuild follow dockhand help onboard. For takeover run doctor, ls, report and inspect before reviewing enroll for the complete local duties. Back up existing enrollment and verify it before changes. For UDP takeover follow dockhand mapping --help. As the personal proxy holder run dockhand proxy legacy and follow dockhand proxy --help. Use the enrollment revision-checked undo or review restore. Recreate relay entries on separate ports, verify both directions before publishing and keep the previous route. Follow dockhand help operations for relay rollback and employee moves.
           #|
-          #|Keep the legacy rows as evidence for the separate owners of mac-studio-setup and mac-host. Prefix command with dockhand and consult its command help for arguments. Record each deployed script revision or digest, observed binary versions, acceptance time, redacted result and recovery evidence privately per duty and machine. Null legacy_version requires independent verification. Empty commands are excluded. Orca Server stays excluded. Leave existing services, keys and unrelated jobs alone. For each Mac holder start with dockhand here status, tools path, proxy legacy and back status PORT in that login. Verify each duty independently.
+          #|Keep the legacy rows as evidence for the separate owners of mac-studio-setup and mac-host. Prefix command with dockhand and consult its command help for arguments. Record each deployed script revision or digest, observed binary versions, acceptance time, redacted result and recovery evidence privately per duty and machine. Null legacy_version requires independent verification. Empty commands are excluded. Orca Server stays excluded. Leave existing services, keys and unrelated jobs alone. For each Mac holder start with dockhand here status, tools path and proxy legacy. On the personal Mac check dockhand back status and preview dockhand back setup PEER --dry-run. Verify each duty independently.
           #|
           #|Rehearse switches in isolation. Preserve each original job and configuration. Stop on any gap. Defer migration acceptance until coverage is complete. Require successful real-machine verification and rollback evidence for each affected item before separate retirement review. Exit zero supplies a checklist. No result authorizes retirement.
         ),
@@ -721,6 +721,12 @@ fn help(manual : @help.Help[Command], args : @argparse.Matches) -> Unit {
 }
 
 ///|
+fn local_holder(argv : Array[String]) -> Unit {
+  @service.holder(argv[0], argv[1:].to_owned())
+  finish(@core.Answer::usage("Check /usr/bin/python3 on the local Mac."))
+}
+
+///|
 /// Entry point: parse argv into a `Request`, carry it to `handle`, print its
 /// `Answer` with the exit code it derives.
 async fn main {
@@ -741,12 +747,9 @@ async fn main {
   if argv is ["mac", "permission", ..] {
     return finish(@service.mac_permission(argv[2:].to_owned()))
   }
-  if argv is ["here" | "tools" | "back" | "proxy", verb, ..] &&
+  if argv is ["here" | "tools" | "proxy", verb, ..] &&
     !(verb is ("--help" | "-h")) {
-    @service.holder(argv[0], argv[1:].to_owned())
-    return finish(
-      @core.Answer::usage("Check /usr/bin/python3 on the local Mac."),
-    )
+    return local_holder(argv)
   }
   let manual = manual()
   match manual.help.parse(argv, env=@env.get_env_vars()) {
@@ -835,7 +838,22 @@ async fn main {
       )
     Run(Here, _) => @output.markdown(manual.help.command_help("here"))
     Run(Tools, _) => @output.markdown(manual.help.command_help("tools"))
-    Run(Back, _) => @output.markdown(manual.help.command_help("back"))
+    Run(Back, args) => {
+      guard argv[0] == "back" &&
+        given(args, "server") is None &&
+        given(args, "db") is None else {
+        return finish(
+          @core.Answer::usage(
+            "Run dockhand back locally without --server or --db.",
+          ),
+        )
+      }
+      if argv.length() == 1 {
+        @output.markdown(manual.help.command_help("back"))
+      } else {
+        local_holder(argv)
+      }
+    }
     Run(Proxy, _) => @output.markdown(manual.help.command_help("proxy"))
     Run(Dev, args) => {
       fn amount(key : String) {

@@ -160,9 +160,17 @@ let back_action : String =
   #|
   #|def command(args):
   #|    global fix
-  #|    holder()
+  #|    user = holder()
   #|    fix = 'Use dockhand back --help. Check your authorized accounts, assigned ports and private home.'
   #|    verb, *rest = args
+  #|    if verb=='status' and not rest:
+  #|        return login_status()
+  #|    if verb in ('setup','remove'):
+  #|        return login_change(user,verb,*rest)
+  #|    if verb=='tunnel':
+  #|        peer,value,apply = rest
+  #|        require(apply=='--apply')
+  #|        run_tunnel(peer,number(value))
   #|    if verb=='receive':
   #|        value,auth = rest
   #|        require(auth=='--authorize')
