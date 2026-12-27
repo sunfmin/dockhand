@@ -226,6 +226,8 @@ for_agents() {
             print text
         }
     ' "$skill") || refuse "$skill needs one front matter description starting with Use when"
+    length=$(printf '%s' "$when" | LC_ALL=C.UTF-8 wc -m)
+    [ "$length" -le 150 ] || refuse "$skill description must be at most 150 characters"
     agent="  # audience: agent
   # agent-when: $when
 "

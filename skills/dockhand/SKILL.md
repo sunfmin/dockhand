@@ -1,12 +1,14 @@
 ---
 name: dockhand
-description: Use when dockhand is named, or when asked to check a Mac’s network speed or why a Mac or network became slow (Mac Studio 网速慢、网络变慢), diagnose Tailscale or Rex paths across networks, onboard a Mac dev host or Linux relay, protect active work, add or roll back relays, migrate employees or hand verified results to Factorium. On shared Macs use before desktop or clipboard access, showing files or localhost pages through Rex, installing or upgrading private Homebrew and runtimes without sudo, fixing PATH, managing personal proxies or authorized return SSH.
+description: Use when showing the user a file, installing without sudo on a shared Mac, or diagnosing a slow Mac, network, Tailscale or Rex.
 ---
 
 # Dockhand
 
 For a fresh host follow [Install](../../README.md#install). Run `dockhand --help` first, `dockhand doctor` on each host and `dockhand <command> --help` before first use.
 
-Follow `dockhand help onboard` through login, MDM and local acceptance. Use `dockhand help operations` to combine authorized views, retest repairs and hand off. Keep each plan on its issuing host and account.
+Follow `dockhand help onboard` for a Mac development host or Linux relay through login, MDM and local acceptance. Keep each plan on its issuing host and account.
 
-On a shared Mac start with `dockhand here status`. Follow `dockhand here --help`, `dockhand tools --help`, `dockhand proxy --help` or `dockhand back --help` in the holder’s login. Check `dockhand legacy` before any handoff.
+For a slow Mac or network (Mac Studio 网速慢、网络变慢), start with `dockhand report`. Use `dockhand help operations` to compare paths across networks, protect active work, add or roll back relays, migrate employees and hand verified results to the crew director.
+
+On a shared Mac run `dockhand here status` before desktop or clipboard access. In the holder’s login see `dockhand here --help` for files and localhost pages via Rex, `dockhand tools --help` for private Homebrew, runtime upgrades and PATH fixes, `dockhand proxy --help` for personal proxies and `dockhand back --help` for authorized return SSH. Check `dockhand legacy` before any handoff.
