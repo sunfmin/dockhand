@@ -39,13 +39,26 @@ git)
 moon)
     case "$1" in
     version) echo "moon fixture" ;;
-    build) [ "$FAULT" != build ]; echo "built native $HOME/main.exe" ;;
+    build)
+        [ "$FAULT" != build ]
+        echo "target ${MACOSX_DEPLOYMENT_TARGET:-unset}" >>"$HOME/calls"
+        echo "built native $HOME/main.exe" ;;
     *) exit 2 ;;
     esac ;;
 moonc) [ "$1" = -v ]; echo "moonc fixture" ;;
+uname) [ "$1" = -s ]; echo "${SYSTEM:-Darwin}" ;;
 lipo)
     if [ "$FAULT" = tamper ]; then echo '# changed' >>"$2"; fi
     if [ "$FAULT" = arch ]; then echo x86_64; else echo arm64; fi ;;
+vtool)
+    [ "$1" = -show-build ] && [ -f "$2" ] || exit 2
+    if [ "$FAULT" != no-minos ]; then echo "    minos ${MINOS:-14.0}"; fi
+    echo "      sdk 26.0" ;;
+nm)
+    [ "$1" = -u ] && [ -f "$2" ] || exit 2
+    [ "$FAULT" != nm ]
+    echo _posix_spawn_file_actions_addchdir_np
+    if [ "$FAULT" = stale ]; then echo _posix_spawn_file_actions_addchdir; fi ;;
 gh)
     [ "$GH_HOST" = github.com ]
     case "$1 $2" in

@@ -12,6 +12,7 @@ CLASS=$(printf '%s\n' "$NAME" | awk -F- '{ for (i = 1; i <= NF; i++) printf "%s%
 SLUG=sunfmin/dockhand
 URL=https://github.com/$SLUG
 TAP=sunfmin/homebrew-tap
+MACOS_MIN=14.0
 export GH_HOST=github.com
 # The binary's version, written by cmd/main's pre-build. moon runs it again
 # only when the stamp is missing (its input is moon.mod), so build removes a
@@ -82,7 +83,7 @@ consumer() {
     fi
 }
 
-# binary <release or empty> <outdir>: the binary in <outdir>, `<name>`, or
+# binary <release or empty> <outdir> [target-dir]: `<name>` in <outdir>, or
 # `<name>.exe` on Windows; answers (in $version) the version it says, and (in
 # $bin) its path. An empty release builds the development form.
 binary() {
@@ -91,7 +92,7 @@ binary() {
     sh scripts/version.sh moon.mod "$2/version.mbt"
     cmp -s "$2/version.mbt" "$STAMP" || rm -f "$STAMP"
     rm -f "$2/version.mbt"
-    built=$(moon build --target native --release cmd/main) || {
+    built=$(moon build --target native --release ${3:+--target-dir "$3"} cmd/main) || {
         rm -f "$STAMP"
         exit 1
     }
@@ -161,6 +162,23 @@ for_agents() {
 "
 }
 
+# Moon reuses runtime objects across deployment targets. Keep the Mac
+# package apart from ordinary native builds, even for a dry run.
+mac_binary() {
+    export MACOSX_DEPLOYMENT_TARGET=$MACOS_MIN
+    binary "$1" "$2" "_build/macos-$MACOS_MIN"
+    archs=$(lipo -archs "$bin")
+    [ "$archs" = arm64 ] || refuse "$bin holds '$archs', expected arm64"
+    info=$(vtool -show-build "$bin")
+    minos=$(printf '%s\n' "$info" | awk '$1 == "minos" { print $2 }')
+    [ "$minos" = "$MACOS_MIN" ] || refuse "$bin has minos '$minos', expected $MACOS_MIN"
+    # A stale runtime can import the macOS 26 symbol even at the right minos.
+    imports=$(nm -u "$bin")
+    if printf '%s\n' "$imports" | grep -qx '_posix_spawn_file_actions_addchdir'; then
+        refuse "$bin imports _posix_spawn_file_actions_addchdir, which requires macOS 26"
+    fi
+}
+
 # build <release or empty> <outdir>: the macOS arm64 binary and the formula
 # in <outdir>; answers (in $version) the version the binary says. An empty
 # release builds the development form. The formula's desc and agent lines are
@@ -168,12 +186,7 @@ for_agents() {
 build() {
     described
     for_agents
-    binary "$1" "$2"
-    archs=$(lipo -archs "$bin")
-    [ "$archs" = arm64 ] || {
-        echo "release: $bin holds '$archs', expected arm64" >&2
-        exit 1
-    }
+    mac_binary "$1" "$2"
     cat >"$2/$NAME.rb" <<FORMULA
 class $CLASS < Formula
 ${agent}  desc "$desc"
@@ -183,7 +196,7 @@ ${agent}  desc "$desc"
   version "$version"
 
   depends_on arch: :arm64
-  depends_on :macos
+  depends_on macos: :sonoma
 
   def install
     bin.install "$NAME"
@@ -214,7 +227,7 @@ publish() {
             gh release upload "$1" --clobber -- "$x86" "$arm" SHA256SUMS
         else
             gh release create "$1" --verify-tag --title "$NAME ${1#v}" \
-                --notes "$NAME ${1#v} for Linux (x86_64, arm64). macOS arm64: \`brew install sunfmin/tap/$NAME\`, signed and notarized." \
+                --notes "$NAME ${1#v} for Linux (x86_64, arm64). On macOS $MACOS_MIN or later (arm64), run \`brew install sunfmin/tap/$NAME\` for the signed, notarized build." \
                 -- "$x86" "$arm" SHA256SUMS
         fi
     )
@@ -250,7 +263,10 @@ binary)
     [ $# -eq 3 ] || usage
     check_tag "$2" pre
     toolchain
-    binary "${2#v}" "$3"
+    case $(uname -s) in
+    Darwin) mac_binary "${2#v}" "$3" ;;
+    *) binary "${2#v}" "$3" ;;
+    esac
     echo "release: built $bin, $NAME $version"
     ;;
 verify)

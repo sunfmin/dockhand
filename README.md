@@ -4,7 +4,7 @@ Dockhand diagnoses paths on Mac development hosts and Linux relays. Each has its
 
 ## Install
 
-Install the signed, notarized Mac arm64 build via [Homebrew](https://github.com/sunfmin/homebrew-tap).
+[Homebrew](https://github.com/sunfmin/homebrew-tap) installs a signed, notarized arm64 build for macOS 14+.
 
 ```sh
 brew install sunfmin/tap/dockhand

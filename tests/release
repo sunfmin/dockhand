@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as tmp:
     tools = home / ".moon/bin"
     tools.mkdir(parents=True)
     forbidden = ("ssh", "ssh-keygen", "curl", "python3", "optokens")
-    for name in (*forbidden, "gh", "git", "moon", "moonc", "lipo", "strip", "ruby"):
+    for name in (*forbidden, "gh", "git", "moon", "moonc", "uname", "lipo", "vtool", "nm", "strip", "ruby"):
         (tools / name).symlink_to(root / "tests/release-peer")
     for name in ("packaging/release.sh", "scripts/version.sh", "moon.mod", "scripts/moon-path"):
         (home / name).parent.mkdir(exist_ok=True)
@@ -57,7 +57,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     GITHUB_WORKFLOW_REF=f"{slug}/.github/workflows/release.yml@{branch}",
                     GITHUB_RUN_ATTEMPT="1", GITHUB_WORKSPACE=str(home))
 
-    linux = dict(workflow(repo, "push", ref, head), GH_REPO=repo)
+    linux = dict(workflow(repo, "push", ref, head), GH_REPO=repo, SYSTEM="Linux")
     mac = dict(workflow(tap, "workflow_dispatch", "refs/heads/main", tap_head),
                REPO="dockhand", ARCHS="arm64")
     out, dist = home / "out", home / "dist"
@@ -68,12 +68,15 @@ with tempfile.TemporaryDirectory() as tmp:
     linux.update(X86_SHA256=hashlib.sha256(b"x86").hexdigest(),
                  ARM_SHA256=hashlib.sha256(b"arm").hexdigest())
 
-    def release(command, *args, fault="", ok=False, version=tag, **extra):
+    def release(command, *args, fault="", ok=False, version=tag, error="", **extra):
         log.write_text("")
-        proc = sp.run(["packaging/release.sh", command, version, *args], cwd=home,
+        if command != "dry":
+            args = (version, *args)
+        proc = sp.run(["packaging/release.sh", command, *args], cwd=home,
                       env=dict(env, FAULT=fault, **extra), capture_output=True, timeout=40)
         calls = log.read_text().splitlines()
         assert (proc.returncode == 0) == ok, (command, fault, proc.stdout, proc.stderr, calls)
+        assert error.encode() in proc.stderr, (command, fault, proc.stderr)
         assert not any(c.split()[0] in forbidden or "/git/blobs" in c for c in calls), calls
         return calls
 
@@ -101,11 +104,35 @@ with tempfile.TemporaryDirectory() as tmp:
         assert "stray" not in str(effects)
     print("test_release_without_trials")
 
+    # A host build for 26 must not supply even one object to a Mac package.
+    for command in ("build", "binary", "dry"):
+        if command == "dry":
+            candidate.write_text("#!/bin/sh\necho dockhand 0.1.1+0.dirty\n")
+        dest = home / command
+        calls = release(command, dest, ok=True, MACOSX_DEPLOYMENT_TARGET="26.0")
+        assert "target 14.0" in calls, calls
+        assert "moon build --target native --release --target-dir _build/macos-14.0 cmd/main" in calls
+        assert f"vtool -show-build {dest}/dockhand" in calls and f"nm -u {dest}/dockhand" in calls
+        if command != "binary":
+            formula = (dest / "dockhand.rb").read_text()
+            assert "depends_on arch: :arm64\n  depends_on macos: :sonoma" in formula
+    candidate.write_text("#!/bin/sh\necho dockhand 0.1.1\n")
+    rejected = home / "rejected"
+    for minos in ("26.0", "13.0", ""):
+        release("build", rejected, fault="" if minos else "no-minos", MINOS=minos,
+                error=f"minos '{minos}', expected 14.0", **mac)
+    release("build", rejected, fault="stale", error="_posix_spawn_file_actions_addchdir", **mac)
+    release("build", rejected, fault="nm", **mac)
+    assert not (rejected / "dockhand.rb").exists()
+    print("test_release_macos_minimum")
+
     # Both workflows still accept the tagged commit after master advances.
     master_at(later)
     release("build", out, ok=True, **mac)
     release("verify", ok=True, **linux)
-    release("binary", out, ok=True, **linux)
+    calls = release("binary", out, ok=True, **linux)
+    assert "target unset" in calls and "moon build --target native --release cmd/main" in calls
+    assert not any(c.startswith(("lipo ", "vtool ", "nm ")) for c in calls)
     assert (out / "dockhand").read_bytes() == candidate.read_bytes()
     assert writes(release("publish", dist, ok=True, **linux))
     master_at(head)
