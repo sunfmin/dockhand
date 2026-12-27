@@ -903,3 +903,39 @@ name = "screen-keys"
 says = "Send printable ASCII and Return once."
 source = "docs/adr/0031-owner-login.md:21"
 check = ["test only the registered SSH stream and matching static account get one native login"]
+
+[[promise]]
+name = "return-holder"
+says = "Run setup and removal only as the holder on the personal Mac."
+source = "docs/adr/0032-login-return-ssh.md:7"
+check = ["test return SSH previews changes and refuses other accounts and unsafe arguments", "test return SSH explains both lifetimes and refuses operator flags and a substituted home"]
+
+[[promise]]
+name = "return-listener"
+says = "Bind the holder’s sshd to 127.0.0.1:2222 and allow only public key login as that holder."
+source = "docs/adr/0032-login-return-ssh.md:9"
+check = ["test two personal Macs share a peer account and keep distinct assigned return ports"]
+
+[[promise]]
+name = "return-exit"
+says = "Require the final remote result in stdout because Tailscale SSH can report exit zero on failure."
+source = "docs/adr/0032-login-return-ssh.md:9"
+check = ["test return SSH requires remote success in the output even on a zero transport exit"]
+
+[[promise]]
+name = "return-removal"
+says = "Remove only the named tunnel, marked grant, peer block and pin."
+source = "docs/adr/0032-login-return-ssh.md:11"
+check = ["test return SSH takes over script jobs in place and removes just the named peer", "test return SSH removes the local grant on peer failure and can finish later"]
+
+[[promise]]
+name = "return-ports"
+says = "Search DEV_PORT_BASE offsets 96 down to zero, skipping configured ports and failed binds."
+source = "docs/adr/0032-login-return-ssh.md:15"
+check = ["test two personal Macs share a peer account and keep distinct assigned return ports", "test return SSH skips reserved and busy ports and explains a late forwarding failure promptly"]
+
+[[promise]]
+name = "return-banner"
+says = "Probe the SSH banner through the peer every minute."
+source = "docs/adr/0032-login-return-ssh.md:17"
+check = ["test the return tunnel restarts on two missed banners unless the transfer is busy"]

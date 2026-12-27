@@ -4,13 +4,13 @@ Dockhand diagnoses paths on Mac development hosts and Linux relays. Each has its
 
 ## Install
 
-On macOS arm64, install the signed and notarized build from the [Homebrew tap](https://github.com/sunfmin/homebrew-tap).
+Install the signed, notarized Mac arm64 build via [Homebrew](https://github.com/sunfmin/homebrew-tap).
 
 ```sh
 brew install sunfmin/tap/dockhand
 ```
 
-On Linux, put `SHA256SUMS` and the matching archive from the [GitHub release](https://github.com/sunfmin/dockhand/releases) in a fresh directory. Set `version` without the leading `v` and `arch` to `x86_64` or `arm64` (aarch64).
+On Linux save the [release](https://github.com/sunfmin/dockhand/releases) archive and `SHA256SUMS` in a fresh directory. Omit the version’s `v`. Use `x86_64` or `arm64` (aarch64).
 
 ```sh
 version=0.1.0
@@ -23,9 +23,9 @@ awk -v file="$base.tar.gz" '$2 == file' SHA256SUMS | sha256sum -c - &&
   export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Check `dockhand --version`. Start each host with `dockhand --help`, `dockhand doctor` and `dockhand help onboard`. See `dockhand help operations` for diagnosis, rollback, migration and handoff.
+Start with `dockhand --version`, `dockhand --help`, `dockhand doctor` and `dockhand help onboard`. See `dockhand help operations` for diagnosis, rollback, migration and handoff.
 
-`dockhand report` can use hostvitals on Mac. Network checks use `tailscale`, `rex` and `lsof` on PATH. Use `upnpc` for gateway mappings, `conntrack` for Linux relay counters and `iperf3` at both ends for throughput. `dockhand doctor` checks for `optokens`, optional for local diagnosis but required where backups run. See `dockhand backup --help` for key setup.
+Mac reports can use hostvitals. Put `tailscale`, `rex` and `lsof` on PATH for network checks, `upnpc` for mappings, `conntrack` for Linux relay counters and `iperf3` at both ends for throughput. Backups require `optokens` (see `dockhand backup --help`). Local diagnosis works without it.
 
 Jobs need `/bin/sh` and `getconf` on PATH. SQLite is bundled. See the [agent skill](skills/dockhand/SKILL.md).
 
@@ -47,7 +47,7 @@ See `dockhand mac --help` for Hexnode, Settings and permissions. Use an approved
 
 ## Rex
 
-See `dockhand rex --help`. Put Rex, `ps` and `lsof` on PATH in the session. The holder logs in and pairs.
+Put Rex, `ps` and `lsof` on PATH. The holder logs in and pairs (`dockhand rex --help`).
 
 ## Linux relay
 
@@ -61,6 +61,8 @@ Use `dockhand mapping --help` to rehearse import, handoff and recovery. The opti
 
 ## Shared Macs
 
-Run `dockhand here status` with system Python 3.9+. See `here --help` for Rex and Mac login with optokens, noVNC, Node 22+ and Playwright Core 1.65.1 with Chromium. See `tools --help`, `proxy --help` and `back --help` for private tools, routing and return SSH.
+Run `dockhand here status` with system Python 3.9+. See `here --help` for Rex and Mac login with optokens, noVNC, Node 22+ and Playwright Core 1.65.1 with Chromium. See `tools --help` and `proxy --help` for private tools and routing.
 
-Use `dockhand user --help` from a protected root installation with trusted system tools, external SSH and shared Rex. Removal requires suspension and retains the home. See `dockhand dev --help` for approved tools and `dockhand migrate --help` for moves.
+Use `dockhand user --help` from a protected root install with trusted system tools, external SSH and shared Rex. Removal requires suspension and keeps the home. See `dev --help` for approved tools and `migrate --help` for moves.
+
+On your personal Mac preview `dockhand back setup ana@studio --dry-run`, then use `--apply` for return SSH at login. Each Mac keeps its peer port. New ports descend from `DEV_PORT_BASE+96` to the base. See `dockhand back --help`.
