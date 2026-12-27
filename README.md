@@ -35,7 +35,7 @@ Read `tide-cli help all` before CLI or runtime changes. Build on MoonBit’s def
 
 The `ringmaster` crew shares one directory and branch. The director runs `./scripts/fast` once (Python 3.11+) and pushes `master` directly on success. Track unfinished work in GitHub issues.
 
-Release only at the owner’s request via `packaging/release.sh` (`cut` then `wait`) and the `sunfmin/homebrew-tap` workflow.
+Only at the owner’s request, run `sendoff plan dockhand`, review the plan, then run `sendoff run <plan id>` (ADR 0033).
 
 ## Local scheduler
 
