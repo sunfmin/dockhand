@@ -10,12 +10,20 @@ let back_peer : String =
   #|if os.getenv('SSH_AUTH_SOCK'):
   #|    ssh_env['SSH_AUTH_SOCK'] = os.environ['SSH_AUTH_SOCK']
   #|
-  #|def remote(peer,words,script='',timeout=20):
+  #|def remote_command(peer,words):
   #|    command = shlex.join(words)+r"""; printf '\nssh-back-exit %d\n' "$?" """
-  #|    p = subprocess.run([*ssh,'-o','ClearAllForwardings=yes','-o','ConnectTimeout=10',peer,command],
+  #|    return [*ssh,'-o','ClearAllForwardings=yes','-o','ConnectTimeout=10',peer,command]
+  #|
+  #|def remote_output(proc,stdout):
+  #|    out,mark,status = stdout.rpartition(b'\nssh-back-exit ')
+  #|    if proc.returncode==0 and mark and status==b'0\n':
+  #|        return out
+  #|
+  #|def remote(peer,words,script='',timeout=20):
+  #|    p = subprocess.run(remote_command(peer,words),
   #|        input=script.encode(),env=ssh_env,timeout=timeout,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
-  #|    out,mark,status = p.stdout.rpartition(b'\nssh-back-exit ')
-  #|    require(p.returncode==0 and mark and status==b'0\n')
+  #|    out = remote_output(p,p.stdout)
+  #|    require(out is not None)
   #|    return out
   #|
   #|# The peer already ships Perl for the banner probe. Keep file edits byte
@@ -37,7 +45,7 @@ let back_peer : String =
   #|flock $lock, LOCK_EX or die;
   #|sub read_file {
   #|    my ($name) = @_;
-  #|    die if -l $name;
+  #|    if (-l $name) { print "SYMLINK $name\n"; exit }
   #|    return '' unless -e $name;
   #|    die unless -f $name && -o $name;
   #|    open my $f, '<', $name or die;
@@ -107,8 +115,9 @@ let back_peer : String =
   #|}
   #|if ($port) {
   #|    die unless $port =~ /^[1-9]\d{3,4}$/ && $port>=1024 && $port<=65535;
-  #|    die if $base && ($port<$base || $port>$base+96);
-  #|    if ($used{$port} || ($port ne $previous && !free_port($port))) {
+  #|    my $new = !defined($previous) || $port ne $previous;
+  #|    die if $new && $base && ($port<$base || $port>$base+96);
+  #|    if ($used{$port} || ($new && !free_port($port))) {
   #|        print "BUSY $port\n"; exit;
   #|    }
   #|} else {

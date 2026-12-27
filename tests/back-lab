@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Run the installed holder code in disposable Mac homes. All host calls are intercepted."""
 import base64, os, plistlib, subprocess, sys
+from contextlib import contextmanager
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 work = Path(sys.argv[1]).resolve()
 source = (work/'client').read_text()
@@ -83,6 +84,45 @@ class Host:
         self.conflict = None
         self.attempts = 0
         self.delay = 0
+        self.duration = self.elapsed = 0
+
+    @contextmanager
+    def calls(self):
+        with patch('subprocess.run',self.call), patch('subprocess.Popen',self.login):
+            yield
+
+    @contextmanager
+    def login(self,argv,*,env,stdin,stdout,stderr):
+        home = Path(env['HOME'])
+        assert home.parent==work and argv[0]=='/usr/bin/ssh'
+        assert 'ConnectTimeout=10' in argv and 'ConnectTimeout=5' in argv[-1]
+        assert stdin==stderr==subprocess.DEVNULL and stdout==subprocess.PIPE
+        self.attempts += 1
+        remaining = self.duration
+        proc = Mock(returncode=None)
+        def communicate(timeout):
+            nonlocal remaining
+            if self.conflict:
+                self.elapsed += timeout
+                assert self.elapsed<=3 and self.attempts==1
+                if self.elapsed>=1:
+                    with (home/state/(tunnel+'.log')).open('ab') as log:
+                        log.write(self.conflict)
+                raise subprocess.TimeoutExpired(argv,timeout)
+            self.elapsed += min(timeout,remaining)
+            remaining -= timeout
+            if remaining>0:
+                raise subprocess.TimeoutExpired(argv,timeout)
+            proc.returncode = 0
+            if self.attempts<=self.delay:
+                return b'BACK-OK\n\nssh-back-exit 255\n',None
+            return self.ssh(argv,b''),None
+        proc.communicate = communicate
+        try:
+            yield proc
+        finally:
+            if proc.returncode is None:
+                proc.kill.assert_called_once()
 
     def ssh(self,argv,data):
         assert argv[-2] in (peer,peer+'2')
@@ -147,16 +187,8 @@ class Host:
                     del self.jobs[home,label]
                     self.events.append((verb,label))
         elif exe=='/usr/bin/ssh':
-            if not kw.get('input'):
-                self.attempts += 1
-                if self.conflict:
-                    assert kw['timeout']<=5 and self.attempts==1
-                    with (home/state/(tunnel+'.log')).open('ab') as log:
-                        log.write(self.conflict)
-                    raise subprocess.TimeoutExpired(argv,kw['timeout'])
-                if self.attempts<=self.delay:
-                    return subprocess.CompletedProcess(argv,0,b'\nssh-back-exit 255\n')
-            data = self.ssh(argv,kw.get('input') or b'')
+            assert kw['input']
+            data = self.ssh(argv,kw['input'])
         else:
             raise AssertionError(argv)
         if kw.get('text'):
@@ -223,7 +255,7 @@ def setup():
     another.parent.mkdir()
     another.symlink_to(cellar)
     air['dockhand'] = str(another)
-    with patch('subprocess.run',host.call):
+    with host.calls():
         assert air['command'](apply)['port']==20296
         assert pro['command'](apply)['port']==20295
         assert len(host.jobs)==4
@@ -277,6 +309,74 @@ def setup():
         assert 'PasswordAuthentication no' in (a/state/'sshd_config').read_text()
 
 
+def carried_port():
+    host = Host()
+    c = mac('Air')
+    keys.mkdir()
+    config.write_text('# >>> ssh-back air（由 ssh-back.sh 管理）\nHost air\n  Port 22222\n# <<< ssh-back air\n')
+    host.busy = '22222'
+    with host.calls():
+        for flags in ([],['--port','22222']):
+            assert c['command'](['setup',peer,*flags,'--apply'])['port']==22222
+        assert 'DEV_PORT_BASE' in refuse(c,'setup',peer,'--port','22223','--apply')
+        assert 'Port 22222\n' in config.read_text() and len(host.events)==2
+        assert c['command'](['setup',peer,'--port','20291','--apply'])['port']==20291
+        assert 'DEV_PORT_BASE' in refuse(c,'setup',peer,'--port','22222','--apply')
+
+
+def symlinks():
+    host = Host()
+    c = mac('Air')
+    keys.mkdir()
+    target = remote/'managed'
+    target.write_bytes(b'leave this file alone')
+    with host.calls():
+        for path in (config,pins):
+            path.symlink_to(target)
+            for verb in ('setup','remove'):
+                fix = refuse(c,verb,peer,'--apply')
+                assert 'peer' in fix.lower() and '~/.ssh/'+path.name in fix and 'symlink' in fix,fix
+                assert 'regular file' in fix and 'retry' in fix.lower(),fix
+                assert verb!='remove' or 'local' in fix.lower(),fix
+                assert path.is_symlink() and target.read_bytes()==b'leave this file alone'
+                assert list(keys.iterdir())==[path] and not host.events
+            path.unlink()
+
+
+def slow():
+    host = Host()
+    c = mac('Air')
+    host.delay = 14
+    host.duration = 14
+    with host.calls(), patch('time.sleep'), patch('time.monotonic',lambda:host.elapsed):
+        assert c['command'](['setup',peer,'--apply'])['port']==20296
+        assert host.attempts==15 and host.elapsed==15*14
+        assert 'ConnectTimeout=5' in (remote/'checked').read_text()
+        host.attempts = 0
+        host.delay = 15
+        assert 'Retry setup' in refuse(c,'setup',peer,'--apply')
+        assert host.attempts==15
+
+
+def flags():
+    host = Host()
+    c = mac('Air')
+    run = c['command']
+    with host.calls():
+        for arg in (['--port=20245'],['--port','20245']):
+            for options in ([*arg,'--dry-run'],['--dry-run',*arg]):
+                plan = run(['setup',peer,*options])
+                assert plan['port']==20245 and not plan['applied']
+        for options in (['--port'],['--port='],['--port=20245','--port','20246'],
+                        ['--apply','--apply'],['--apply','--port=20245','--dry-run']):
+            refuse(c,'setup',peer,*options)
+        assert not host.events
+        for options in (['--apply','--port','20245'],['--port=20245','--apply'],['--apply','--port=20245']):
+            plan = run(['setup',peer,*options])
+            assert plan['port']==20245 and plan['applied']
+        assert len(host.events)==2
+
+
 def ports():
     c = mac('Air')
     host = Host()
@@ -285,7 +385,7 @@ def ports():
     config.write_bytes(old)
     host.busy = '20294'
     run = c['command']
-    with patch('subprocess.run',host.call), patch('time.sleep') as sleep:
+    with host.calls(), patch('time.sleep') as sleep:
         for value in ['20296','20294']:
             fix = refuse(c,'setup',peer,'--port',value,'--apply')
             assert 'in use' in fix and value in fix and '--port' in fix,fix
@@ -320,7 +420,7 @@ def failed():
     c = mac('Air')
     host = Host()
     good = b'PORT 20296\nPUBKEY '+public(b'P')+b'\n'
-    with patch('subprocess.run',host.call):
+    with host.calls():
         for reply in (b'',good,good+b'\nssh-back-exit 23\n',
                       good+b'\nssh-back-exit 0\nssh-back-exit 1\n',
                       good+b'injected\n\nssh-back-exit 0\n',
@@ -336,7 +436,7 @@ def alias_conflict():
     host = Host()
     host.name = 'Air'
     owner,other = mac('Air'),mac('Pro')
-    with patch('subprocess.run',host.call):
+    with host.calls():
         owner['command'](['setup',peer,'--apply'])
         host.events.clear()
         before = config.read_bytes(),pins.read_bytes()
@@ -390,7 +490,7 @@ def watch():
     bad = ('SSH-1.0-old\n',65535)
     good = ('SSH-2.0-OpenSSH_10.5\n',0)
     busy = ('',65536)
-    with patch('subprocess.run',host.call), patch('signal.signal'):
+    with host.calls(), patch('signal.signal'):
         run(['setup',peer,'--apply'])
         args = host.jobs[c['home'],tunnel]['ProgramArguments'][2:]
         refuse(c,'tunnel',peer,'20295','--apply')
@@ -442,7 +542,7 @@ def takeover():
     other_pins = b'air2 not-ours\r\nelsewhere keep\xff'
     pins.write_bytes(b'air '+public(b'Z')+b'\n'+other_pins)
     host.busy = '20242'
-    with patch('subprocess.run',host.call):
+    with host.calls():
         status = run(['status'])
         assert status['sshd']=='running' and status['tunnels']==[
             dict(peer=peer,port=20242,state='running',runner='ssh-back.sh'),
@@ -477,7 +577,7 @@ def offline():
     c = mac('Air')
     run = c['command']
     home = c['home']
-    with patch('subprocess.run',host.call):
+    with host.calls():
         assert run(['status'])==dict(sshd='not loaded',tunnels=[])
         run(['setup',peer,'--apply'])
         host.replies = [b'REMOVED\n\nssh-back-exit 12\n']

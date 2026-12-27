@@ -15,7 +15,7 @@ fn back_help() -> @help.CommandHelp {
       #|    dockhand back setup ana@studio --apply
       #|    dockhand back status
       #|
-      #|Setup and remove preview locally by default. Put --apply last to make the change. Example preview {"action":"setup","applied":false,"peer":"ana@studio","alias":"air","local":2222,"port":null,"undo":["dockhand back remove ana@studio --apply"]}. Apply checks the return login, sets applied true, fills port and adds "ssh":"ssh air". From the peer run ssh air using your personal Mac’s lowercased LocalHostName. Check your account and hostname.
+      #|Setup and remove preview locally by default. Use --apply to make the change. Setup accepts --port N or --port=N before or after --apply or --dry-run. Example preview {"action":"setup","applied":false,"peer":"ana@studio","alias":"air","local":2222,"port":null,"undo":["dockhand back remove ana@studio --apply"]}. Apply checks the return login, sets applied true, fills port and adds "ssh":"ssh air". From the peer run ssh air using your personal Mac’s lowercased LocalHostName. Check your account and hostname.
       #|
       #|Use a distinct, stable LocalHostName for each Mac. If the peer already pins a different key for that name, check which Mac owns it. Setup and removal leave that pin alone.
       #|

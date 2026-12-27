@@ -130,6 +130,11 @@ let back_login : String =
   #|    require(re.fullmatch(ed25519,public) or (not public and plan['action']=='remove'))
   #|    out = remote(plan['peer'],['/usr/bin/perl','-',plan['action'],plan['alias'],user,
   #|        public.decode(),str(plan['port'] or '')],peer_files)
+  #|    link = re.fullmatch(rb'SYMLINK (config|known_hosts\.ssh-back)\n',out)
+  #|    if link:
+  #|        local = 'Local tunnel and grant removed. ' if plan['action']=='remove' else ''
+  #|        require(False,local+f'On the peer ~/.ssh/{link[1].decode()} is a symlink. '
+  #|                'Preserve its contents in a regular file owned by the peer account and retry.')
   #|    require(out!=b'CONFLICT\n','A different host key is pinned for this LocalHostName. '
   #|            'Keep that pin and use a distinct name for each Mac.')
   #|    return out
@@ -180,22 +185,31 @@ let back_login : String =
   #|        errors.seek(0,os.SEEK_END)
   #|        install_agent(label,[exe,'back','tunnel',peer,str(port),'--apply'])
   #|        fix = 'Check the peer login and ~/.local/state/ssh-back/'+log.name+'. Retry setup or run back remove.'
-  #|        deadline = time.monotonic()+15
-  #|        check = ['ssh','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ConnectTimeout=3',
-  #|                 '-o','ControlPath=none',alias,'echo BACK-OK']
+  #|        check = remote_command(peer,['ssh','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes',
+  #|            '-o','ConnectTimeout=5','-o','ControlPath=none',alias,'echo BACK-OK'])
   #|        report = b''
-  #|        while time.monotonic()<deadline:
-  #|            ok = False
-  #|            try:
-  #|                ok = remote(peer,check,timeout=4)==b'BACK-OK\n'
-  #|            except (ValueError,subprocess.TimeoutExpired):
-  #|                pass
-  #|            report += errors.read()
-  #|            if b'remote port forwarding failed' in report:
-  #|                occupied(peer,port)
-  #|            if ok:
-  #|                return
-  #|            time.sleep(.4)
+  #|        for attempt in range(15):
+  #|            if attempt:
+  #|                time.sleep(2)
+  #|            with subprocess.Popen(check,env=ssh_env,stdin=subprocess.DEVNULL,
+  #|                                  stdout=subprocess.PIPE,stderr=subprocess.DEVNULL) as proc:
+  #|                try:
+  #|                    # Allow both handshakes (10s + 5s) and command startup.
+  #|                    # Poll the log even when the peer's SSH is still waiting.
+  #|                    for _ in range(40):
+  #|                        try:
+  #|                            reply,_ = proc.communicate(timeout=.5)
+  #|                        except subprocess.TimeoutExpired:
+  #|                            reply = None
+  #|                        report += errors.read()
+  #|                        if b'remote port forwarding failed' in report:
+  #|                            occupied(peer,port)
+  #|                        if reply is not None:
+  #|                            if remote_output(proc,reply)==b'BACK-OK\n':
+  #|                                return
+  #|                            break
+  #|                finally:
+  #|                    proc.kill()
   #|    raise ValueError()
   #|
   #|def setup(user,plan):
@@ -245,15 +259,20 @@ let back_login : String =
   #|
   #|def login_change(user,verb,peer,*options):
   #|    label = tunnel_label(peer)
-  #|    port = None
-  #|    if verb=='setup' and options[:1]==('--port',):
-  #|        port = number(options[1])
-  #|        options = options[2:]
-  #|    require(options in ((),('--dry-run',),('--apply',)))
+  #|    port = mode = None
+  #|    args = iter(options)
+  #|    for option in args:
+  #|        name,equals,value = option.partition('=')
+  #|        if verb=='setup' and name=='--port':
+  #|            require(port is None,'Specify --port once.')
+  #|            port = number(value if equals else next(args,''))
+  #|        else:
+  #|            require(mode is None and option in ('--dry-run','--apply'),'Use just --dry-run or --apply.')
+  #|            mode = option
   #|    alias = subprocess.check_output(['/usr/sbin/scutil','--get','LocalHostName'],
   #|        env=clean,stderr=subprocess.DEVNULL,timeout=5).decode('ascii').strip().lower()
   #|    require(re.fullmatch('[a-z0-9][a-z0-9-]*',alias) and re.fullmatch('[a-zA-Z0-9_][a-zA-Z0-9_.-]*',user))
-  #|    plan = dict(peer=peer,alias=alias,port=port,local=local_port,action=verb,applied=options==('--apply',))
+  #|    plan = dict(peer=peer,alias=alias,port=port,local=local_port,action=verb,applied=mode=='--apply')
   #|    if verb=='setup':
   #|        plan.update(undo=['dockhand back remove '+peer+' --apply'])
   #|    if not plan['applied']:

@@ -9,6 +9,26 @@ async test "two personal Macs share a peer account and keep distinct assigned re
 }
 
 ///|
+async test "return SSH keeps a script port outside the current block but constrains new ports" {
+  holder_lab("back", lab="tests/back-lab", args=["carried_port"])
+}
+
+///|
+async test "return SSH names a symlinked peer config or pin file without following it" {
+  holder_lab("back", lab="tests/back-lab", args=["symlinks"])
+}
+
+///|
+async test "return SSH allows a slow peer and a successful fifteenth login check" {
+  holder_lab("back", lab="tests/back-lab", args=["slow"])
+}
+
+///|
+async test "return SSH accepts both port spellings before or after the action flag" {
+  holder_lab("back", lab="tests/back-lab", args=["flags"])
+}
+
+///|
 async test "return SSH skips reserved and busy ports and explains a late forwarding failure promptly" {
   holder_lab("back", lab="tests/back-lab", args=["ports"])
 }
