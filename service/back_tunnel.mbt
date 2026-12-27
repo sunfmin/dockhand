@@ -48,11 +48,9 @@ let back_tunnel : String =
   #|                return
   #|
   #|def run_tunnel(peer,port):
-  #|    label = tunnel_label(peer)
-  #|    require((job(label) or {}).get('pid')==str(os.getpid()))
-  #|    require(tunnel_info(label)==dict(peer=peer,port=port,runner='dockhand'))
+  #|    require((job(tunnel_label(peer)) or {}).get('pid')==str(os.getpid()))
   #|    require(local_owner(local_port)==(job(sshd) or {}).get('pid'))
-  #|    cmd = [*ssh,'-N','-o','ExitOnForwardFailure=yes','-o','ConnectTimeout=10',
+  #|    cmd = [*ssh,'-N','-o','ExitOnForwardFailure=yes',
   #|           '-o','ServerAliveInterval=30','-o','ServerAliveCountMax=3',
   #|           '-R',f'{loopback}:{port}:{loopback}:{local_port}',peer]
   #|    signal.signal(signal.SIGTERM,signal.default_int_handler)
@@ -60,12 +58,6 @@ let back_tunnel : String =
   #|    try:
   #|        watch(proc,peer,port)
   #|    finally:
-  #|        if proc.poll() is None:
-  #|            proc.terminate()
-  #|            proc.send_signal(signal.SIGCONT)
-  #|            try:
-  #|                proc.wait(timeout=3)
-  #|            except subprocess.TimeoutExpired:
-  #|                proc.kill()
-  #|                proc.wait()
+  #|        proc.kill()
+  #|        proc.wait()
   #|    sys.exit(1)

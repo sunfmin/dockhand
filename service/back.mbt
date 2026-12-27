@@ -59,6 +59,9 @@ let holder_bridge : String =
 ///|
 let back_action : String =
   #|import errno, secrets, signal, time
+  #|ssh = ['/usr/bin/ssh','-T','-a','-x','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes',
+  #|       '-o','UpdateHostKeys=no','-o','ControlMaster=no','-o','ControlPath=none','-o','ConnectTimeout=10']
+  #|ssh_no_forward = [*ssh,'-o','ClearAllForwardings=yes']
   #|
   #|def receive(port):
   #|    # Fixed SSH peer command. Bind explicitly, independent of GatewayPorts.
@@ -94,9 +97,7 @@ let back_action : String =
   #|    return pid
   #|
   #|def transport(peer,port):
-  #|    cmd = ['/usr/bin/ssh','-F','/dev/null','-T','-a','-x','-o','BatchMode=yes',
-  #|           '-o','StrictHostKeyChecking=yes','-o','UpdateHostKeys=no','-o','ClearAllForwardings=yes',
-  #|           '-o','ConnectTimeout=10','-o','ServerAliveInterval=15','-o','ServerAliveCountMax=3',
+  #|    cmd = [*ssh_no_forward,'-F','/dev/null','-o','ServerAliveInterval=15','-o','ServerAliveCountMax=3',
   #|           peer,'dockhand','back','receive',str(port),'--authorize']
   #|    return subprocess.Popen(cmd,env=clean,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
   #|                            stderr=subprocess.DEVNULL,start_new_session=True)

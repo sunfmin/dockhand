@@ -4,15 +4,13 @@
 /// return zero even when the remote command failed.
 let back_peer : String =
   #|import shlex
-  #|ssh = ['/usr/bin/ssh','-T','-a','-x','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes',
-  #|       '-o','UpdateHostKeys=no','-o','ControlMaster=no','-o','ControlPath=none']
   #|ssh_env = clean.copy()
   #|if os.getenv('SSH_AUTH_SOCK'):
   #|    ssh_env['SSH_AUTH_SOCK'] = os.environ['SSH_AUTH_SOCK']
   #|
   #|def remote_command(peer,words):
   #|    command = shlex.join(words)+r"""; printf '\nssh-back-exit %d\n' "$?" """
-  #|    return [*ssh,'-o','ClearAllForwardings=yes','-o','ConnectTimeout=10',peer,command]
+  #|    return [*ssh_no_forward,peer,command]
   #|
   #|def remote_output(proc,stdout):
   #|    out,mark,status = stdout.rpartition(b'\nssh-back-exit ')

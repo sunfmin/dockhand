@@ -21,6 +21,9 @@ cellar.parent.mkdir(parents=True)
 cellar.touch(mode=0o700)
 installed.parent.mkdir()
 installed.symlink_to(cellar)
+opt = prefix/'opt/dockhand'
+opt.parent.mkdir()
+opt.symlink_to(cellar.parents[1])
 os.environ['PATH'] = str(installed.parent)
 real_run, real_popen = subprocess.run, subprocess.Popen
 bin_dir = work/'peer-bin'
@@ -77,6 +80,7 @@ class Host:
     def __init__(self):
         self.jobs = {}
         self.events = []
+        self.tunnel_pid = os.getpid()+1
         self.busy = ''
         self.base = '20200'
         self.banner = 'SSH-2.0-Lab\n'
@@ -180,7 +184,7 @@ class Host:
                     rc = 113
                 elif verb=='print':
                     file = home/agents/(label+'.plist')
-                    pid = 42 if label==sshd else os.getpid()
+                    pid = 42 if label==sshd else self.tunnel_pid
                     data = f'{target} = {{\n\tpath = {file}\n\tstate = running\n\tpid = {pid}\n}}\n'.encode()
                 else:
                     assert verb=='bootout'
@@ -228,7 +232,7 @@ def preview():
         assert plan['undo']==['dockhand back remove ana@studio --apply']
         assert run(['setup',peer,'--port','20295','--dry-run'])['port']==20295
         assert run(['remove',peer])==run(['remove',peer,'--dry-run'])
-        for args in (['setup','-bad'],['setup','test;id'],['setup','studio\nHost *'],
+        for args in (['delete'],['setup','-bad'],['setup','test;id'],['setup','studio\nHost *'],
                      ['setup',peer,'--port','22'],['setup',peer,'--port','65536'],
                      ['setup',peer,'--dry-run','--apply'],['remove',peer,'--port','20296'],
                      ['remove',peer,'--confirm'],['tunnel',peer,'20296'],['status','--apply']):
@@ -264,7 +268,7 @@ def setup():
             assert host.jobs[home,sshd]['ProgramArguments']==[
                 '/usr/sbin/sshd','-D','-f',str(root/'sshd_config'),'-E',str(root/'sshd.log')]
             assert host.jobs[home,tunnel]['ProgramArguments']==[
-                str(installed),'back','tunnel',peer,str(port),'--apply']
+                str(opt/'bin/dockhand'),'back','tunnel',peer,str(port),'--apply']
             assert host.jobs[home,tunnel]['StandardErrorPath']==str(root/(tunnel+'.log'))
             lines = (root/'sshd_config').read_text().splitlines()
             for line in ('Port 2222','ListenAddress 127.0.0.1','AllowUsers ana','PermitRootLogin no',
@@ -289,12 +293,20 @@ def setup():
         upgrade = prefix/'Cellar/dockhand/2.0/bin/dockhand'
         upgrade.parent.mkdir(parents=True)
         upgrade.touch(mode=0o700)
+        opt.unlink()
+        assert 'installed' in refuse(air,*apply)
+        opt.symlink_to(upgrade.parents[1])
+        assert 'installed' in refuse(air,*apply)  # This caller is still on 1.0.
         installed.unlink()
         installed.symlink_to(upgrade)
         cellar.unlink()
         assert Path(host.jobs[a,tunnel]['ProgramArguments'][0]).samefile(upgrade)
         air['dockhand'],pro['dockhand'] = 'dockhand',str(upgrade)
+        grant = a/'.ssh/authorized_keys'
+        grant.chmod(0o644)
+        before = grant.stat().st_ino,grant.read_bytes()
         assert air['command'](apply)['port']==20296 and not host.events
+        assert (grant.stat().st_ino,grant.read_bytes())==before and grant.stat().st_mode & 0o777==0o600
         assert pro['command'](['setup',peer,'--port','20245','--apply'])['port']==20245
         assert host.events==[('bootout',tunnel),('bootstrap',tunnel)]
         host.events.clear()
@@ -462,13 +474,17 @@ def watch():
             assert argv[0]=='/usr/bin/ssh' and argv[-1]==peer
             assert argv[argv.index('-R')+1]=='127.0.0.1:20296:127.0.0.1:2222'
             for arg in ('-N','ExitOnForwardFailure=yes','ServerAliveInterval=30','ServerAliveCountMax=3',
-                        'ControlPath=none','ControlMaster=no','BatchMode=yes','StrictHostKeyChecking=yes'):
+                        'ConnectTimeout=10','ControlPath=none','ControlMaster=no','BatchMode=yes',
+                        'StrictHostKeyChecking=yes','UpdateHostKeys=no'):
                 assert arg in argv,arg
+            assert 'ClearAllForwardings=yes' not in argv
             assert kwargs.get('stderr') is None  # Inherit the LaunchAgent's log.
         def poll(self):
             return 1 if self.stopped else None
         def wait(self,timeout=None):
             if self.stopped:
+                assert timeout is None
+                ended.append('reaped')
                 return 1
             assert timeout==60 and steps
             banner,amount = steps.pop(0)
@@ -481,12 +497,11 @@ def watch():
                 host.banner = banner
             host.received += amount
             raise subprocess.TimeoutExpired('ssh',60)
-        def terminate(self):
-            assert not self.stopped and not steps,steps
-            self.stopped = True
-            ended.append(True)
-        def send_signal(self,_):
-            pass
+        def kill(self):
+            assert not steps,steps
+            if not self.stopped:
+                self.stopped = True
+                ended.append('killed')
     bad = ('SSH-1.0-old\n',65535)
     good = ('SSH-2.0-OpenSSH_10.5\n',0)
     busy = ('',65536)
@@ -494,6 +509,8 @@ def watch():
         run(['setup',peer,'--apply'])
         args = host.jobs[c['home'],tunnel]['ProgramArguments'][2:]
         refuse(c,'tunnel',peer,'20295','--apply')
+        refuse(c,*args)  # Even the exact command cannot impersonate the agent.
+        host.tunnel_pid = os.getpid()
         for steps in ([bad,bad],[bad,good,bad,bad],[bad,busy,bad,bad],
                       [bad,(None,0),bad],[good,('gone',0)]):
             ended = []
@@ -506,7 +523,7 @@ def watch():
                     assert e.code==1
                 else:
                     raise AssertionError('expected a restart')
-            assert not steps and ended==([] if lost else [True])
+            assert not steps and ended==(['reaped'] if lost else ['killed','reaped'])
             assert not host.replies
 
 

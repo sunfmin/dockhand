@@ -14,17 +14,15 @@ let back_login : String =
   #|def installed():
   #|    # Python replaced Dockhand. Even an unversioned argv[0] may point
   #|    # straight into a keg that Homebrew will remove on upgrade.
-  #|    path = Path(shutil.which(dockhand) or '').absolute()
-  #|    require(path.name=='dockhand' and path.is_file() and os.access(path,os.X_OK))
+  #|    path = Path(shutil.which(dockhand) or '')
+  #|    require(path.name=='dockhand')
   #|    real = path.resolve()
   #|    for parent in real.parents:
   #|        if parent.name=='Cellar':
-  #|            for link in ('bin/dockhand','opt/dockhand/bin/dockhand'):
-  #|                candidate = parent.parent/link
-  #|                if candidate.resolve()==real:
-  #|                    return str(candidate)
-  #|            raise ValueError()
-  #|    return str(path)
+  #|            path = parent.parent/'opt/dockhand/bin/dockhand'
+  #|            require(path.resolve()==real)
+  #|            break
+  #|    return str(path.absolute())
   #|
   #|def read(path):
   #|    require(path.resolve()==path and not path.is_symlink())
@@ -46,7 +44,7 @@ let back_login : String =
   #|    line = b'from="127.0.0.1,::1",no-agent-forwarding '+public+marker+b'\n' if public else b''
   #|    if line+rest!=old:
   #|        write(path,line+rest)
-  #|    if public:
+  #|    elif public and path.stat().st_mode & 0o077:
   #|        path.chmod(0o600)
   #|
   #|def tunnel_label(peer):

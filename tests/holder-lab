@@ -557,6 +557,9 @@ def back():
         assert argv[-6:]==['me@studio','dockhand','back','receive','30096','--authorize']
         assert 'StrictHostKeyChecking=yes' in argv and 'ClearAllForwardings=yes' in argv
         assert '-F' in argv and 'BatchMode=yes' in argv and popen.call_args.kwargs['start_new_session']
+        assert argv[argv.index('-F')+1]=='/dev/null'
+        for option in ('UpdateHostKeys=no','ConnectTimeout=10','ServerAliveInterval=15','ServerAliveCountMax=3'):
+            assert argv.count(option)==1,option
     with patch('subprocess.check_output',return_value='p42\ncsshd\nu999999\nn127.0.0.1:2222\n'):
         try:
             c['local_owner'](2222)
