@@ -73,13 +73,13 @@ gh)
         echo $((count+1)) >"$HOME/dispatch" ;;
     "run view")
         case "$FAULT:$count" in
-        retry:1|lost:*|retry-moved:1|retry-promoted:1|red:*) echo 'completed failure' ;;
+        retry:1|lost:*|retry-moved:1|retry-master-advanced:1|red:*) echo 'completed failure' ;;
         queued:*) echo 'queued null' ;;
         *) echo 'completed success' ;;
         esac ;;
     "api repos/sunfmin/homebrew-tap/actions/runs/"*/jobs)
         if [ "$FAULT" = retry-moved ]; then echo other >"$HOME/tag"; fi
-        if [ "$FAULT" = retry-promoted ]; then
+        if [ "$FAULT" = retry-master-advanced ]; then
             "$REAL_GIT" -C "$HOME/origin" update-ref refs/heads/master refs/heads/later
         fi
         if [ "$FAULT" = red ]; then echo "123 1 2"; else echo "123 0 0"; fi ;;

@@ -165,9 +165,9 @@ def test(tag, head, path):
         require(set(hello) == {"role", "challenge"} and hello["role"] == role and
                 isinstance(hello["challenge"], str) and re.fullmatch("[0-9a-f]{64}", hello["challenge"]),
                 "invalid role or challenge")
-        stage = role + " promotion"
+        stage = role + " master check"
         require(run("git", "ls-remote", "--refs", "origin", "refs/heads/master").decode().split()
-                == [head, "refs/heads/master"], "candidate is not promoted master")
+                == [head, "refs/heads/master"], "candidate is not the tip of origin/master")
         stage = role + " signing"
         signer = CONFIG / "signer"
         protected(signer)

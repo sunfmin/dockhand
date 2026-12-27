@@ -1,6 +1,6 @@
 # Dockhand's Linux targets use tide-cli's binary and publish steps.
-# Factorium's cut pushes the version tag and dispatches the signed Mac
-# build to the tap. A promotion PR exercises the builds without publishing.
+# On the owner's request, packaging/release.sh pushes the version tag and
+# dispatches the signed Mac build to the tap. Only version tags publish.
 name: release
 "on":
   push:
@@ -34,7 +34,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Verify the tag push against the promoted commit
+      - name: Verify that the tag points to a commit on origin/master
         if: github.event_name == 'push'
         run: packaging/release.sh verify "$TAG"
       - name: Build with the gate’s MoonBit toolchain

@@ -5,11 +5,8 @@
 # the cut's tag runs .github/workflows/release.yml. Each architecture
 # builds on its own runner with `release.sh binary`. The publish job
 # uploads both archives and SHA256SUMS to this repo's GitHub release.
-# factorium.toml's `[cut]` runs `packaging/release.sh cut $FACTORIUM_VERSION`,
-# the host's work, in a worktree at the base's tip, then `release.sh wait
-# $FACTORIUM_VERSION` there, off factorium's heavy queue; then factorium tags
-# what they left at HEAD (the tag the wait pushed, there already) and `brew
-# upgrade`s the formula.
+# Only when the owner asks, run `packaging/release.sh cut "$tag"` and then
+# `packaging/release.sh wait "$tag"` in the same clean checkout of master.
 #
 #   release.sh build <vX.Y.Z[-pre]> <outdir>
 #                             use the gate's MoonBit toolchain to build
@@ -31,8 +28,8 @@
 #                             arch check, no formula. What
 #                             .github/workflows/release.yml runs on each
 #                             runner
-#   release.sh cut <vX.Y.Z>   test the promoted commit and build it at its
-#                             version; changes nothing outside this host
+#   release.sh cut <vX.Y.Z>   test and build a commit on origin/master at the
+#                             requested version, recording both in _build/cut/of
 #   release.sh wait <vX.Y.Z>  push the tag of the commit cut passed, run the
 #                             tap's release.yml on it and wait for that run,
 #                             bounded (RELEASE_WAIT_LIMIT seconds from its own
@@ -112,11 +109,9 @@ live_ref() {
     [ "$(git ls-remote --refs origin "$1")" = "$(printf '%s\t%s' "$head" "$1")" ]
 }
 
-# promoted: the checkout is clean, at $head, and origin's master holds $head,
-# as its tip or an ancestor of it: master may move on while a release waits for
-# its runner. The tip is fetched, since it may be newer than this checkout, into
-# FETCH_HEAD alone (--refmap=): the cut's worktree shares its refs with others.
-promoted() {
+# Check a clean checkout at $head against the live master. It can advance
+# while the release waits for a runner, so an ancestor of its tip is valid.
+on_master() {
     [ "$NAME" = dockhand ] || refuse "wrong package"
     check_origin "$(git remote get-url --all origin)"
     changes=$(git status --porcelain)
@@ -139,10 +134,10 @@ workflow() {
 }
 
 consumer() {
-    promoted
+    on_master
     ref=refs/tags/$1
     [ "$(git rev-parse "$ref")" = "$head" ] || refuse "wrong local tag"
-    live_ref "$ref" || refuse "$ref does not point to the promoted commit"
+    live_ref "$ref" || refuse "$ref does not point to $head on origin/master"
     if [ "$2" = tap ]; then
         [ "${REPO:-}" = "$NAME" ] && [ "${TAG:-}" = "$1" ] && [ "${ARCHS:-}" = arm64 ] ||
             refuse "unexpected tap inputs"
@@ -296,10 +291,7 @@ publish() {
 
 # finish: what the wait leaves when it ends. A run it dispatched and did not
 # see finish is cancelled first, looked for once more when it was not seen
-# yet, so it does not go on to fail on a tag taken away; then a tag it
-# pushed is taken away, unless it is green (pushed cleared): that tag is
-# the version's, which factorium tags on the same commit, and its one push
-# runs release.yml. The release that push made is deleted before its tag:
+# yet. On failure delete the GitHub release before taking its tag away.
 # GitHub turns a release whose tag is gone into a draft, which the tap's
 # mirror, seeing no draft, waits on when the next cut pushes the tag again.
 pending=
@@ -328,11 +320,8 @@ untag() {
     git push --quiet --force-with-lease="refs/tags/$tag:$pushed" origin ":refs/tags/$tag"
 }
 
-# stopped: the wait is ended by TERM, with 2 s to exit, so it makes one call at
-# most. With a run out it leaves the tag and the run: the version is made
-# without it, and factorium waits for it. With none (the last one lost, or
-# given up by finish) nothing would publish the tag, so it takes it away, and
-# the version is cut again.
+# On TERM leave the run and tag to finish together. With no run left to
+# publish the version, remove its tag. Make at most one call to exit in 2 s.
 stopped() {
     trap '' TERM
     trap - EXIT
@@ -371,7 +360,7 @@ pause() {
 
 # untagged: origin can take $tag on $head, and has it on nothing yet.
 untagged() {
-    promoted
+    on_master
     check_origin "$(git remote get-url --push --all origin)"
     existing=$(git ls-remote --refs origin "refs/tags/$tag")
     [ -z "$existing" ] || refuse "tag already exists"
@@ -398,8 +387,7 @@ in_time() {
 }
 
 # dispatch: runs the tap's release.yml on $tag and waits for $run, its run.
-# The first one pushes the tag, with nothing between the two: factorium's own
-# tag step accepts it on that same commit.
+# Push the tag just before the first dispatch. Retries reuse it.
 dispatch() {
     run=
     hold
@@ -524,23 +512,28 @@ esac
 check_tag "$2"
 tag=$2
 head=$(git rev-parse HEAD)
-[ "${FACTORIUM_VERSION:-}" = "$tag" ] || refuse "wrong Factorium version"
+receipt=_build/cut/of
 
 if [ "$1" = cut ]; then
-    # Built here first: a tag goes out only on a commit that builds at its
-    # version.
+    # Invalidate any previous result before starting a new test and build.
+    rm -f "$receipt"
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
-    promoted
+    on_master
     moon test --target native
     build "${tag#v}" "$tmp/dist"
-    echo "release: $NAME $tag builds: release.sh wait $tag publishes it"
+    on_master
+    mkdir -p "${receipt%/*}"
+    printf '%s %s\n' "$tag" "$head" >"$receipt"
+    echo "release: $NAME $tag built at $head. Run packaging/release.sh wait $tag to publish it."
     exit 0
 fi
 
+[ -f "$receipt" ] && [ "$(cat "$receipt")" = "$tag $head" ] ||
+    refuse "run packaging/release.sh cut $tag at $head before publishing"
 started=$(date +%s)
 # Room for two runs GitHub gives no runner (it gives up after about 900s) and a
-# green one (about 200s); [cut]'s `limit` leaves room after it for finish.
+# green one (about 200s).
 limit=${RELEASE_WAIT_LIMIT:-2400}
 # What a wait that fails adds to its reason once a run got no runner.
 lost=
@@ -571,7 +564,7 @@ while :; do
             if in_time; then
                 echo "release: run $run of $NAME $tag was never given a runner: running it again" >&2
                 before=$run
-                promoted
+                on_master
                 live_ref "refs/tags/$tag" || refuse "tag moved before dispatch"
                 dispatch
                 continue
