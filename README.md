@@ -10,7 +10,7 @@ On macOS arm64, install the signed and notarized build from the [Homebrew tap](h
 brew install sunfmin/tap/dockhand
 ```
 
-On Linux, download `SHA256SUMS` and the matching archive from the [GitHub release](https://github.com/sunfmin/dockhand/releases). Choose `linux-x86_64` for x86_64 or `linux-arm64` for aarch64. In a fresh directory with those two files, set the version without the leading `v` and the architecture to match the archive.
+On Linux, put `SHA256SUMS` and the matching archive from the [GitHub release](https://github.com/sunfmin/dockhand/releases) in a fresh directory. Set `version` without the leading `v` and `arch` to `x86_64` or `arm64` (aarch64).
 
 ```sh
 version=0.1.0
@@ -25,13 +25,17 @@ awk -v file="$base.tar.gz" '$2 == file' SHA256SUMS | sha256sum -c - &&
 
 Check `dockhand --version`. Start each host with `dockhand --help`, `dockhand doctor` and `dockhand help onboard`. See `dockhand help operations` for diagnosis, rollback, migration and handoff.
 
-`dockhand report` can use hostvitals on Mac. Network checks use `tailscale`, `rex` and `lsof` on PATH. Install `upnpc` for gateway mappings and `conntrack` for Linux relay counters. On-demand throughput uses `iperf3` on both endpoints. `dockhand doctor` checks for `optokens`, optional for local diagnosis. Backups require optokens on the executing host. See `dockhand backup --help` before setting up the key.
+`dockhand report` can use hostvitals on Mac. Network checks use `tailscale`, `rex` and `lsof` on PATH. Use `upnpc` for gateway mappings, `conntrack` for Linux relay counters and `iperf3` at both ends for throughput. `dockhand doctor` checks for `optokens`, optional for local diagnosis but required where backups run. See `dockhand backup --help` for key setup.
 
 Jobs need `/bin/sh` and `getconf` on PATH. SQLite is bundled. See the [agent skill](skills/dockhand/SKILL.md).
 
 ## Develop
 
-Use MoonBit’s default channel. Run `. scripts/moon-path && moon build --target native --release cmd/main` and `./scripts/fast` with Python 3.11+. Factorium releases offline-tested `master` automatically. For independent Mac trials see ADR 0023 and for real comparisons ADR 0024. Read `tide-cli help all` before CLI or runtime changes.
+Read `tide-cli help all` before CLI or runtime changes. Build on MoonBit’s default channel with `. scripts/moon-path && moon build --target native --release cmd/main`. See ADRs 0023 and 0024 for Mac trials and real comparisons.
+
+The `ringmaster` crew shares one directory and branch. The director runs `./scripts/fast` once (Python 3.11+) and pushes `master` directly on success. Track unfinished work in GitHub issues.
+
+Release only at the owner’s request via `packaging/release.sh` (`cut` then `wait`) and the `sunfmin/homebrew-tap` workflow.
 
 ## Local scheduler
 
@@ -53,7 +57,7 @@ Read `dockhand relay --help` before handing off any listener. Install Dockhand a
 
 ## UDP mappings
 
-Start with `dockhand mapping --help`. The optional lease scheduler needs Python 3.9 or later with its standard library, `lsof`, and `route` on macOS or `ip` on Linux. The acting account must be able to inspect the daemon's IPv4 sockets. Run `dockhand legacy` before takeover. Follow `dockhand mapping --help` to rehearse import, handoff and recovery. Preserve previous jobs until each replacement passes real-machine acceptance.
+Use `dockhand mapping --help` to rehearse import, handoff and recovery. The optional lease scheduler needs Python 3.9+ with its standard library, `lsof` and `route` (macOS) or `ip` (Linux). The account must be able to inspect the daemon’s IPv4 sockets. Run `dockhand legacy` before takeover. Keep old jobs until replacements pass real-machine acceptance.
 
 ## Shared Macs
 

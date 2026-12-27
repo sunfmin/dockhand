@@ -1,5 +1,5 @@
 #!/bin/sh
-# Factorium runs this wrapper. gate.sh remains tide-cli's.
+# Dockhand's gate wraps tide-cli's gate.sh with the contract checks.
 set -eu
 cd "$(dirname "$0")/.."
 DOCKHAND_GATE=$(mktemp -d "${TMPDIR:-/tmp}/dockhand-gate.XXXXXX")

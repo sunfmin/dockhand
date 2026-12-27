@@ -139,11 +139,15 @@ fn operations_topic() -> @help.Topic {
       #|
       #|Check both Macs with dockhand user --help. Follow dockhand migrate --help from source export through destination verification. The caller transfers the reviewed ciphertext and verifies the digest. Reconcile pins with dockhand dev --help and require fresh login and Rex pairing. Redirect work after switch and check environment and workload. On failure route back to the intact source, drain the destination and review withdraw.
       #|
-      #|## Audit and Factorium
+      #|## Audit and crew handoff
       #|
       #|Privately correlate tables.audit from db export with changes on that store, open incidents and service status. Repeat report and verify the affected workload.
       #|
-      #|Give the Factorium operator a redacted summary per alias with time window, readiness, pending owner actions, paths before and after, active work, verification, rollback status and a safe recheck command. Omit accounts, node IDs, addresses, credentials, logs and exports. Assigned workers can record results and timing via factorium worker comment --help. Leave running workers in place. Check factorium doctor and factorium workers on both sides and verify destination Rex access before assigning new work.
+      #|Give the crew director a redacted summary per host alias. Include the time window, readiness, pending owner actions, paths before and after, active work, verification, rollback status and a safe recheck command. Omit accounts, node IDs, addresses, credentials, logs and exports.
+      #|
+      #|As a worker, use `ringmaster ask` if you need a decision to proceed. When finished, report verified results and timing with `ringmaster done`. Leave running workers in place.
+      #|
+      #|Before assigning new work, the director verifies destination Rex access and runs `ringmaster doctor` and `ringmaster list` in the directing Rex pane. Start a second agent there with `ringmaster start`.
     ),
   )
 }
