@@ -1,4 +1,4 @@
-// tide-cli skeleton 58, d9004d584b57eff6: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+// tide-cli skeleton 59, d9004d584b57eff6: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 
 ///|
 /// The largest file the tests' server takes, in bytes.
