@@ -218,6 +218,11 @@ def setup():
     air,pro = mac('Air'),mac('Pro')
     apply = ['setup',peer,'--apply']
     a,b = air['home'],pro['home']
+    # The shell may have found a private link directly into the old bottle.
+    another = a/'bin/dockhand'
+    another.parent.mkdir()
+    another.symlink_to(cellar)
+    air['dockhand'] = str(another)
     with patch('subprocess.run',host.call):
         assert air['command'](apply)['port']==20296
         assert pro['command'](apply)['port']==20295
@@ -249,6 +254,14 @@ def setup():
         checks = (remote/'checked').read_text().splitlines()
         assert ' air ' in checks[0] and ' pro ' in checks[1]
         host.events.clear()
+        upgrade = prefix/'Cellar/dockhand/2.0/bin/dockhand'
+        upgrade.parent.mkdir(parents=True)
+        upgrade.touch(mode=0o700)
+        installed.unlink()
+        installed.symlink_to(upgrade)
+        cellar.unlink()
+        assert Path(host.jobs[a,tunnel]['ProgramArguments'][0]).samefile(upgrade)
+        air['dockhand'],pro['dockhand'] = 'dockhand',str(upgrade)
         assert air['command'](apply)['port']==20296 and not host.events
         assert pro['command'](['setup',peer,'--port','20245','--apply'])['port']==20245
         assert host.events==[('bootout',tunnel),('bootstrap',tunnel)]
@@ -296,6 +309,11 @@ def ports():
         fix = refuse(c,'setup',peer,'--port','20292','--apply')
         assert '20292' in fix and 'in use' in fix and '--port' in fix,fix
         assert host.attempts==1 and sum(a.args[0] for a in sleep.call_args_list)<1
+        # A peer with no exported block still supports an explicit assignment.
+        host.conflict = None
+        host.base = ''
+        assert run(['setup',peer,'--port','20200','--apply'])['port']==20200
+        assert run(['setup',peer,'--apply'])['port']==20200
 
 
 def failed():

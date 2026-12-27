@@ -12,15 +12,16 @@ let back_login : String =
   #|ed25519 = rb'ssh-ed25519 [A-Za-z0-9+/]{68}'
   #|
   #|def installed():
-  #|    # Python replaced Dockhand. Keep the invoking link, or recover the
-  #|    # stable Homebrew link when argv[0] was already resolved.
+  #|    # Python replaced Dockhand. Even an unversioned argv[0] may point
+  #|    # straight into a keg that Homebrew will remove on upgrade.
   #|    path = Path(shutil.which(dockhand) or '').absolute()
   #|    require(path.name=='dockhand' and path.is_file() and os.access(path,os.X_OK))
-  #|    for parent in path.parents:
+  #|    real = path.resolve()
+  #|    for parent in real.parents:
   #|        if parent.name=='Cellar':
   #|            for link in ('bin/dockhand','opt/dockhand/bin/dockhand'):
   #|                candidate = parent.parent/link
-  #|                if candidate.resolve()==path.resolve():
+  #|                if candidate.resolve()==real:
   #|                    return str(candidate)
   #|            raise ValueError()
   #|    return str(path)
