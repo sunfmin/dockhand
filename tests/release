@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Replay the two GitHub checkouts and the cut without any network or credentials."""
+"""Replay the two release workflows without any network or credentials."""
 import hashlib
 import os
 from pathlib import Path
 import shutil
 import subprocess as sp
 import tempfile
-import time
 
 root = Path(__file__).resolve().parent.parent
 tag, tap_head = "v0.1.1", "b"*40
@@ -26,7 +25,7 @@ with tempfile.TemporaryDirectory() as tmp:
     candidate = home / "main.exe"
     candidate.write_text('#!/bin/sh\necho "dockhand 0.1.1"\n')
     candidate.chmod(0o755)
-    log, live = home / "calls", home / "tag"
+    log = home / "calls"
 
     # A real origin with head, a later commit on top and a commit beside it.
     def git(*args):
@@ -71,7 +70,6 @@ with tempfile.TemporaryDirectory() as tmp:
 
     def release(command, *args, fault="", ok=False, version=tag, **extra):
         log.write_text("")
-        (home / "dispatch").unlink(missing_ok=True)
         proc = sp.run(["packaging/release.sh", command, version, *args], cwd=home,
                       env=dict(env, FAULT=fault, **extra), capture_output=True, timeout=40)
         calls = log.read_text().splitlines()
@@ -80,38 +78,7 @@ with tempfile.TemporaryDirectory() as tmp:
         return calls
 
     def writes(calls):
-        return [c for c in calls if c.startswith(("git push", "gh workflow", "gh release",
-                                                   "gh run cancel"))]
-
-    # A wait needs a successful cut of this tag at this commit. A failed
-    # repeat must not leave the earlier result available for publication.
-    assert not writes(release("wait"))
-    assert not writes(release("cut", ok=True))
-    for fault in ("offline", "build", "dirty", "arch", "origin", "tamper"):
-        assert not writes(release("cut", fault=fault))
-    assert not writes(release("wait"))
-    for command in ("cut", "wait"):
-        if command == "wait":
-            assert not writes(release("cut", ok=True))
-            master_at(later)
-            assert not writes(release("wait", HEAD=later))
-        master_at(beside)
-        assert not writes(release(command))
-        master_at(head)
-        for version in ("main", "v0.1.2", tag+"\nBAD"):
-            assert not writes(release(command, version=version))
-    for fault in ("dirty", "origin", "push-url"):
-        assert not writes(release("wait", fault=fault))
-    for fault in ("red", "queued"):
-        (home / "exists").touch()
-        effects = writes(release("wait", fault=fault, RELEASE_WAIT_LIMIT="0"))
-        assert effects[-2].startswith(f"gh release delete {tag} -R {repo}")
-        assert effects[-1].endswith(f"origin :{ref}") and not live.exists()
-        assert any("run cancel" in c for c in effects) == (fault == "queued")
-    effects = writes(release("wait", fault="retry-moved"))
-    assert len(effects) == 2 and live.read_text().strip() == "other"
-    assert not writes(release("wait"))
-    live.unlink()
+        return [c for c in calls if c.startswith("gh release ")]
 
     # No settings or trial credentials. A failed/expired trial must have no effect either.
     for state in ("absent", "failed", "expired"):
@@ -120,15 +87,6 @@ with tempfile.TemporaryDirectory() as tmp:
             settings.mkdir(parents=True, exist_ok=True)
             (settings / "hosts.json").write_text('{"source":"denied"}')
             (settings / "receipt").write_text('{"status":"%s","at":1}' % state)
-        # The step does the host's work and no more, the wait none of it.
-        calls = release("cut", ok=True)
-        assert "moon test --target native" in calls and not writes(calls)
-        calls = release("wait", ok=True, fault="retry" if state == "expired" else "")
-        assert not any(c.startswith("moon") for c in calls)
-        effects = writes(calls)
-        assert effects[0].endswith(f"origin {head}:{ref}") and live.read_text().strip() == head
-        assert len(effects) == (3 if state == "expired" else 2)
-        assert all(c.startswith("gh workflow run ") for c in effects[1:])
         assert any(c.startswith("moon build ") for c in release("build", out, ok=True, **mac))
         assert (out / "dockhand").read_bytes() == candidate.read_bytes()
         formula = (out / "dockhand.rb").read_text()
@@ -141,67 +99,21 @@ with tempfile.TemporaryDirectory() as tmp:
         assert effects[1].startswith(f"gh release create {tag} --verify-tag ")
         assert effects[-1] == f"gh release edit {tag} --verify-tag --draft=false"
         assert "stray" not in str(effects)
-        if state != "expired":
-            live.unlink()
     print("test_release_without_trials")
 
-    # master moves on after the tag: the wait dispatches again, and every
-    # consumer of the tag still releases it.
-    live.unlink()
-    effects = writes(release("wait", ok=True, fault="retry-master-advanced"))
-    assert len(effects) == 3 and live.read_text().strip() == head
-    assert git(*origin, "rev-parse", "master") == later
+    # Both workflows still accept the tagged commit after master advances.
+    master_at(later)
     release("build", out, ok=True, **mac)
     release("verify", ok=True, **linux)
+    release("binary", out, ok=True, **linux)
+    assert (out / "dockhand").read_bytes() == candidate.read_bytes()
     assert writes(release("publish", dist, ok=True, **linux))
-    live.unlink()
-    release("cut", ok=True)
-    release("wait", ok=True)
-    live.unlink()
     master_at(head)
     print("test_release_after_master_moves_on")
 
-    # TERM ends the wait within 2 s, leaving the tag with a run out
-    # or neither. at: the call it comes in, to every process; None: it comes to
-    # the script alone, asleep between two looks at a queued run.
-    push, cancel = f"git push --quiet --force-with-lease={ref}:", "gh run cancel"
-    def stopped(at, fault, **extra):
-        log.write_text("")
-        for name in ("dispatch", "stopped"):
-            (home / name).unlink(missing_ok=True)
-        (home / "exists").touch()
-        proc = sp.Popen(["packaging/release.sh", "wait", tag], cwd=home, start_new_session=True,
-                        env=dict(env, FAULT=fault, TERM_AT=at or "", **extra), stdout=sp.DEVNULL, stderr=sp.DEVNULL)
-        sent = home / "stopped" if at else None
-        end = time.monotonic() + 20
-        while not (sent.exists() if at else "gh run view" in log.read_text()):
-            assert proc.poll() is None and time.monotonic() < end, log.read_text()
-            time.sleep(0.02)
-        if not at:
-            time.sleep(0.5)
-            proc.terminate()
-        began = time.monotonic()
-        assert proc.wait(20) == 143, log.read_text()
-        assert time.monotonic() - began < 2, (at, log.read_text())
-        left = live.exists()
-        live.unlink(missing_ok=True)
-        return left, writes(log.read_text().splitlines())
-    for at in (None, "gh run view", push, "gh workflow run"):
-        left, effects = stopped(at, "queued")
-        assert left and [e.split(" ")[:2] for e in effects] == [["git", "push"], ["gh", "workflow"]], (at, effects)
-    # Before the tag; a lost run, not yet run again; a run given up.
-    assert stopped("gh run list", "") == (False, [])
-    for at, fault, extra in (("gh api", "lost", {}), (cancel, "queued", dict(RELEASE_WAIT_LIMIT="0"))):
-        left, effects = stopped(at, fault, **extra)
-        assert not left and effects[-1].endswith(f"origin :{ref}"), (at, effects)
-        assert sum(e.startswith("gh workflow run") for e in effects) == 1, effects
-    (home / "exists").unlink()
-    release("wait", ok=True)
-    print("test_release_wait_stopped")
-
     for command, args, context in (("build", [out], mac), ("verify", [], linux),
                                    ("publish", [dist], linux)):
-        for fault in ("origin", "local-tag", "moved", "dirty"):
+        for fault in ("origin", "local-tag", "moved", "missing", "dirty"):
             assert not writes(release(command, *args, fault=fault, **context))
         master_at(beside)
         assert not writes(release(command, *args, **context))
@@ -209,14 +121,15 @@ with tempfile.TemporaryDirectory() as tmp:
         for key in ("GITHUB_REPOSITORY", "GITHUB_EVENT_NAME", "GITHUB_RUN_ATTEMPT",
                     "GITHUB_WORKFLOW_REF", "GITHUB_REF", "GITHUB_WORKFLOW_SHA", "GITHUB_SHA"):
             assert not writes(release(command, *args, **{**context, key: "wrong"}))
-        assert not writes(release(command, *args, version="v0.1.2", **context))
+        for version in ("main", "v0.1.2", tag+"\nBAD"):
+            assert not writes(release(command, *args, version=version, **context))
     for key in ("TAG", "ARCHS", "REPO"):
         release("build", out, **{**mac, key: "other"})
+    release("build", out, fault="build", **mac)
     release("build", out, fault="tamper", **mac)
     release("build", out, fault="arch", **mac)
     candidate.write_text("#!/bin/sh\necho dockhand 0.1.2\n")
     release("build", out, **mac)
-    assert not writes(release("cut"))
     assert not writes(release("publish", dist, **dict(linux, GH_REPO="other")))
     print("test_release_source_and_version")
 
@@ -255,7 +168,9 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not any(c.startswith("moon build") for c in log.read_text().splitlines())
     described(good)
     candidate.write_text('#!/bin/sh\necho "dockhand 0.1.1"\n')
-    release("build", out, ok=True, version=tag)
+    # Standalone sendoff check has no tag or channel lookup.
+    calls = release("build", out, ok=True, TIDE_CLI_MOON_HOME="")
+    assert not any(c.startswith(("gh ", "git ")) for c in calls)
     formula = (out / "dockhand.rb").read_text()
     assert f'  desc "{good}"' in formula
     assert "# audience: agent" not in formula and "# agent-when:" not in formula

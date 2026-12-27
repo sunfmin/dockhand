@@ -4,15 +4,11 @@
 set -eu
 tool=${0##*/}
 echo "$tool $*" >>"$HOME/calls"
-# TERM to the whole wait, this call among it, as the first $TERM_AT starts.
-if [ -n "${TERM_AT:-}" ] && [ ! -e "$HOME/stopped" ]; then
-    case "$tool $*" in "$TERM_AT"*) touch "$HOME/stopped"; kill -TERM 0 ;; esac
-fi
 case "$tool" in
 git)
     case "$1" in
     remote)
-        if [ "$FAULT" = origin ] || { [ "$3" = --push ] && [ "$FAULT" = push-url ]; }; then
+        if [ "$FAULT" = origin ]; then
             echo https://github.com/other/dockhand
         else
             echo https://github.com/sunfmin/dockhand.git
@@ -22,39 +18,23 @@ git)
     rev-parse)
         case "$2" in
         HEAD) echo "$HEAD" ;;
-        refs/tags/*) if [ "$FAULT" = local-tag ]; then echo other; else echo "$HEAD"; fi ;;
+        "refs/tags/$TAG^{commit}") if [ "$FAULT" = local-tag ]; then echo other; else echo "$HEAD"; fi ;;
+        'FETCH_HEAD^{commit}') if [ "$FAULT" = moved ]; then echo other; else echo "$HEAD"; fi ;;
+        "refs/tags/$TAG"|FETCH_HEAD) echo tag-object ;;
         *) exit 2 ;;
         esac ;;
-    ls-remote)
-        [ "$2 $3" = "--refs origin" ]
-        case "$4" in
-        refs/heads/master)
-            oid=$HEAD
-            if [ -d "$HOME/origin" ]; then oid=$("$REAL_GIT" -C "$HOME/origin" rev-parse master); fi
-            printf '%s\t%s\n' "$oid" "$4" ;;
-        refs/tags/*)
-            if [ -f "$HOME/tag" ]; then
-                oid=$(cat "$HOME/tag")
-                if [ "$FAULT" = moved ]; then oid=other; fi
-                printf '%s\t%s\n' "$oid" "$4"
-            fi ;;
-        *) exit 2 ;;
-        esac ;;
-    fetch|merge-base) exec "$REAL_GIT" -C "$HOME/clone" "$@" ;;
-    push)
+    fetch)
         case "$*" in
-        "push --quiet --force-with-lease=refs/tags/$TAG: origin $HEAD:refs/tags/$TAG")
-            test ! -e "$HOME/tag"; echo "$HEAD" >"$HOME/tag" ;;
-        "push --quiet --force-with-lease=refs/tags/$TAG:$HEAD origin :refs/tags/$TAG")
-            test "$(cat "$HOME/tag")" = "$HEAD"; rm "$HOME/tag" ;;
+        *" origin refs/tags/$TAG") [ "$FAULT" != missing ] ;;
+        *" origin refs/heads/master") exec "$REAL_GIT" -C "$HOME/clone" "$@" ;;
         *) exit 2 ;;
         esac ;;
+    merge-base) exec "$REAL_GIT" -C "$HOME/clone" "$@" ;;
     *) exit 2 ;;
     esac ;;
 moon)
     case "$1" in
     version) echo "moon fixture" ;;
-    test) [ "$FAULT" != offline ] ;;
     build) [ "$FAULT" != build ]; echo "built native $HOME/main.exe" ;;
     *) exit 2 ;;
     esac ;;
@@ -64,28 +44,8 @@ lipo)
     if [ "$FAULT" = arch ]; then echo x86_64; else echo arm64; fi ;;
 gh)
     [ "$GH_HOST" = github.com ]
-    count=0
-    if [ -f "$HOME/dispatch" ]; then count=$(cat "$HOME/dispatch"); fi
     case "$1 $2" in
-    "run list") if [ "$count" != 0 ]; then echo "$count"; fi ;;
-    "workflow run")
-        [ "$*" = "workflow run release.yml -R sunfmin/homebrew-tap --ref main -f repo=dockhand -f tag=$TAG -f archs=arm64" ]
-        echo $((count+1)) >"$HOME/dispatch" ;;
-    "run view")
-        case "$FAULT:$count" in
-        retry:1|lost:*|retry-moved:1|retry-master-advanced:1|red:*) echo 'completed failure' ;;
-        queued:*) echo 'queued null' ;;
-        *) echo 'completed success' ;;
-        esac ;;
-    "api repos/sunfmin/homebrew-tap/actions/runs/"*/jobs)
-        if [ "$FAULT" = retry-moved ]; then echo other >"$HOME/tag"; fi
-        if [ "$FAULT" = retry-master-advanced ]; then
-            "$REAL_GIT" -C "$HOME/origin" update-ref refs/heads/master refs/heads/later
-        fi
-        if [ "$FAULT" = red ]; then echo "123 1 2"; else echo "123 0 0"; fi ;;
-    "api repos/sunfmin/homebrew-tap/check-runs/123/annotations"|"run cancel") ;;
     "release view") test -e "$HOME/exists" ;;
-    "release delete") rm "$HOME/exists" ;;
     "release create"|"release upload"|"release edit")
         [ "$GH_REPO" = sunfmin/dockhand ]; [ "$FAULT" != upload ] ;;
     *) exit 2 ;;

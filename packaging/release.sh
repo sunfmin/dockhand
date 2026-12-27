@@ -1,68 +1,7 @@
 #!/bin/sh
-# One version of the tool this repository builds. macOS arm64 (tide-cli's
-# ADR 0006): this repo builds and tests it; sunfmin/homebrew-tap's release workflow,
-# run with `archs=arm64`, signs, notarizes and publishes it. For Linux,
-# the cut's tag runs .github/workflows/release.yml. Each architecture
-# builds on its own runner with `release.sh binary`. The publish job
-# uploads both archives and SHA256SUMS to this repo's GitHub release.
-# Only when the owner asks, run `packaging/release.sh cut "$tag"` and then
-# `packaging/release.sh wait "$tag"` in the same clean checkout of master.
-#
-#   release.sh build <vX.Y.Z[-pre]> <outdir>
-#                             use the gate's MoonBit toolchain to build
-#                             cmd/main for native with the tag's version
-#                             stamped (RELEASE_VERSION, read by
-#                             scripts/version.sh; moon.mod is not edited),
-#                             check it is arm64 and `<name> --version` says
-#                             it: <outdir> holds `<name>` and the formula
-#                             `<name>.rb`, its url and sha256 left as @URL@
-#                             and @SHA256@ for the tap to fill in. Signs
-#                             nothing, needs no secret. Refuses first, before
-#                             building, a moon.mod `description` the formula
-#                             cannot carry (described, below)
-#   release.sh binary <vX.Y.Z[-pre]> <outdir>
-#                             build's binary alone, on any host moon runs on
-#                             (macOS arm64, Linux, Windows in Git Bash):
-#                             <outdir> holds `<name>` (`<name>.exe` on
-#                             Windows), checked to say `<name> X.Y.Z`; no
-#                             arch check, no formula. What
-#                             .github/workflows/release.yml runs on each
-#                             runner
-#   release.sh cut <vX.Y.Z>   test and build a commit on origin/master at the
-#                             requested version, recording both in _build/cut/of
-#   release.sh wait <vX.Y.Z>  push the tag of the commit cut passed, run the
-#                             tap's release.yml on it and wait for that run,
-#                             bounded (RELEASE_WAIT_LIMIT seconds from its own
-#                             start, default 2400); a failing `gh run list` /
-#                             `gh run view` is asked again until then, and a
-#                             run GitHub never gave a runner is dispatched
-#                             again. Prints a red run's annotations. One that
-#                             fails cancels the run it last dispatched, then
-#                             deletes the GitHub release the tag it pushed made
-#                             and takes away that tag; a green one leaves the
-#                             tag, the one push that runs release.yml. One
-#                             ended by TERM leaves the tag and its run both, or
-#                             neither (stopped, below)
-#   release.sh verify <vX.Y.Z>  verify the Linux tag push and checkout
-#   release.sh publish <vX.Y.Z> <dir>
-#                             <dir>'s archives and their SHA256SUMS, written
-#                             there after checking both build job digests,
-#                             as this repo's GitHub release <tag>:
-#                             uploaded to it when it is there, a draft among
-#                             it (a cut that failed after a publish took its
-#                             tag away, and GitHub made the release a draft),
-#                             made when it is not; then published, never
-#                             left a draft, which no other repo's token sees.
-#                             Neither step makes a tag origin lacks
-#                             (--verify-tag). What release.yml's publish job
-#                             runs
-#   release.sh moon           resolve and print the gate's toolchain
-#   release.sh dry [<outdir>] what the gate runs: build at the development form
-#                             X.Y.Z+<commits>.g<commit>[.dirty] (X.Y.Z+0.dirty
-#                             before the first commit) into <outdir>
-#                             (a temporary directory, removed after, when none
-#                             is given),
-#                             check the formula, publish nothing
+# sendoff and the tap call build for the Mac arm64 binary and formula.
+# The gate also runs dry for the development version. Dockhand’s tag
+# workflow uses verify, binary and publish for the two Linux archives.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -82,7 +21,7 @@ export GH_HOST=github.com
 STAMP=cmd/main/version.mbt
 
 usage() {
-    echo "usage: release.sh build <vX.Y.Z[-pre]> <outdir> | binary <vX.Y.Z[-pre]> <outdir> | cut <vX.Y.Z> | wait <vX.Y.Z> | verify <vX.Y.Z> | publish <vX.Y.Z> <dir> | moon | dry [<outdir>]" >&2
+    echo "usage: release.sh build <vX.Y.Z[-pre]> <outdir> | binary <vX.Y.Z[-pre]> <outdir> | verify <vX.Y.Z> | publish <vX.Y.Z> <dir> | dry [<outdir>]" >&2
     exit 2
 }
 
@@ -100,20 +39,13 @@ refuse() {
     exit 1
 }
 
-# Check the expanded URLs, including pushurl and any Git URL rewrites.
-check_origin() {
-    case "$1" in "$URL"|"$URL.git") ;; *) refuse "unexpected Dockhand origin" ;; esac
-}
-
-live_ref() {
-    [ "$(git ls-remote --refs origin "$1")" = "$(printf '%s\t%s' "$head" "$1")" ]
-}
-
-# Check a clean checkout at $head against the live master. It can advance
-# while the release waits for a runner, so an ancestor of its tip is valid.
+# Master can advance after the tag, so an ancestor of its tip is valid.
 on_master() {
     [ "$NAME" = dockhand ] || refuse "wrong package"
-    check_origin "$(git remote get-url --all origin)"
+    case "$(git remote get-url --all origin)" in
+    "$URL"|"$URL.git") ;;
+    *) refuse "unexpected Dockhand origin" ;;
+    esac
     changes=$(git status --porcelain)
     [ -z "$changes" ] || refuse "dirty Dockhand checkout"
     [ "$(git rev-parse HEAD)" = "$head" ] || refuse "checkout changed during build"
@@ -124,7 +56,7 @@ on_master() {
 }
 
 # The tap runs on its own main and checks out Dockhand in a second tree.
-# Linux runs on the pushed tag itself. Both consume a lightweight tag.
+# Linux runs on the pushed tag itself.
 workflow() {
     [ "${GITHUB_REPOSITORY:-}" = "$1" ] && [ "${GITHUB_EVENT_NAME:-}" = "$2" ] &&
         [ "${GITHUB_RUN_ATTEMPT:-}" = 1 ] && [ "${GITHUB_REF:-}" = "$3" ] &&
@@ -136,8 +68,10 @@ workflow() {
 consumer() {
     on_master
     ref=refs/tags/$1
-    [ "$(git rev-parse "$ref")" = "$head" ] || refuse "wrong local tag"
-    live_ref "$ref" || refuse "$ref does not point to $head on origin/master"
+    # sendoff pushes annotated tags. Compare the commits on both sides.
+    [ "$(git rev-parse "$ref^{commit}")" = "$head" ] || refuse "wrong local tag"
+    git fetch --quiet --no-tags --refmap= origin "$ref" || refuse "cannot read $ref"
+    [ "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$head" ] || refuse "$ref moved on origin"
     if [ "$2" = tap ]; then
         [ "${REPO:-}" = "$NAME" ] && [ "${TAG:-}" = "$1" ] && [ "${ARCHS:-}" = arm64 ] ||
             refuse "unexpected tap inputs"
@@ -153,7 +87,6 @@ consumer() {
 # $bin) its path. An empty release builds the development form.
 binary() {
     if [ -n "$1" ]; then export RELEASE_VERSION="$1"; else unset RELEASE_VERSION; fi
-    rm -rf "$2"
     mkdir -p "$2"
     sh scripts/version.sh moon.mod "$2/version.mbt"
     cmp -s "$2/version.mbt" "$STAMP" || rm -f "$STAMP"
@@ -289,164 +222,10 @@ publish() {
     gh release edit "$1" --verify-tag --draft=false >/dev/null
 }
 
-# finish: what the wait leaves when it ends. A run it dispatched and did not
-# see finish is cancelled first, looked for once more when it was not seen
-# yet. On failure delete the GitHub release before taking its tag away.
-# GitHub turns a release whose tag is gone into a draft, which the tap's
-# mirror, seeing no draft, waits on when the next cut pushes the tag again.
-pending=
-pushed=
-finish() {
-    let_go
-    if [ -n "$pending" ]; then
-        # From here a TERM takes the tag away too: this run is given up.
-        pending=
-        [ -n "$run" ] || run=$(new_run) || run=
-        echo "release: cancelling run ${run:-of $NAME $tag: none found in $TAP}" >&2
-        [ -z "$run" ] || gh run cancel "$run" -R "$TAP" >&2 || true
-    fi
-    [ -n "$pushed" ] || return 0
-    live_ref "refs/tags/$tag" || refuse "tag moved, leaving remote release untouched"
-    if gh release view "$tag" -R "$SLUG" >/dev/null 2>&1; then
-        echo "release: deleting $SLUG's release $tag" >&2
-        gh release delete "$tag" -R "$SLUG" --yes >&2 ||
-            echo "release: $SLUG's release $tag is left: delete it before the next cut" >&2
-    fi
-    untag
-}
-
-# untag: takes away the tag this wait pushed, where it is still on $pushed.
-untag() {
-    git push --quiet --force-with-lease="refs/tags/$tag:$pushed" origin ":refs/tags/$tag"
-}
-
-# On TERM leave the run and tag to finish together. With no run left to
-# publish the version, remove its tag. Make at most one call to exit in 2 s.
-stopped() {
-    trap '' TERM
-    trap - EXIT
-    if [ -n "$pending" ]; then
-        echo "release: stopped: $tag and its run ${run:-in $TAP} are left to finish" >&2
-    elif [ -n "$pushed" ]; then
-        echo "release: stopped with no run of $NAME $tag: taking away its tag" >&2
-        untag
-    fi
-    exit 143
-}
-
-# hold, let_go: between them a TERM waits, and is acted on at let_go. A command
-# there runs `unstopped`, as TERM reaches every process of the wait: one cut
-# short would leave unknown whether GitHub has the tag or the run.
-held=
-hold() {
-    trap 'held=yes' TERM
-}
-let_go() {
-    trap stopped TERM
-    [ -z "$held" ] || stopped
-}
-unstopped() {
-    (
-        trap '' TERM
-        exec "$@"
-    )
-}
-
-# pause <seconds>: a sleep a TERM ends at once, though only this shell gets it.
-pause() {
-    sleep "$1" >/dev/null 2>&1 &
-    wait $! || true
-}
-
-# untagged: origin can take $tag on $head, and has it on nothing yet.
-untagged() {
-    on_master
-    check_origin "$(git remote get-url --push --all origin)"
-    existing=$(git ls-remote --refs origin "refs/tags/$tag")
-    [ -z "$existing" ] || refuse "tag already exists"
-}
-
-# latest_run <tag>: the id of the newest run of the tap's release.yml on
-# $NAME <tag>, or nothing.
-latest_run() {
-    gh run list -R "$TAP" --workflow release.yml --branch main --event workflow_dispatch --limit 50 \
-        --json databaseId,displayTitle \
-        --jq "[.[] | select(.displayTitle == \"$NAME $1\") | .databaseId] | max // empty"
-}
-
-# new_run: the id of the run last dispatched on $tag, the newest that is not
-# $before, or nothing while there is none.
-new_run() {
-    newest=$(latest_run "$tag") || return
-    [ "$newest" = "$before" ] || echo "$newest"
-}
-
-# in_time: the wait's limit is not up.
-in_time() {
-    [ $(($(date +%s) - started)) -lt "$limit" ]
-}
-
-# dispatch: runs the tap's release.yml on $tag and waits for $run, its run.
-# Push the tag just before the first dispatch. Retries reuse it.
-dispatch() {
-    run=
-    hold
-    if [ -z "$pushed" ]; then
-        unstopped git push --quiet --force-with-lease="refs/tags/$tag:" origin "$head:refs/tags/$tag"
-        pushed=$head
-    fi
-    unstopped gh workflow run release.yml -R "$TAP" --ref main -f repo="$NAME" -f "tag=$tag" -f archs=arm64
-    pending=yes
-    let_go
-    while :; do
-        # A failing gh (seen: HTTP 500) is asked again, within the limit.
-        run=$(new_run) || run=
-        [ -z "$run" ] || break
-        in_time || {
-            echo "release: no release.yml run of $NAME $tag in $TAP after ${limit}s$lost" >&2
-            exit 1
-        }
-        pause 5
-    done
-    echo "release: waiting for https://github.com/$TAP/actions/runs/$run"
-}
-
-# run_jobs: $run's jobs, a line each: its id, its runner's id (0: GitHub gave
-# it none) and how many steps it ran. Nothing when 5 tries cannot read them.
-run_jobs() {
-    for _ in 1 2 3 4 5; do
-        # Printed only once read: a failing `gh api` puts the error's body on
-        # stdout.
-        read_jobs=$(gh api "repos/$TAP/actions/runs/$run/jobs" \
-            --jq '.jobs[] | "\(.id) \(.runner_id // 0) \(.steps | length)"') && {
-            echo "$read_jobs"
-            return
-        }
-        pause 5
-    done
-}
-
-# annotations <jobs>: what GitHub says of each job, a line each: the only
-# reason there is for a job that never ran, which has no log.
-annotations() {
-    echo "$1" | while read -r job _; do
-        [ -z "$job" ] || gh api "repos/$TAP/check-runs/$job/annotations" </dev/null \
-            --jq '.[] | "release: " + .annotation_level + ": " + .message' || true
-    done
-}
-
-# never_started <jobs>: there are jobs, and none had a runner or ran a step.
-never_started() {
-    [ -n "$1" ] && ! echo "$1" | grep -qv ' 0 0$'
-}
-
-# The gate exports its verified pair. Publication alone needs no compiler.
-case "${1:-}" in
-build|binary|cut|moon|dry)
+toolchain() {
     . scripts/moon-path
     echo "release: $TIDE_CLI_MOON, moonc $TIDE_CLI_MOONC" >&2
-    ;;
-esac
+}
 
 case "${1:-}" in
 build)
@@ -456,27 +235,29 @@ build)
         check_tag "$2"
         head=$(git rev-parse HEAD)
         consumer "$2" tap
+        toolchain
         build "${2#v}" "$3"
         consumer "$2" tap
     else
+        # The gate exports its toolchain. Standalone sendoff checks use
+        # the installed moon without contacting the channel.
+        PATH="$PATH:${MOON_HOME:-$HOME/.moon}/bin"
         build "${2#v}" "$3"
     fi
     echo "release: built $NAME $version, arm64, in $3"
-    exit 0
     ;;
 binary)
     [ $# -eq 3 ] || usage
     check_tag "$2" pre
+    toolchain
     binary "${2#v}" "$3"
     echo "release: built $bin, $NAME $version"
-    exit 0
     ;;
 verify)
     [ $# -eq 2 ] || usage
     check_tag "$2"
     head=$(git rev-parse HEAD)
     consumer "$2" linux
-    exit 0
     ;;
 publish)
     [ $# -eq 3 ] || usage
@@ -486,14 +267,10 @@ publish)
     consumer "$2" linux
     publish "$2" "$3"
     echo "release: published $NAME $2"
-    exit 0
-    ;;
-moon)
-    [ $# -eq 1 ] || usage
-    exit 0
     ;;
 dry)
     [ $# -le 2 ] || usage
+    toolchain
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     out=${2:-$tmp/dist}
@@ -504,82 +281,6 @@ dry)
         exit 1
     }
     echo "release: dry ok ($NAME $version, arm64, $out)"
-    exit 0
     ;;
-cut|wait) [ $# -eq 2 ] || usage ;;
 *) usage ;;
 esac
-check_tag "$2"
-tag=$2
-head=$(git rev-parse HEAD)
-receipt=_build/cut/of
-
-if [ "$1" = cut ]; then
-    # Invalidate any previous result before starting a new test and build.
-    rm -f "$receipt"
-    tmp=$(mktemp -d)
-    trap 'rm -rf "$tmp"' EXIT
-    on_master
-    moon test --target native
-    build "${tag#v}" "$tmp/dist"
-    on_master
-    mkdir -p "${receipt%/*}"
-    printf '%s %s\n' "$tag" "$head" >"$receipt"
-    echo "release: $NAME $tag built at $head. Run packaging/release.sh wait $tag to publish it."
-    exit 0
-fi
-
-[ -f "$receipt" ] && [ "$(cat "$receipt")" = "$tag $head" ] ||
-    refuse "run packaging/release.sh cut $tag at $head before publishing"
-started=$(date +%s)
-# Room for two runs GitHub gives no runner (it gives up after about 900s) and a
-# green one (about 200s).
-limit=${RELEASE_WAIT_LIMIT:-2400}
-# What a wait that fails adds to its reason once a run got no runner.
-lost=
-
-trap finish EXIT
-trap stopped TERM
-untagged
-before=$(latest_run "$tag")
-dispatch
-while :; do
-    state=$(gh run view "$run" -R "$TAP" --json status,conclusion --jq '.status + " " + .conclusion') ||
-        state="unknown (gh run view failed)"
-    case "$state" in
-    "completed success")
-        # Published: from here nothing takes its tag away.
-        pushed=
-        pending=
-        break
-        ;;
-    completed*)
-        pending=
-        jobs=$(run_jobs)
-        annotations "$jobs" >&2
-        # One GitHub never started ends in failure; one cancelled in the queue
-        # was stopped by someone, and is not run again.
-        if [ "$state" = "completed failure" ] && never_started "$jobs"; then
-            lost="${lost:-; GitHub gave no runner to run} $run"
-            if in_time; then
-                echo "release: run $run of $NAME $tag was never given a runner: running it again" >&2
-                before=$run
-                on_master
-                live_ref "refs/tags/$tag" || refuse "tag moved before dispatch"
-                dispatch
-                continue
-            fi
-        fi
-        echo "release: run $run of $NAME $tag ended '$state'$lost" >&2
-        gh run view "$run" -R "$TAP" --log-failed >&2 || true
-        exit 1
-        ;;
-    esac
-    in_time || {
-        echo "release: run $run of $NAME $tag still '$state' after ${limit}s: gh run view $run -R $TAP$lost" >&2
-        exit 1
-    }
-    pause 15
-done
-live_ref "refs/tags/$tag" || refuse "tag moved during release"
-echo "release: $NAME $tag is published ($(($(date +%s) - started))s)"

@@ -1,5 +1,4 @@
-# How factorium gates dockhand: scripts/fast wraps the generated gate
-# (`tide-cli help gate`).
+# scripts/fast wraps gate.sh with Dockhand’s contract checks.
 [gate]
 fast = "./scripts/fast"
 # Set as `tide-cli help gate` says: about twice what `./gate.sh` takes cold,
@@ -21,13 +20,3 @@ regenerated = [".slimfit/baseline.json", ".docfit/baseline.json"]
 tasks = "DOCKHAND_GATE=$(mktemp -d \"${TMPDIR:-/tmp}/dockhand-idle.XXXXXX\") && export DOCKHAND_GATE && trap 'rmdir \"$DOCKHAND_GATE\" 2>/dev/null || :; scripts/scratch-left.sh sweep' EXIT && trap 'exit 129' HUP && trap 'exit 130' INT && trap 'exit 143' TERM && rm -f .slimfit/out/measurement.json .slimfit/out/timed.json .slimfit/out/moonbit/moon-test.txt && . scripts/moon-path && tide-cli --version && slimfit --version && truefit --version && docfit --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all && tide-cli next --all --json"
 every = 86400
 limit = 600
-
-# Factorium cuts the promoted tip of master: the step tests and builds it,
-# then the wait, off the heavy queue, pushes its tag. The tap signs the Mac
-# build and the tag starts the Linux builds in .github/workflows/release.yml.
-# The limit is each one's own, over release.sh's bound on its wait.
-[cut]
-steps = ["packaging/release.sh cut $FACTORIUM_VERSION"]
-wait = "packaging/release.sh wait $FACTORIUM_VERSION"
-formula = "sunfmin/tap/dockhand"
-limit = 2700
