@@ -23,6 +23,10 @@ git)
         "refs/tags/$TAG"|FETCH_HEAD) echo tag-object ;;
         *) exit 2 ;;
         esac ;;
+    # tests/trial checks the master tip before signing each device challenge.
+    ls-remote)
+        [ "$*" = "ls-remote --refs origin refs/heads/master" ] || exit 2
+        printf '%s\t%s\n' "$HEAD" "$4" ;;
     fetch)
         case "$*" in
         *" origin refs/tags/$TAG") [ "$FAULT" != missing ] ;;
