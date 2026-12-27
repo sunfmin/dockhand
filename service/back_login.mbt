@@ -8,6 +8,8 @@ let back_login : String =
   #|domain = 'gui/'+str(uid)
   #|sshd = 'ssh-back.sshd'
   #|local_port = 2222
+  #|host_key = private/'ssh_host_ed25519_key'
+  #|ed25519 = rb'ssh-ed25519 [A-Za-z0-9+/]{68}'
   #|
   #|def installed():
   #|    # Python replaced Dockhand. Keep the invoking link, or recover the
@@ -90,13 +92,14 @@ let back_login : String =
   #|               for p in sorted(agents.glob('ssh-back.tunnel.*.plist'))]
   #|    return dict(sshd=state(sshd),tunnels=tunnels)
   #|
-  #|def install_agent(label,argv):
+  #|def install_agent(label,argv,refresh=False):
   #|    path = agents/(label+'.plist')
   #|    plist = dict(Label=label,ProgramArguments=argv,RunAtLoad=True,KeepAlive=True,
   #|        ThrottleInterval=30,StandardErrorPath=str(private/(label+'.log')))
   #|    before = read(path)
-  #|    if job(label):
-  #|        if before and plistlib.loads(before)==plist:
+  #|    current = job(label)
+  #|    if current:
+  #|        if not refresh and current.get('pid') and before and plistlib.loads(before)==plist:
   #|            return
   #|        launch('bootout',domain+'/'+label).check_returncode()
   #|    write(path,plistlib.dumps(plist))
@@ -106,7 +109,7 @@ let back_login : String =
   #|        time.sleep(1)
   #|    launch('bootstrap',domain,str(path)).check_returncode()
   #|
-  #|def start_sshd(user,alias):
+  #|def prepare_key(alias):
   #|    directory(keys)
   #|    keys.chmod(0o700)
   #|    if legacy.exists() and not private.exists():
@@ -115,18 +118,27 @@ let back_login : String =
   #|        legacy.rename(private)
   #|    directory(private)
   #|    private.chmod(0o700)
-  #|    directory(agents)
-  #|    key = private/'ssh_host_ed25519_key'
-  #|    require(not key.is_symlink())
-  #|    if not key.exists():
+  #|    require(not host_key.is_symlink() and not host_key.with_suffix('.pub').is_symlink())
+  #|    if not host_key.exists():
   #|        subprocess.check_output(['/usr/bin/ssh-keygen','-q','-t','ed25519','-N','','-C',
-  #|            'ssh-back@'+alias,'-f',str(key)],env=clean,stderr=subprocess.DEVNULL,stdin=subprocess.DEVNULL,timeout=10)
+  #|            'ssh-back@'+alias,'-f',str(host_key)],env=clean,stderr=subprocess.DEVNULL,stdin=subprocess.DEVNULL,timeout=10)
+  #|
+  #|def peer_change(plan,user=''):
+  #|    key = host_key if private.exists() else legacy/host_key.name
   #|    public = b' '.join(read(key.with_suffix('.pub')).split()[:2])
-  #|    require(re.fullmatch(rb'ssh-ed25519 [A-Za-z0-9+/=]+',public))
+  #|    require(re.fullmatch(ed25519,public) or (not public and plan['action']=='remove'))
+  #|    out = remote(plan['peer'],['/usr/bin/perl','-',plan['action'],plan['alias'],user,
+  #|        public.decode(),str(plan['port'] or '')],peer_files)
+  #|    require(out!=b'CONFLICT\n','A different host key is pinned for this LocalHostName. '
+  #|            'Keep that pin and use a distinct name for each Mac.')
+  #|    return out
+  #|
+  #|def start_sshd(user):
+  #|    directory(agents)
   #|    path = private/'sshd_config'
   #|    config = f'''Port {local_port}
   #|ListenAddress {loopback}
-  #|HostKey "{key}"
+  #|HostKey "{host_key}"
   #|PidFile "{private}/sshd.pid"
   #|AuthorizedKeysFile .ssh/authorized_keys
   #|AuthenticationMethods publickey
@@ -138,15 +150,16 @@ let back_login : String =
   #|AllowUsers {user}
   #|Subsystem sftp /usr/libexec/sftp-server
   #|'''.encode()
-  #|    if read(path)!=config:
+  #|    changed = read(path)!=config
+  #|    if changed:
   #|        write(path,config)
   #|    daemon = '/usr/sbin/sshd'
   #|    subprocess.check_output([daemon,'-t','-f',str(path)],env=clean,stderr=subprocess.DEVNULL,timeout=5)
-  #|    install_agent(sshd,[daemon,'-D','-f',str(path),'-E',str(private/'sshd.log')])
+  #|    install_agent(sshd,[daemon,'-D','-f',str(path),'-E',str(private/'sshd.log')],refresh=changed)
   #|    for _ in range(10):
   #|        try:
   #|            if local_owner(local_port)==(job(sshd) or {}).get('pid'):
-  #|                return public.decode()
+  #|                return
   #|        except subprocess.CalledProcessError:
   #|            pass
   #|        time.sleep(1)
@@ -189,18 +202,20 @@ let back_login : String =
   #|    peer,alias = plan['peer'],plan['alias']
   #|    fix = 'Run setup from the installed dockhand binary or its Homebrew link.'
   #|    exe = installed()
-  #|    fix = 'Check your GUI login, 127.0.0.1:2222 and ~/.local/state/ssh-back/sshd.log.'
-  #|    hostkey = start_sshd(user,alias)
+  #|    fix = 'Check permissions on ~/.ssh and the host key in ~/.local/state/ssh-back.'
+  #|    prepare_key(alias)
   #|    fix = 'Check batch SSH, host trust and the marked peer config. Set DEV_PORT_BASE or specify --port in your block (offset 0 to 96).'
-  #|    out = remote(peer,['/usr/bin/perl','-','setup',alias,user,hostkey,str(plan['port'] or '')],peer_files)
+  #|    out = peer_change(plan,user)
   #|    busy = re.fullmatch(rb'BUSY (\d+)\n',out)
   #|    if busy:
   #|        occupied(peer,number(busy[1].decode()))
   #|    require(out!=b'FULL\n','No free peer port in DEV_PORT_BASE + 0 to 96. Review unused assignments before retrying.')
-  #|    result = re.fullmatch(rb'PORT (\d+)\nPUBKEY (ssh-ed25519 [A-Za-z0-9+/=]+)\n',out)
+  #|    result = re.fullmatch(rb'PORT (\d+)\nPUBKEY ('+ed25519+rb')\n',out)
   #|    require(result)
   #|    port = number(result[1].decode())
   #|    require(plan['port'] in (None,port))
+  #|    fix = 'Check your GUI login, 127.0.0.1:2222 and ~/.local/state/ssh-back/sshd.log. Retry setup or run back remove.'
+  #|    start_sshd(user)
   #|    fix = 'Check ~/.ssh/authorized_keys and your login jobs. Retry setup or run back remove.'
   #|    authorize(peer,result[2])
   #|    start_tunnel(exe,peer,alias,port)
@@ -224,7 +239,7 @@ let back_login : String =
   #|        remove_agent(sshd)
   #|    fix = ('Local tunnel and grant removed. Peer unreachable or cleanup unconfirmed. '
   #|           f'Retry dockhand back remove {peer} --apply to clear its alias and pin.')
-  #|    require(remote(peer,['/usr/bin/perl','-','remove',plan['alias']],peer_files)==b'REMOVED\n')
+  #|    require(peer_change(plan)==b'REMOVED\n')
   #|    return dict(plan,remote_removed=True)
   #|
   #|def login_change(user,verb,peer,*options):

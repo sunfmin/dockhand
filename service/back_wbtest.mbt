@@ -32,3 +32,8 @@ async test "return SSH takes over script jobs in place and removes just the name
 async test "return SSH removes the local grant on peer failure and can finish later" {
   holder_lab("back", lab="tests/back-lab", args=["offline"])
 }
+
+///|
+async test "a different personal Mac cannot overwrite or remove an existing return pin" {
+  holder_lab("back", lab="tests/back-lab", args=["alias_conflict"])
+}

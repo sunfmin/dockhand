@@ -917,6 +917,12 @@ source = "docs/adr/0032-login-return-ssh.md:9"
 check = ["test two personal Macs share a peer account and keep distinct assigned return ports"]
 
 [[promise]]
+name = "return-pin"
+says = "Refuse to replace or remove a different Mac’s pin."
+source = "docs/adr/0032-login-return-ssh.md:9"
+check = ["test a different personal Mac cannot overwrite or remove an existing return pin"]
+
+[[promise]]
 name = "return-exit"
 says = "Require the final remote result in stdout because Tailscale SSH can report exit zero on failure."
 source = "docs/adr/0032-login-return-ssh.md:9"

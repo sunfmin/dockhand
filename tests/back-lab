@@ -107,7 +107,7 @@ class Host:
         data,rc = b'',0
         if exe=='/usr/sbin/scutil':
             assert args==['--get','LocalHostName']
-            data = home.name.encode()+b'\n'
+            data = getattr(self,'name',home.name).encode()+b'\n'
         elif exe=='/usr/bin/ssh-keygen':
             key = home/state/'ssh_host_ed25519_key'
             assert args[args.index('-f')+1]==str(key) and not key.exists()
@@ -257,6 +257,11 @@ def setup():
         assert config.read_text().count('Host pro\n')==1
         assert pins.read_bytes().count(b'pro ')==1
         assert (b/'.ssh/authorized_keys').read_bytes().count(b'ssh-back:')==1
+        # Repair drift in the actual daemon as well as its file.
+        (a/state/'sshd_config').write_text('PasswordAuthentication yes\n')
+        air['command'](apply)
+        assert host.events==[('bootout',sshd),('bootstrap',sshd)]
+        assert 'PasswordAuthentication no' in (a/state/'sshd_config').read_text()
 
 
 def ports():
@@ -300,11 +305,32 @@ def failed():
     with patch('subprocess.run',host.call):
         for reply in (b'',good,good+b'\nssh-back-exit 23\n',
                       good+b'\nssh-back-exit 0\nssh-back-exit 1\n',
-                      good+b'injected\n\nssh-back-exit 0\n'):
+                      good+b'injected\n\nssh-back-exit 0\n',
+                      b'PORT 20296\nPUBKEY ssh-ed25519 incomplete\n\nssh-back-exit 0\n'):
             host.replies = [reply]
             assert 'SSH' in refuse(c,'setup',peer,'--apply')
             assert (c['home'],tunnel) not in host.jobs
+            assert not host.jobs
             assert not (c['home']/'.ssh/authorized_keys').exists()
+
+
+def alias_conflict():
+    host = Host()
+    host.name = 'Air'
+    owner,other = mac('Air'),mac('Pro')
+    with patch('subprocess.run',host.call):
+        owner['command'](['setup',peer,'--apply'])
+        host.events.clear()
+        before = config.read_bytes(),pins.read_bytes()
+        for verb in ('setup','remove'):
+            assert 'LocalHostName' in refuse(other,verb,peer,'--apply')
+            assert (config.read_bytes(),pins.read_bytes())==before
+            assert not host.events
+        # An interrupted edit must not consume the unrelated block below it.
+        broken = before[0].replace(b'# <<< ssh-back air\n',b'')+b'Host personal\n  User other\n'
+        config.write_bytes(broken)
+        refuse(owner,'setup',peer,'--apply')
+        assert config.read_bytes()==broken and pins.read_bytes()==before[1]
 
 
 def watch():

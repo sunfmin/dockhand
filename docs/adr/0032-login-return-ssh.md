@@ -6,7 +6,7 @@ The owner asked for “one command on the personal Mac” when retiring ssh-back
 
 Run setup and removal only as the holder on the personal Mac. Preview stays local and makes no changes. Apply uses the existing batch SSH path to the approved peer. A loopback reverse forward gives a return path when the peer cannot initiate a direct connection. Leave system Remote Login and Tailscale policy alone.
 
-Bind the holder’s sshd to 127.0.0.1:2222 and allow only public key login as that holder. Other local accounts on the peer can reach its port. Generate the dedicated identity there and return just its public key. Restrict the marked grant to loopback without agent forwarding. Pin the Mac’s key under its lowercase LocalHostName. Require the final remote result in stdout because Tailscale SSH can report exit zero on failure.
+Bind the holder’s sshd to 127.0.0.1:2222 and allow only public key login as that holder. Other local accounts on the peer can reach its port. Generate the dedicated identity there and return just its public key. Restrict the marked grant to loopback without agent forwarding. Pin the Mac’s key under its lowercase LocalHostName. Refuse to replace or remove a different Mac’s pin. Require the final remote result in stdout because Tailscale SSH can report exit zero on failure.
 
 Reuse the script’s agent labels and host key, moving older state out of ~/.ssh so unencrypted host material lives in ~/.local/state/ssh-back. Launch the installed Dockhand link across Homebrew upgrades. Remove only the named tunnel, marked grant, peer block and pin. Stop sshd after the last tunnel. Report incomplete peer cleanup so the holder can repeat removal.
 

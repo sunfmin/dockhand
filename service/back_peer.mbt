@@ -57,8 +57,14 @@ let back_peer : String =
   #|my $cfg = read_file('config');
   #|my $kh = 'known_hosts.ssh-back';
   #|my $pins = read_file($kh);
-  #|my $other = $pins;
-  #|$other =~ s/^\Q$alias\E[ \t].*(?:\n|\z)//mg;
+  #|my $other = '';
+  #|for (split /(?<=\n)/,$pins) {
+  #|    if (/^\Q$alias\E[ \t]+([^\r\n]+)/) {
+  #|        if ($1 ne $hostkey) { print "CONFLICT\n"; exit }
+  #|    } else {
+  #|        $other .= $_;
+  #|    }
+  #|}
   #|my ($inside,$previous,%used);
   #|my $rest = '';
   #|for (split /(?<=\n)/,$cfg) {
@@ -118,7 +124,7 @@ let back_peer : String =
   #|    system('ssh-keygen','-q','-t','ed25519','-N','','-C','ssh-back@'.hostname(),'-f',"$dir/$id")==0 or die;
   #|}
   #|die unless -f $id && -o $id;
-  #|my ($key) = read_file("$id.pub") =~ /\A(ssh-ed25519 [A-Za-z0-9+\/=]+)(?:\s|$)/;
+  #|my ($key) = read_file("$id.pub") =~ /\A(ssh-ed25519 [A-Za-z0-9+\/]{68})(?:\s|$)/;
   #|die unless $key;
   #|my $block = <<END;
   #|# >>> ssh-back $alias（由 dockhand 管理）

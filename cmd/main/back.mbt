@@ -17,7 +17,9 @@ fn back_help() -> @help.CommandHelp {
       #|
       #|Setup and remove preview locally by default. Put --apply last to make the change. Example preview {"action":"setup","applied":false,"peer":"ana@studio","alias":"air","local":2222,"port":null,"undo":["dockhand back remove ana@studio --apply"]}. Apply checks the return login, sets applied true, fills port and adds "ssh":"ssh air". From the peer run ssh air using your personal Mac’s lowercased LocalHostName. Check your account and hostname.
       #|
-      #|Use a distinct LocalHostName for each Mac. Setup reuses its marked peer port, including one chosen with --port. With no assignment it tries the peer’s DEV_PORT_BASE plus 96 down to plus 0, skipping configured ports and listeners. Offsets 97, 98 and 99 are reserved. For a conflict leave the listener alone. Choose another assigned port with dockhand back setup ana@studio --port 20295 --dry-run, then --apply. Supply --port for a new assignment if DEV_PORT_BASE is missing.
+      #|Use a distinct, stable LocalHostName for each Mac. If the peer already pins a different key for that name, check which Mac owns it. Setup and removal leave that pin alone.
+      #|
+      #|Setup reuses the port in this Mac’s marked peer block, including one chosen with --port. With no assignment it tries the peer’s DEV_PORT_BASE plus 96 down to plus 0, skipping configured ports and listeners. Offsets 97, 98 and 99 are reserved. For a conflict leave the listener alone. Choose another assigned port with dockhand back setup ana@studio --port 20295 --dry-run, then --apply. Supply --port for a new assignment if DEV_PORT_BASE is missing.
       #|
       #|The holder’s sshd accepts public keys for this account on 127.0.0.1:2222. State and logs live in ~/.local/state/ssh-back. Each peer gets a loopback-only, no-agent-forwarding line in ~/.ssh/authorized_keys. Its dedicated ~/.ssh/id_ed25519_back stays on the peer. There, a marked ~/.ssh/config block selects the key and the host pin in ~/.ssh/known_hosts.ssh-back. Other accounts can reach the peer port and still need a valid login key. No system Remote Login or Tailscale change is needed.
       #|
