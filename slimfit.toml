@@ -7,5 +7,5 @@ root = "."
 setup = ". scripts/moon-path"
 
 [check]
-# A second agent picks mutants for the changes since origin/master.
-mutants_target = "origin/master"
+# Hold growth and the second agent's mutant picks against the branch we push.
+target = "origin/master"
