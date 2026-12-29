@@ -38,14 +38,17 @@ git)
     esac ;;
 moon)
     case "$1" in
-    version) echo "moon fixture" ;;
+    version) echo "moon 0.2" ;;
     build)
         [ "$FAULT" != build ]
         echo "target ${MACOSX_DEPLOYMENT_TARGET:-unset}" >>"$HOME/calls"
         echo "built native $HOME/main.exe" ;;
     *) exit 2 ;;
     esac ;;
-moonc) [ "$1" = -v ]; echo "moonc fixture" ;;
+moonc) [ "$1" = -v ]; echo "v2.0" ;;
+curl)
+    [ "$*" = "-fsSL --max-time 30 channel/version.json" ] || exit 255
+    echo '{"items":[{"name":"moon","version":"0.2"},{"name":"moonc","version":"v2.0"}]}' ;;
 uname) [ "$1" = -s ]; echo "${SYSTEM:-Darwin}" ;;
 lipo)
     if [ "$FAULT" = tamper ]; then echo '# changed' >>"$2"; fi

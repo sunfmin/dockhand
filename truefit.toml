@@ -646,6 +646,12 @@ source = "docs/adr/0023-release-acceptance.md:5"
 check = ["test test_release_source_and_version", "test test_release_without_trials", "test test_release_after_master_moves_on"]
 
 [[promise]]
+name = "release-toolchain"
+says = "Every build takes its toolchain from `scripts/moon-path`."
+source = "docs/adr/0033-sendoff-releases-dockhand.md:7"
+check = ["test test_release_uses_the_gate_toolchain"]
+
+[[promise]]
 name = "linux-build-digests"
 says = "Linux publishes only archives matching the digests from the two smoke-tested builds."
 source = "docs/adr/0023-release-acceptance.md:7"

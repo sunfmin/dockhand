@@ -235,10 +235,14 @@ publish() {
     gh release edit "$1" --verify-tag --draft=false >/dev/null
 }
 
-toolchain() {
+# Every command that builds uses the toolchain the gate checks with: the pair
+# the gate exported, else the channel's now. verify and publish need none.
+case "${1:-}" in
+build | binary | dry)
     . scripts/moon-path
     echo "release: $TIDE_CLI_MOON, moonc $TIDE_CLI_MOONC" >&2
-}
+    ;;
+esac
 
 case "${1:-}" in
 build)
@@ -248,13 +252,9 @@ build)
         check_tag "$2"
         head=$(git rev-parse HEAD)
         consumer "$2" tap
-        toolchain
         build "${2#v}" "$3"
         consumer "$2" tap
     else
-        # The gate exports its toolchain. Standalone sendoff checks use
-        # the installed moon without contacting the channel.
-        PATH="$PATH:${MOON_HOME:-$HOME/.moon}/bin"
         build "${2#v}" "$3"
     fi
     echo "release: built $NAME $version, arm64, in $3"
@@ -262,7 +262,6 @@ build)
 binary)
     [ $# -eq 3 ] || usage
     check_tag "$2" pre
-    toolchain
     case $(uname -s) in
     Darwin) mac_binary "${2#v}" "$3" ;;
     *) binary "${2#v}" "$3" ;;
@@ -286,7 +285,6 @@ publish)
     ;;
 dry)
     [ $# -le 2 ] || usage
-    toolchain
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     out=${2:-$tmp/dist}

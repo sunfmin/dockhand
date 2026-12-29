@@ -49,8 +49,8 @@ with tempfile.TemporaryDirectory() as tmp:
 
     env = dict(HOME=str(home), TMPDIR=str(home), PATH=f"{tools}:{os.environ['PATH']}",
                HEAD=head, TAP_HEAD=tap_head, REAL_GIT=real_git,
-               TIDE_CLI_MOON_HOME=str(tools.parent), TIDE_CLI_MOON="moon fixture",
-               TIDE_CLI_MOONC="moonc fixture", TAG=tag)
+               TIDE_CLI_MOON_HOME=str(tools.parent), TIDE_CLI_MOON="moon 0.2",
+               TIDE_CLI_MOONC="v2.0", TIDE_CLI_MOONBIT_URL="channel", TAG=tag)
     def workflow(slug, event, branch, sha):
         return dict(GITHUB_ACTIONS="true", GITHUB_REPOSITORY=slug, GITHUB_EVENT_NAME=event,
                     GITHUB_REF=branch, GITHUB_SHA=sha, GITHUB_WORKFLOW_SHA=sha,
@@ -68,8 +68,11 @@ with tempfile.TemporaryDirectory() as tmp:
     linux.update(X86_SHA256=hashlib.sha256(b"x86").hexdigest(),
                  ARM_SHA256=hashlib.sha256(b"arm").hexdigest())
 
-    def release(command, *args, fault="", ok=False, version=tag, error="", **extra):
+    lookup = "curl -fsSL --max-time 30 channel/version.json"
+    def release(command, *args, fault="", ok=False, version=tag, error="", channel=False, **extra):
         log.write_text("")
+        if channel:
+            extra["TIDE_CLI_MOON_HOME"] = ""
         if command != "dry":
             args = (version, *args)
         proc = sp.run(["packaging/release.sh", command, *args], cwd=home,
@@ -77,7 +80,8 @@ with tempfile.TemporaryDirectory() as tmp:
         calls = log.read_text().splitlines()
         assert (proc.returncode == 0) == ok, (command, fault, proc.stdout, proc.stderr, calls)
         assert error.encode() in proc.stderr, (command, fault, proc.stderr)
-        assert not any(c.split()[0] in forbidden or "/git/blobs" in c for c in calls), calls
+        assert not any(c.split()[0] in forbidden or "/git/blobs" in c for c in calls
+                       if not (channel and c == lookup)), calls
         return calls
 
     def writes(calls):
@@ -125,6 +129,23 @@ with tempfile.TemporaryDirectory() as tmp:
     release("build", rejected, fault="nm", **mac)
     assert not (rejected / "dockhand.rb").exists()
     print("test_release_macos_minimum")
+
+    # Every build uses moon-path's toolchain, though another moon is first on
+    # PATH: the gate's exported pair without a lookup, else the channel's.
+    stale = home / "stale"
+    stale.mkdir()
+    for name in ("moon", "moonc"):
+        (stale / name).write_text(f'#!/bin/sh\necho "stale {name} $*" >>"$HOME/calls"\nexit 1\n')
+        (stale / name).chmod(0o755)
+    for command, context in (("build", {}), ("build", mac), ("binary", {}), ("binary", linux), ("dry", {})):
+        candidate.write_text(f"#!/bin/sh\necho dockhand 0.1.1{'+0.dirty' * (command == 'dry')}\n")
+        for gate in (True, False):
+            calls = release(command, out, ok=True, channel=not gate, **context,
+                            PATH=f"{stale}:{env['PATH']}")
+            assert not any(c.startswith("stale ") for c in calls), (command, calls)
+            assert (lookup in calls) != gate, (command, calls)
+    candidate.write_text("#!/bin/sh\necho dockhand 0.1.1\n")
+    print("test_release_uses_the_gate_toolchain")
 
     # Both workflows still accept the tagged commit after master advances.
     master_at(later)
@@ -195,8 +216,8 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not any(c.startswith("moon build") for c in log.read_text().splitlines())
     described(good)
     candidate.write_text('#!/bin/sh\necho "dockhand 0.1.1"\n')
-    # Standalone sendoff check has no tag or channel lookup.
-    calls = release("build", out, ok=True, TIDE_CLI_MOON_HOME="")
+    # Standalone sendoff check has no tag lookup.
+    calls = release("build", out, ok=True)
     assert not any(c.startswith(("gh ", "git ")) for c in calls)
     formula = (out / "dockhand.rb").read_text()
     assert f'  desc "{good}"' in formula
