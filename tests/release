@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay the two release workflows without any network or credentials."""
+"""Replay the Mac build and the Linux workflow without any network or credentials."""
 import hashlib
 import os
 from pathlib import Path
@@ -8,9 +8,9 @@ import subprocess as sp
 import tempfile
 
 root = Path(__file__).resolve().parent.parent
-tag, tap_head = "v0.1.1", "b"*40
+tag = "v0.1.1"
 real_git = shutil.which("git")
-repo, tap = "sunfmin/dockhand", "sunfmin/homebrew-tap"
+repo = "sunfmin/dockhand"
 ref = "refs/tags/" + tag
 with tempfile.TemporaryDirectory() as tmp:
     home = Path(tmp).resolve()
@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory() as tmp:
     later, beside = commit("later", head), commit("beside", base)
 
     env = dict(HOME=str(home), TMPDIR=str(home), PATH=f"{tools}:{os.environ['PATH']}",
-               HEAD=head, TAP_HEAD=tap_head, REAL_GIT=real_git,
+               HEAD=head, REAL_GIT=real_git,
                TIDE_CLI_MOON_HOME=str(tools.parent), TIDE_CLI_MOON="moon 0.2",
                TIDE_CLI_MOONC="v2.0", TIDE_CLI_MOONBIT_URL="channel", TAG=tag)
     def workflow(slug, event, branch, sha):
@@ -58,8 +58,6 @@ with tempfile.TemporaryDirectory() as tmp:
                     GITHUB_RUN_ATTEMPT="1", GITHUB_WORKSPACE=str(home))
 
     linux = dict(workflow(repo, "push", ref, head), GH_REPO=repo, SYSTEM="Linux")
-    mac = dict(workflow(tap, "workflow_dispatch", "refs/heads/main", tap_head),
-               REPO="dockhand", ARCHS="arm64")
     out, dist = home / "out", home / "dist"
     dist.mkdir()
     x86, arm = ["dockhand-0.1.1-linux-"+arch+".tar.gz" for arch in ("x86_64", "arm64")]
@@ -94,7 +92,7 @@ with tempfile.TemporaryDirectory() as tmp:
             settings.mkdir(parents=True, exist_ok=True)
             (settings / "hosts.json").write_text('{"source":"denied"}')
             (settings / "receipt").write_text('{"status":"%s","at":1}' % state)
-        assert any(c.startswith("moon build ") for c in release("build", out, ok=True, **mac))
+        assert any(c.startswith("moon build ") for c in release("build", out, ok=True))
         assert (out / "dockhand").read_bytes() == candidate.read_bytes()
         formula = (out / "dockhand.rb").read_text()
         assert 'version "0.1.1"' in formula and 'sha256 "@SHA256@"' in formula
@@ -124,9 +122,9 @@ with tempfile.TemporaryDirectory() as tmp:
     rejected = home / "rejected"
     for minos in ("26.0", "13.0", ""):
         release("build", rejected, fault="" if minos else "no-minos", MINOS=minos,
-                error=f"minos '{minos}', expected 14.0", **mac)
-    release("build", rejected, fault="stale", error="_posix_spawn_file_actions_addchdir", **mac)
-    release("build", rejected, fault="nm", **mac)
+                error=f"minos '{minos}', expected 14.0")
+    release("build", rejected, fault="stale", error="_posix_spawn_file_actions_addchdir")
+    release("build", rejected, fault="nm")
     assert not (rejected / "dockhand.rb").exists()
     print("test_release_macos_minimum")
 
@@ -137,7 +135,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for name in ("moon", "moonc"):
         (stale / name).write_text(f'#!/bin/sh\necho "stale {name} $*" >>"$HOME/calls"\nexit 1\n')
         (stale / name).chmod(0o755)
-    for command, context in (("build", {}), ("build", mac), ("binary", {}), ("binary", linux), ("dry", {})):
+    for command, context in (("build", {}), ("binary", {}), ("binary", linux), ("dry", {})):
         candidate.write_text(f"#!/bin/sh\necho dockhand 0.1.1{'+0.dirty' * (command == 'dry')}\n")
         for gate in (True, False):
             calls = release(command, out, ok=True, channel=not gate, **context,
@@ -147,9 +145,8 @@ with tempfile.TemporaryDirectory() as tmp:
     candidate.write_text("#!/bin/sh\necho dockhand 0.1.1\n")
     print("test_release_uses_the_gate_toolchain")
 
-    # Both workflows still accept the tagged commit after master advances.
+    # Linux still accepts the tagged commit after master advances.
     master_at(later)
-    release("build", out, ok=True, **mac)
     release("verify", ok=True, **linux)
     calls = release("binary", out, ok=True, **linux)
     assert "target unset" in calls and "moon build --target native --release cmd/main" in calls
@@ -159,8 +156,7 @@ with tempfile.TemporaryDirectory() as tmp:
     master_at(head)
     print("test_release_after_master_moves_on")
 
-    for command, args, context in (("build", [out], mac), ("verify", [], linux),
-                                   ("publish", [dist], linux)):
+    for command, args, context in (("verify", [], linux), ("publish", [dist], linux)):
         for fault in ("origin", "local-tag", "moved", "missing", "dirty"):
             assert not writes(release(command, *args, fault=fault, **context))
         master_at(beside)
@@ -171,13 +167,13 @@ with tempfile.TemporaryDirectory() as tmp:
             assert not writes(release(command, *args, **{**context, key: "wrong"}))
         for version in ("main", "v0.1.2", tag+"\nBAD"):
             assert not writes(release(command, *args, version=version, **context))
-    for key in ("TAG", "ARCHS", "REPO"):
-        release("build", out, **{**mac, key: "other"})
-    release("build", out, fault="build", **mac)
-    release("build", out, fault="tamper", **mac)
-    release("build", out, fault="arch", **mac)
+    for version in ("main", tag+"\nBAD"):
+        release("build", out, version=version)
+    release("build", out, fault="build")
+    release("build", out, fault="tamper")
+    release("build", out, fault="arch")
     candidate.write_text("#!/bin/sh\necho dockhand 0.1.2\n")
-    release("build", out, **mac)
+    release("build", out)
     assert not writes(release("publish", dist, **dict(linux, GH_REPO="other")))
     print("test_release_source_and_version")
 
@@ -216,7 +212,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not any(c.startswith("moon build") for c in log.read_text().splitlines())
     described(good)
     candidate.write_text('#!/bin/sh\necho "dockhand 0.1.1"\n')
-    # Standalone sendoff check has no tag lookup.
+    # The build asks nothing of git or GitHub.
     calls = release("build", out, ok=True)
     assert not any(c.startswith(("gh ", "git ")) for c in calls)
     formula = (out / "dockhand.rb").read_text()

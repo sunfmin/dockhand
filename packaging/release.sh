@@ -11,7 +11,6 @@ NAME=${NAME##*/}
 CLASS=$(printf '%s\n' "$NAME" | awk -F- '{ for (i = 1; i <= NF; i++) printf "%s%s", toupper(substr($i, 1, 1)), substr($i, 2) }')
 SLUG=sunfmin/dockhand
 URL=https://github.com/$SLUG
-TAP=sunfmin/homebrew-tap
 MACOS_MIN=14.0
 export GH_HOST=github.com
 # The binary's version, written by cmd/main's pre-build. moon runs it again
@@ -56,8 +55,7 @@ on_master() {
         refuse "$head is not on Dockhand master"
 }
 
-# The tap runs on its own main and checks out Dockhand in a second tree.
-# Linux runs on the pushed tag itself.
+# The Linux workflow runs on the pushed tag itself.
 workflow() {
     [ "${GITHUB_REPOSITORY:-}" = "$1" ] && [ "${GITHUB_EVENT_NAME:-}" = "$2" ] &&
         [ "${GITHUB_RUN_ATTEMPT:-}" = 1 ] && [ "${GITHUB_REF:-}" = "$3" ] &&
@@ -66,6 +64,7 @@ workflow() {
         refuse "unexpected release workflow or revision"
 }
 
+# The Linux workflow's commit is the tag's, here and on origin, and on master.
 consumer() {
     on_master
     ref=refs/tags/$1
@@ -73,14 +72,7 @@ consumer() {
     [ "$(git rev-parse "$ref^{commit}")" = "$head" ] || refuse "wrong local tag"
     git fetch --quiet --no-tags --refmap= origin "$ref" || refuse "cannot read $ref"
     [ "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$head" ] || refuse "$ref moved on origin"
-    if [ "$2" = tap ]; then
-        [ "${REPO:-}" = "$NAME" ] && [ "${TAG:-}" = "$1" ] && [ "${ARCHS:-}" = arm64 ] ||
-            refuse "unexpected tap inputs"
-        tap_head=$(git -C "$GITHUB_WORKSPACE/tap" rev-parse HEAD)
-        workflow "$TAP" workflow_dispatch refs/heads/main "$tap_head"
-    else
-        workflow "$SLUG" push "$ref" "$head"
-    fi
+    workflow "$SLUG" push "$ref" "$head"
 }
 
 # binary <release or empty> <outdir> [target-dir]: `<name>` in <outdir>, or
@@ -107,7 +99,7 @@ binary() {
     case $(uname -s) in MINGW* | MSYS*) bin=$bin.exe ;; esac
     cp "$exe" "$bin"
     # Moon's runtime carries absolute paths to the builder's home in
-    # debug symbols. Strip the distribution copy before the tap signs it.
+    # debug symbols. Strip the distribution copy before it is signed.
     case $(uname -s) in Darwin|Linux) strip -S "$bin" ;; esac
     digest=$(shasum -a 256 "$bin")
     answer=$("$bin" --version)
@@ -248,15 +240,7 @@ case "${1:-}" in
 build)
     [ $# -eq 3 ] || usage
     check_tag "$2" pre
-    if [ -n "${GITHUB_ACTIONS:-}${GITHUB_REPOSITORY:-}" ]; then
-        check_tag "$2"
-        head=$(git rev-parse HEAD)
-        consumer "$2" tap
-        build "${2#v}" "$3"
-        consumer "$2" tap
-    else
-        build "${2#v}" "$3"
-    fi
+    build "${2#v}" "$3"
     echo "release: built $NAME $version, arm64, in $3"
     ;;
 binary)
@@ -272,14 +256,14 @@ verify)
     [ $# -eq 2 ] || usage
     check_tag "$2"
     head=$(git rev-parse HEAD)
-    consumer "$2" linux
+    consumer "$2"
     ;;
 publish)
     [ $# -eq 3 ] || usage
     check_tag "$2"
     [ "${GH_REPO:-}" = "$SLUG" ] || refuse "wrong publication target"
     head=$(git rev-parse HEAD)
-    consumer "$2" linux
+    consumer "$2"
     publish "$2" "$3"
     echo "release: published $NAME $2"
     ;;

@@ -2,7 +2,7 @@
 
 On 2026-12-13 the owner clarified “发版不应该依赖真机测试”. A missing Mac runner returned empty output and stopped a release. Requiring a signed trial receipt and tested blob also blocked both publishers. Keep device tests independent of landing, promotion, release and installation.
 
-Only a promoted Dockhand commit can supply the live release tag to either workflow. Promoted means on origin’s master, at its tip or behind it, as master may move on.
+Only a promoted Dockhand commit can supply the live release tag to the Linux workflow. The tap’s signer holds the Mac build to the same. Promoted means on origin’s master, at its tip or behind it, as master may move on.
 
 ADR 0033 supersedes the cut and wait steps. Linux publishes only archives matching the digests from the two smoke-tested builds. Replay with `tests/release`.
 

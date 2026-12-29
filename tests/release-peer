@@ -14,7 +14,6 @@ git)
             echo https://github.com/sunfmin/dockhand.git
         fi ;;
     status) if [ "$FAULT" = dirty ]; then echo ' M moon.mod'; fi ;;
-    -C) [ "$2" = "$HOME/tap" ]; echo "$TAP_HEAD" ;;
     rev-parse)
         case "$2" in
         HEAD) echo "$HEAD" ;;
